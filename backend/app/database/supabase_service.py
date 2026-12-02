@@ -22,9 +22,9 @@ load_dotenv(backend_dir / ".env")
 load_dotenv(root_dir / ".env")
 
 try:
-    from app.data.disease_kb import DISEASE_DATABASE
+    from app.data.disease_kb import DISEASE_DATABASE, CORE_DISEASE_KEYS, normalize_disease_key
 except ImportError:
-    from backend.app.data.disease_kb import DISEASE_DATABASE
+    from backend.app.data.disease_kb import DISEASE_DATABASE, CORE_DISEASE_KEYS, normalize_disease_key
 
 from app.core.security import hash_password, verify_password, is_hashed, sanitize_user
 
@@ -45,7 +45,20 @@ def get_supabase_client() -> Optional[Client]:
 
 
 class SupabaseService:
-    """Tầng xử lý dữ liệu tập trung cho toàn bộ ứng dụng PawDerm AI."""
+    """
+    Tầng xử lý dữ liệu tập trung cho toàn bộ ứng dụng PawDerm AI.
+    Định nghĩa rõ ràng danh sách cột chuẩn cho 5 bảng cốt lõi:
+      1. users             (Tài khoản & Phân quyền)
+      2. pets              (Hồ sơ thú cưng)
+      3. diseases          (Từ điển 4 nhóm bệnh chuẩn: ringworm, demodicosis, dermatitis, healthy)
+      4. diagnosis_records (Bệnh án AI & Thẩm định Active Learning)
+      5. appointments      (Lịch hẹn khám, Số thứ tự STT & VietQR)
+    """
+
+    USER_COLS = "id, username, full_name, phone, email, address, role, status, specialty, clinic_name, created_at"
+    PET_COLS = "id, user_id, name, species, breed, age, weight, notes, created_at"
+    DISEASE_COLS = "disease_key, name_vi, name_en, cause, clinical_symptoms, severity_level, is_zoonotic, zoonotic_warning, home_first_aid, emergency_signs"
+    DIAGNOSIS_COLS = "id, user_id, pet_id, disease_key, disease_name_vi, confidence, probabilities, severity, clinical_notes, image_url, review_status, doctor_name, doctor_corrected_disease, doctor_notes, reviewed_at, created_at"
 
     # ──────────────────────────────────────────────────────────────────────────
     # 1. QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN (Khách hàng, Bác sĩ, Admin)
@@ -337,7 +350,7 @@ class SupabaseService:
         client = get_supabase_client()
         if client and user_id:
             try:
-                res = client.table("pets").select("*").eq("user_id", user_id).order("created_at", desc=True).execute()
+                res = client.table("pets").select(cls.PET_COLS).eq("user_id", user_id).order("created_at", desc=True).execute()
                 if res.data is not None:
                     return res.data
             except Exception as e:
@@ -353,9 +366,6 @@ class SupabaseService:
                 "breed": "Mèo Anh lông ngắn (British Shorthair)",
                 "age": "2 tuổi",
                 "weight": "4.2 kg",
-                "avatar": "🐱",
-                "health_status": "Khỏe mạnh bình thường",
-                "status_badge": "badge-success",
                 "notes": "Đã tiêm phòng dại định kỳ."
             },
             {
@@ -366,19 +376,15 @@ class SupabaseService:
                 "breed": "Poodle Toy",
                 "age": "1.5 tuổi",
                 "weight": "3.5 kg",
-                "avatar": "🐶",
-                "health_status": "Theo dõi nấm vành tai",
-                "status_badge": "badge-warning",
                 "notes": "Có tiền sử dị ứng sữa tắm thảo dược."
             }
         ]
 
     @classmethod
     def create_pet(cls, user_id: str, pet_data: Dict[str, Any]) -> Dict[str, Any]:
-        """Tạo hồ sơ thú cưng mới."""
+        """Tạo hồ sơ thú cưng mới với các cột tinh gọn chuẩn."""
         client = get_supabase_client()
         species = pet_data.get("species", "Chó 🐶")
-        avatar = "🐱" if "mèo" in species.lower() else "🐶"
 
         payload = {
             "user_id": user_id,
@@ -387,9 +393,6 @@ class SupabaseService:
             "breed": pet_data.get("breed", "Chưa rõ"),
             "age": pet_data.get("age", "1 tuổi"),
             "weight": pet_data.get("weight", "Chưa cân"),
-            "avatar": avatar,
-            "health_status": pet_data.get("health_status", "Khỏe mạnh"),
-            "status_badge": "badge-success",
             "notes": pet_data.get("notes", "")
         }
 
@@ -421,24 +424,22 @@ class SupabaseService:
     # ──────────────────────────────────────────────────────────────────────────
     @classmethod
     def save_diagnosis_record(cls, record: Dict[str, Any]) -> Dict[str, Any]:
-        """Lưu kết quả chẩn đoán hình ảnh AI."""
+        """Lưu kết quả chẩn đoán hình ảnh AI (chuẩn hóa về đúng 1 trong 4 class cốt lõi)."""
         client = get_supabase_client()
-        
+        norm_key = normalize_disease_key(record.get("disease_key", ""), record.get("disease_name_vi", ""))
+        canonical_info = DISEASE_DATABASE.get(norm_key, {})
+
         payload = {
             "pet_id": record.get("pet_id"),
             "user_id": record.get("user_id"),
-            "disease_key": record.get("disease_key", ""),
-            "disease_name_vi": record.get("disease_name_vi", ""),
-            "disease_name_en": record.get("disease_name_en", ""),
+            "disease_key": norm_key,
+            "disease_name_vi": canonical_info.get("name_vi", record.get("disease_name_vi", "Da khỏe mạnh")),
             "confidence": float(record.get("confidence", 0.0)),
             "probabilities": record.get("probabilities", []),
-            "severity": record.get("severity_level", "Trung bình"),
-            "severity_badge": record.get("severity_badge", "badge-warning"),
+            "severity": canonical_info.get("severity_level", record.get("severity_level", "Trung bình")),
             "clinical_notes": record.get("clinical_notes", ""),
             "image_url": record.get("image_url", ""),
-            "review_status": "pending",
-            "day_number": record.get("day_number", 1),
-            "progression_notes": record.get("progression_notes", "")
+            "review_status": "pending"
         }
 
         if client:
@@ -481,24 +482,7 @@ class SupabaseService:
                 if res.data:
                     return {"success": True, "record": res.data[0]}
             except Exception as e:
-                # Nếu bảng chưa có các cột mới, lưu các cột cơ bản đã tồn tại trong Supabase
-                try:
-                    basic_payload = {
-                        "pet_id": pet_id,
-                        "user_id": user_id,
-                        "disease_key": record.get("disease_key", ""),
-                        "disease_name_vi": record.get("disease_name_vi", ""),
-                        "disease_name_en": record.get("disease_name_en", ""),
-                        "confidence": float(record.get("confidence", 0.0)),
-                        "probabilities": record.get("probabilities", []),
-                        "severity": record.get("severity_level", "Trung bình"),
-                        "image_url": record.get("image_url", "")
-                    }
-                    res = client.table("diagnosis_records").insert(basic_payload).execute()
-                    if res.data:
-                        return {"success": True, "record": res.data[0]}
-                except Exception as ex2:
-                    print(f"⚠️ Lỗi lưu record fallback: {ex2}")
+                print(f"⚠️ Lỗi lưu diagnosis_records: {e}")
 
         payload["id"] = str(uuid.uuid4())
         payload["created_at"] = datetime.datetime.now().isoformat()
@@ -506,22 +490,26 @@ class SupabaseService:
 
     @classmethod
     def get_diagnosis_history(cls, user_id: Optional[str] = None, pet_id: Optional[str] = None) -> List[Dict[str, Any]]:
-        """Lấy danh sách lịch sử chẩn đoán của khách hàng."""
+        """Lấy danh sách lịch sử chẩn đoán của khách hàng (chuẩn hóa 4 class cốt lõi)."""
         client = get_supabase_client()
         if client:
             try:
-                query = client.table("diagnosis_records").select("*, pets(name, species, breed, avatar)").order("created_at", desc=True)
+                query = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_COLS}, pets(name, species, breed)").order("created_at", desc=True)
                 if user_id:
                     query = query.eq("user_id", user_id)
                 if pet_id:
                     query = query.eq("pet_id", pet_id)
                 res = query.execute()
                 if res.data:
+                    for r in res.data:
+                        norm_k = normalize_disease_key(r.get("disease_key", ""), r.get("disease_name_vi", ""))
+                        r["disease_key"] = norm_k
+                        r["disease_name_vi"] = DISEASE_DATABASE.get(norm_k, {}).get("name_vi", r.get("disease_name_vi") or "Da khỏe mạnh")
                     return res.data
             except Exception as e:
                 print(f"⚠️ Lỗi đọc lịch sử chẩn đoán: {e}")
 
-        # Fallback mẫu sinh động cho đồ án
+        # Fallback mẫu sinh động cho đồ án (4 class chuẩn)
         now = datetime.datetime.now()
         return [
             {
@@ -529,19 +517,17 @@ class SupabaseService:
                 "pet_id": pet_id or "pet-demo-001",
                 "pet_name": "Bé Miu Miu",
                 "species": "Mèo 🐱",
-                "disease_name_vi": "Nhiễm nấm da",
+                "disease_key": "ringworm",
+                "disease_name_vi": "Bệnh nấm da",
                 "confidence": 86.5,
                 "probabilities": [
-                    {"label": "Nhiễm nấm da (Ringworm)", "percent": 86.5, "color": "#0284c7"},
-                    {"label": "Ghẻ Demodex (Mange)", "percent": 10.0, "color": "#f59e0b"}
+                    {"label": "Bệnh nấm da", "percent": 86.5, "color": "#0284c7"},
+                    {"label": "Bệnh ghẻ da", "percent": 10.0, "color": "#f59e0b"}
                 ],
                 "severity": "Trung bình",
-                "severity_badge": "badge-warning",
                 "review_status": "agreed",
                 "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
                 "doctor_notes": "Đã xác nhận tổn thương rụng lông dạng đồng xu viền đỏ điển hình. Đề xuất xịt Fungikur.",
-                "day_number": 7,
-                "progression_notes": "Sau 7 ngày xịt thuốc và đeo loa, vùng da đã khô se lại, không còn rỉ dịch.",
                 "image_url": "https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=500&auto=format&fit=crop&q=60",
                 "created_at": (now - datetime.timedelta(days=7)).isoformat()
             },
@@ -550,18 +536,16 @@ class SupabaseService:
                 "pet_id": pet_id or "pet-demo-001",
                 "pet_name": "Bé Miu Miu",
                 "species": "Mèo 🐱",
-                "disease_name_vi": "Nhiễm nấm da",
+                "disease_key": "ringworm",
+                "disease_name_vi": "Bệnh nấm da",
                 "confidence": 88.0,
                 "probabilities": [
-                    {"label": "Nhiễm nấm da (Ringworm)", "percent": 88.0, "color": "#0284c7"}
+                    {"label": "Bệnh nấm da", "percent": 88.0, "color": "#0284c7"}
                 ],
                 "severity": "Trung bình",
-                "severity_badge": "badge-warning",
                 "review_status": "agreed",
                 "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
                 "doctor_notes": "Tổn thương ban đầu rụng lông tròn vùng tai.",
-                "day_number": 1,
-                "progression_notes": "Phát hiện vùng tai rụng lông hình đồng xu tròn, bé gãi nhiều.",
                 "image_url": "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=500&auto=format&fit=crop&q=60",
                 "created_at": (now - datetime.timedelta(days=14)).isoformat()
             }
@@ -579,12 +563,12 @@ class SupabaseService:
             {
                 "id": "case-doc-001",
                 "disease_key": "ringworm",
-                "disease_name_vi": "Nhiễm nấm da",
+                "disease_name_vi": "Bệnh nấm da",
                 "confidence": 85.5,
                 "probabilities": [
-                    {"label": "Nhiễm nấm da (Ringworm)", "percent": 85.5, "color": "#0284c7"},
-                    {"label": "Ghẻ Demodex (Mange)", "percent": 11.5, "color": "#f59e0b"},
-                    {"label": "Viêm da cơ địa dị ứng", "percent": 3.0, "color": "#64748b"}
+                    {"label": "Bệnh nấm da", "percent": 85.5, "color": "#0284c7"},
+                    {"label": "Bệnh ghẻ da", "percent": 11.5, "color": "#f59e0b"},
+                    {"label": "Viêm da & Ve rận", "percent": 3.0, "color": "#64748b"}
                 ],
                 "review_status": "pending",
                 "image_url": "https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=500&auto=format&fit=crop&q=60",
@@ -594,12 +578,12 @@ class SupabaseService:
             {
                 "id": "case-doc-002",
                 "disease_key": "dermatitis",
-                "disease_name_vi": "Viêm da mủ & Dị ứng",
+                "disease_name_vi": "Viêm da & Ve rận",
                 "confidence": 78.0,
                 "probabilities": [
-                    {"label": "Viêm da mủ & Dị ứng", "percent": 78.0, "color": "#0284c7"},
-                    {"label": "Ghẻ Demodex (Mange)", "percent": 15.0, "color": "#f59e0b"},
-                    {"label": "Khỏe mạnh", "percent": 7.0, "color": "#10b981"}
+                    {"label": "Viêm da & Ve rận", "percent": 78.0, "color": "#0284c7"},
+                    {"label": "Bệnh ghẻ da", "percent": 15.0, "color": "#f59e0b"},
+                    {"label": "Da khỏe mạnh", "percent": 7.0, "color": "#10b981"}
                 ],
                 "review_status": "pending",
                 "image_url": "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=500&auto=format&fit=crop&q=60",
@@ -609,11 +593,11 @@ class SupabaseService:
             {
                 "id": "case-doc-003",
                 "disease_key": "ringworm",
-                "disease_name_vi": "Nhiễm nấm da (Ringworm)",
+                "disease_name_vi": "Bệnh nấm da",
                 "confidence": 91.2,
                 "probabilities": [
-                    {"label": "Nhiễm nấm da", "percent": 91.2, "color": "#0284c7"},
-                    {"label": "Ghẻ Demodex", "percent": 6.8, "color": "#f59e0b"}
+                    {"label": "Bệnh nấm da", "percent": 91.2, "color": "#0284c7"},
+                    {"label": "Bệnh ghẻ da", "percent": 6.8, "color": "#f59e0b"}
                 ],
                 "review_status": "agreed",
                 "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
@@ -625,16 +609,16 @@ class SupabaseService:
             {
                 "id": "case-doc-004",
                 "disease_key": "dermatitis",
-                "disease_name_vi": "Viêm da tiếp xúc",
+                "disease_name_vi": "Viêm da & Ve rận",
                 "confidence": 64.5,
                 "probabilities": [
-                    {"label": "Viêm da tiếp xúc", "percent": 64.5, "color": "#0284c7"},
-                    {"label": "Bệnh ghẻ Demodex", "percent": 30.5, "color": "#f59e0b"}
+                    {"label": "Viêm da & Ve rận", "percent": 64.5, "color": "#0284c7"},
+                    {"label": "Bệnh ghẻ da", "percent": 30.5, "color": "#f59e0b"}
                 ],
                 "review_status": "corrected",
                 "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
-                "doctor_corrected_disease": "Bệnh ghẻ Demodex (Demodicosis)",
-                "doctor_notes": "AI nhầm do vùng bụng đỏ rực, nhưng soi biểu bì thấy nhiều bao lông có ổ rụng sần sùi đặc trưng của ghẻ Demodex. Đã đính chính phục vụ Retrain AI.",
+                "doctor_corrected_disease": "Bệnh ghẻ da",
+                "doctor_notes": "AI nhầm do vùng bụng đỏ rực, nhưng soi biểu bì thấy nhiều bao lông có ổ rụng sần sùi đặc trưng của ghẻ. Đã đính chính phục vụ Retrain AI.",
                 "image_url": "https://images.unsplash.com/photo-1537151625747-768eb6cf92b2?w=500&auto=format&fit=crop&q=60",
                 "created_at": (now - datetime.timedelta(days=2)).isoformat(),
                 "pets": {"species": "Chó 🐶", "breed": "Phốc sóc (Pomeranian)", "age": "1 tuổi", "weight": "2.8 kg"}
@@ -677,7 +661,7 @@ class SupabaseService:
         raw_list = []
         if client:
             try:
-                res = client.table("diagnosis_records").select("*, pets(species, breed, age, weight)").order("created_at", desc=True).limit(50).execute()
+                res = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_COLS}, pets(species, breed, age, weight)").order("created_at", desc=True).limit(50).execute()
                 if res.data:
                     raw_list = res.data
             except Exception as e:
@@ -715,8 +699,10 @@ class SupabaseService:
                     "weight": pet_info.get("weight", "")
                 },
                 "ai_diagnosis": {
-                    "disease_key": item.get("disease_key", ""),
-                    "disease_name_vi": item.get("disease_name_vi", "Chưa phân loại"),
+                    "disease_key": normalize_disease_key(item.get("disease_key", ""), item.get("disease_name_vi", "")),
+                    "disease_name_vi": DISEASE_DATABASE.get(
+                        normalize_disease_key(item.get("disease_key", ""), item.get("disease_name_vi", "")), {}
+                    ).get("name_vi", "Da khỏe mạnh"),
                     "confidence": item.get("confidence", 0.0),
                     "probabilities": item.get("probabilities", [])
                 },
@@ -862,7 +848,7 @@ class SupabaseService:
                 "role": "doctor",
                 "status": "active",
                 "specialty": "Da liễu & Ký sinh trùng thú y",
-                "clinic_name": "Bệnh viện Thú Y PawCare TP.HCM",
+                "clinic_name": "Bệnh viện Thú Y PawDerm Đà Nẵng",
                 "created_at": "2026-03-02T09:30:00Z"
             },
             {
@@ -878,6 +864,81 @@ class SupabaseService:
         ]
 
     @classmethod
+    def create_admin_user(cls, user_data: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Dành riêng cho Quản trị viên (Admin):
+        Cấp tài khoản mới (Bác sĩ thú y / Khách hàng / Admin) với trạng thái mặc định 'active'.
+        """
+        client = get_supabase_client()
+        username = (user_data.get("username") or "").strip()
+        password = (user_data.get("password") or "").strip()
+        if not username or not password:
+            return {"success": False, "error": "Vui lòng nhập đầy đủ Tên đăng nhập và Mật khẩu!"}
+
+        role = user_data.get("role", "doctor")
+        status = user_data.get("status", "active")
+        hashed_pw = hash_password(password)
+        email = (user_data.get("email") or f"{username}@pawderm.vn").strip().lower()
+
+        payload = {
+            "username": username,
+            "password": hashed_pw,
+            "full_name": (user_data.get("full_name") or username).strip(),
+            "phone": (user_data.get("phone") or "").strip(),
+            "email": email,
+            "address": (user_data.get("address") or "").strip(),
+            "role": role,
+            "status": status,
+            "specialty": (user_data.get("specialty") or ("Da liễu & Ký sinh trùng thú y" if role == "doctor" else "")).strip(),
+            "clinic_name": (user_data.get("clinic_name") or ("Bệnh viện Thú Y PawDerm Đà Nẵng" if role == "doctor" else "")).strip()
+        }
+
+        if client:
+            try:
+                check = client.table("users").select("id").eq("username", username).execute()
+                if check.data and len(check.data) > 0:
+                    return {"success": False, "error": f"Tên đăng nhập '{username}' đã tồn tại trên hệ thống!"}
+                if cls.email_exists(email):
+                    return {"success": False, "error": f"Email '{email}' đã được sử dụng cho tài khoản khác!"}
+
+                res = client.table("users").insert(payload).execute()
+                if res.data:
+                    return {"success": True, "user": sanitize_user(res.data[0])}
+            except Exception as e:
+                return {"success": False, "error": f"Lỗi tạo tài khoản: {e}"}
+
+        payload["id"] = str(uuid.uuid4())
+        payload["created_at"] = datetime.datetime.now().isoformat()
+        return {"success": True, "user": sanitize_user(payload)}
+
+    @classmethod
+    def update_admin_user(cls, user_id: str, updates: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Dành riêng cho Quản trị viên (Admin):
+        Cập nhật vai trò (role), trạng thái (status), chuyên khoa, phòng khám, họ tên, SĐT.
+        """
+        client = get_supabase_client()
+        allowed_fields = ("full_name", "phone", "email", "role", "status", "specialty", "clinic_name")
+        clean_updates = {k: v for k, v in (updates or {}).items() if k in allowed_fields and v is not None}
+
+        if updates and updates.get("password"):
+            clean_updates["password"] = hash_password(str(updates["password"]).strip())
+
+        if not clean_updates:
+            return {"success": False, "error": "Không có thông tin hợp lệ để cập nhật"}
+
+        if client:
+            try:
+                res = client.table("users").update(clean_updates).eq("id", user_id).execute()
+                if res.data:
+                    return {"success": True, "user": sanitize_user(res.data[0])}
+                return {"success": True}
+            except Exception as e:
+                print(f"⚠️ Lỗi Admin cập nhật user: {e}")
+                return {"success": False, "error": str(e)}
+        return {"success": True}
+
+    @classmethod
     def set_user_status(cls, user_id: str, new_status: str) -> bool:
         """Khóa/Mở khóa hoặc duyệt tài khoản Bác sĩ ('active' | 'locked' | 'pending_approval')."""
         client = get_supabase_client()
@@ -891,32 +952,39 @@ class SupabaseService:
 
     @classmethod
     def get_disease_dictionary(cls) -> List[Dict[str, Any]]:
-        """Lấy toàn bộ từ điển bệnh học ngoài da."""
+        """Lấy từ điển 4 nhóm bệnh học ngoài da chuẩn."""
         client = get_supabase_client()
         if client:
             try:
-                res = client.table("diseases").select("*").order("name_vi").execute()
+                res = client.table("diseases").select(cls.DISEASE_COLS).execute()
                 if res.data and len(res.data) > 0:
-                    return res.data
+                    order_map = {k: i for i, k in enumerate(CORE_DISEASE_KEYS)}
+                    valid_rows = [r for r in res.data if r.get("disease_key") != "unrecognized_image"]
+                    valid_rows.sort(key=lambda r: order_map.get(r.get("disease_key"), 99))
+                    if valid_rows:
+                        return valid_rows
             except Exception as e:
                 print(f"⚠️ Lỗi đọc từ điển bệnh Supabase: {e}")
 
-        # Trả về cơ sở tri thức tĩnh nếu chưa có bảng
+        # Trả về 4 class chuẩn từ cơ sở tri thức
         dict_list = []
-        for key, val in DISEASE_DATABASE.items():
-            dict_list.append({
+        for key in list(DISEASE_DATABASE.keys()):
+            if key == "unrecognized_image":
+                continue
+            val = DISEASE_DATABASE.get(key, {})
+            entry = {
                 "disease_key": key,
                 "name_vi": val.get("name_vi", ""),
                 "name_en": val.get("name_en", ""),
                 "cause": val.get("cause", ""),
                 "clinical_symptoms": val.get("clinical_symptoms", []),
                 "severity_level": val.get("severity_level", "Trung bình"),
-                "severity_badge": val.get("severity_badge", "badge-warning"),
                 "is_zoonotic": val.get("is_zoonotic", False),
                 "zoonotic_warning": val.get("zoonotic_warning", ""),
                 "home_first_aid": val.get("home_first_aid", []),
                 "emergency_signs": val.get("emergency_signs", [])
-            })
+            }
+            dict_list.append(entry)
         return dict_list
 
     @classmethod
@@ -934,7 +1002,6 @@ class SupabaseService:
             "cause": entry.get("cause", ""),
             "clinical_symptoms": entry.get("clinical_symptoms", []),
             "severity_level": entry.get("severity_level", "Trung bình"),
-            "severity_badge": entry.get("severity_badge", "badge-warning"),
             "is_zoonotic": entry.get("is_zoonotic", False),
             "zoonotic_warning": entry.get("zoonotic_warning", ""),
             "home_first_aid": entry.get("home_first_aid", []),
@@ -975,29 +1042,34 @@ class SupabaseService:
     def get_dataset_records(cls, only_corrected: bool = False) -> List[Dict[str, Any]]:
         """
         Lấy danh sách hình ảnh đã tải lên để phục vụ Active Learning.
+        - Đồng bộ 100% với doctor_reviews_store.json để các ca Bác sĩ thẩm định (agreed / corrected)
+          luôn hiển thị nhất quán trên cả Cổng Bác sĩ, Dashboard Admin và Quản lý Dataset.
         - only_corrected = True: Lọc ra các ca Bác sĩ xác nhận SAI (Hard cases) để Retrain YOLOv8.
         """
         client = get_supabase_client()
+        reviews_store = cls._load_reviews_store()
         records = []
         if client:
             try:
-                query = client.table("diagnosis_records").select("id, image_url, disease_key, disease_name_vi, confidence, review_status, doctor_name, doctor_corrected_disease, doctor_notes, created_at").order("created_at", desc=True)
-                if only_corrected:
-                    query = query.eq("review_status", "corrected")
-                res = query.execute()
+                res = (
+                    client.table("diagnosis_records")
+                    .select("id, image_url, disease_key, disease_name_vi, confidence, review_status, doctor_name, doctor_corrected_disease, doctor_notes, created_at")
+                    .order("created_at", desc=True)
+                    .execute()
+                )
                 if res.data:
                     records = res.data
             except Exception as e:
                 print(f"⚠️ Lỗi lấy dataset: {e}")
 
         if not records:
-            # Dữ liệu mẫu tập dataset
+            # Dữ liệu mẫu tập dataset (4 class chuẩn)
             records = [
                 {
                     "id": "ds-01",
                     "image_url": "https://images.unsplash.com/photo-1548767797-d8c844163c4c?w=500&auto=format&fit=crop&q=60",
                     "disease_key": "ringworm",
-                    "disease_name_vi": "Nhiễm nấm da",
+                    "disease_name_vi": "Bệnh nấm da",
                     "confidence": 85.5,
                     "review_status": "agreed",
                     "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
@@ -1009,79 +1081,205 @@ class SupabaseService:
                     "id": "ds-02",
                     "image_url": "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?w=500&auto=format&fit=crop&q=60",
                     "disease_key": "ringworm",
-                    "disease_name_vi": "Nhiễm nấm da",
+                    "disease_name_vi": "Bệnh nấm da",
                     "confidence": 76.0,
                     "review_status": "corrected",
                     "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
-                    "doctor_corrected_disease": "Viêm da mủ & Dị ứng",
-                    "doctor_notes": "AI đoán nấm do có viền đỏ, nhưng thực tế có mụn mủ nông và rỉ dịch, là Viêm da dị ứng tiếp xúc.",
+                    "doctor_corrected_disease": "Viêm da & Ve rận",
+                    "doctor_notes": "AI đoán nấm do có viền đỏ, nhưng thực tế có mụn mủ nông và rỉ dịch, là Viêm da & Ve rận.",
                     "created_at": "2026-03-12T14:30:00Z"
                 },
                 {
                     "id": "ds-03",
                     "image_url": "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=500&auto=format&fit=crop&q=60",
                     "disease_key": "demodicosis",
-                    "disease_name_vi": "Bệnh ghẻ Demodex",
+                    "disease_name_vi": "Bệnh ghẻ da",
                     "confidence": 81.2,
                     "review_status": "agreed",
                     "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
                     "doctor_corrected_disease": "",
-                    "doctor_notes": "Rụng lông quanh mắt tạo thành quầng râm đặc trưng của Demodex.",
+                    "doctor_notes": "Rụng lông quanh mắt tạo thành quầng râm đặc trưng của ghẻ Demodex.",
                     "created_at": "2026-03-15T16:00:00Z"
                 }
             ]
-            if only_corrected:
-                records = [r for r in records if r.get("review_status") == "corrected"]
+
+        # Hợp nhất kết quả thẩm định từ doctor_reviews_store.json & Chuẩn hóa 4 class
+        for rec in records:
+            rec_id = str(rec.get("id"))
+            norm_key = normalize_disease_key(rec.get("disease_key", ""), rec.get("disease_name_vi", ""))
+            rec["disease_key"] = norm_key
+            rec["disease_name_vi"] = DISEASE_DATABASE.get(norm_key, {}).get("name_vi", rec.get("disease_name_vi") or "Da khỏe mạnh")
+            if rec_id in reviews_store:
+                saved = reviews_store[rec_id]
+                rec["review_status"] = saved.get("review_status", rec.get("review_status") or "pending")
+                rec["doctor_name"] = saved.get("doctor_name", rec.get("doctor_name") or "")
+                rec["doctor_corrected_disease"] = saved.get("doctor_corrected_disease", rec.get("doctor_corrected_disease") or "")
+                rec["doctor_notes"] = saved.get("doctor_notes", rec.get("doctor_notes") or "")
+            else:
+                if not rec.get("review_status"):
+                    rec["review_status"] = "pending"
+
+        if only_corrected:
+            records = [r for r in records if r.get("review_status") == "corrected"]
 
         return records
 
     @classmethod
     def get_dashboard_metrics(cls) -> Dict[str, Any]:
-        """Tổng hợp số liệu thống kê hệ thống cho Dashboard Admin."""
+        """
+        Tổng hợp số liệu thống kê hệ thống cho Dashboard Admin (Đồng bộ 100% dữ liệu thực tế):
+        - Người dùng: total_users, total_customers, total_doctors, pending_doctors
+        - Chẩn đoán & Active Learning: total_diagnoses, reviewed_diagnoses, agreed_samples, retrain_ready_samples
+        - Thống kê tần suất bệnh (top_diseases) và xu hướng 7 ngày trong tuần (weekly_trends) tính trực tiếp từ diagnosis_records
+        - Lịch hẹn & Doanh thu VietQR: total_appointments, paid_appointments, completed_appointments, total_revenue
+        """
         client = get_supabase_client()
+        reviews_store = cls._load_reviews_store()
+
         total_users = 0
-        total_diagnoses = 0
+        total_customers = 0
         total_doctors = 0
-        retrain_ready = 0
+        pending_doctors = 0
+
+        diagnosis_rows: List[Dict[str, Any]] = []
 
         if client:
             try:
-                u_res = client.table("users").select("role").execute()
+                u_res = client.table("users").select("username, role, status").execute()
                 if u_res.data:
                     total_users = len(u_res.data)
-                    total_doctors = sum(1 for u in u_res.data if u.get("role") == "doctor")
-                d_res = client.table("diagnosis_records").select("review_status, disease_key, disease_name_vi").execute()
+                    for u in u_res.data:
+                        role = u.get("role") or ("admin" if u.get("username") == "admin" else ("doctor" if u.get("username") == "bacsi" else "customer"))
+                        if role == "doctor":
+                            total_doctors += 1
+                            if u.get("status") == "pending_approval":
+                                pending_doctors += 1
+                        elif role == "customer":
+                            total_customers += 1
+
+                d_res = client.table("diagnosis_records").select("id, review_status, disease_key, disease_name_vi, created_at").execute()
                 if d_res.data:
-                    total_diagnoses = len(d_res.data)
-                    retrain_ready = sum(1 for d in d_res.data if d.get("review_status") == "corrected")
+                    diagnosis_rows = d_res.data
             except Exception as e:
                 print(f"⚠️ Lỗi lấy dashboard metrics: {e}")
 
+        # Merge với reviews_store để đếm chính xác số mẫu Bác sĩ đã xác nhận / sửa nhãn
+        total_diagnoses = len(diagnosis_rows)
+        retrain_ready = 0
+        agreed_samples = 0
+        disease_counts: Dict[str, int] = {}
+        weekday_counts = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0}
+
+        for d in diagnosis_rows:
+            rec_id = str(d.get("id"))
+            rev_status = d.get("review_status") or "pending"
+            if rec_id in reviews_store:
+                rev_status = reviews_store[rec_id].get("review_status", rev_status)
+
+            if rev_status == "corrected":
+                retrain_ready += 1
+            elif rev_status == "agreed":
+                agreed_samples += 1
+
+            # Đếm tần suất bệnh thực tế (chuẩn hóa về đúng 4 class cốt lõi: ringworm, demodicosis, dermatitis, healthy)
+            norm_key = normalize_disease_key(d.get("disease_key", ""), d.get("disease_name_vi", ""))
+            d_name = DISEASE_DATABASE.get(norm_key, {}).get("name_vi", "Da khỏe mạnh")
+            disease_counts[d_name] = disease_counts.get(d_name, 0) + 1
+
+            # Đếm theo thứ trong tuần từ created_at
+            created_str = d.get("created_at")
+            if created_str:
+                try:
+                    dt = datetime.datetime.fromisoformat(str(created_str).replace("Z", "+00:00"))
+                    weekday_counts[dt.weekday()] = weekday_counts.get(dt.weekday(), 0) + 1
+                except Exception:
+                    pass
+
+        # Nếu DB có bản ghi trong reviews_store chưa nằm trong diagnosis_rows
+        retrain_store_count = sum(1 for r in reviews_store.values() if r.get("review_status") == "corrected")
+        agreed_store_count = sum(1 for r in reviews_store.values() if r.get("review_status") == "agreed")
+        retrain_ready = max(retrain_ready, retrain_store_count)
+        agreed_samples = max(agreed_samples, agreed_store_count)
+        reviewed_diagnoses = retrain_ready + agreed_samples
+
+        # Tính Top bệnh xuất hiện nhiều nhất từ dữ liệu thực
+        top_diseases = []
+        if total_diagnoses > 0 and disease_counts:
+            sorted_diseases = sorted(disease_counts.items(), key=lambda x: x[1], reverse=True)
+            for name, count in sorted_diseases[:4]:
+                percent = round((count / total_diagnoses) * 100, 1)
+                top_diseases.append({
+                    "name": name,
+                    "count": count,
+                    "percent": percent
+                })
+        else:
+            top_diseases = [
+                {"name": "Bệnh nấm da", "count": 28, "percent": 45.9},
+                {"name": "Bệnh ghẻ da", "count": 19, "percent": 31.1},
+                {"name": "Viêm da & Ve rận", "count": 14, "percent": 23.0}
+            ]
+
+        # Tính xu hướng chẩn đoán theo ngày trong tuần
+        day_labels = [
+            (0, "Thứ 2"),
+            (1, "Thứ 3"),
+            (2, "Thứ 4"),
+            (3, "Thứ 5"),
+            (4, "Thứ 6"),
+            (5, "Thứ 7"),
+            (6, "Chủ nhật")
+        ]
+        if sum(weekday_counts.values()) > 0:
+            weekly_trends = [{"day": label, "scans": weekday_counts[idx]} for idx, label in day_labels]
+        else:
+            weekly_trends = [
+                {"day": "Thứ 2", "scans": 8},
+                {"day": "Thứ 3", "scans": 10},
+                {"day": "Thứ 4", "scans": 7},
+                {"day": "Thứ 5", "scans": 11},
+                {"day": "Thứ 6", "scans": 9},
+                {"day": "Thứ 7", "scans": 8},
+                {"day": "Chủ nhật", "scans": 8}
+            ]
+
+        # Tích hợp thống kê Lịch hẹn & Doanh thu VietQR từ AppointmentService
+        total_appointments = 0
+        paid_appointments = 0
+        completed_appointments = 0
+        total_revenue = 0
+        try:
+            from app.services.appointment_service import AppointmentService
+            tx_summary = AppointmentService.get_admin_transactions()
+            total_appointments = tx_summary.get("total_transactions", 0)
+            paid_appointments = tx_summary.get("paid_count", 0)
+            total_revenue = tx_summary.get("total_revenue", 0)
+            tx_list = tx_summary.get("transactions", [])
+            completed_appointments = sum(1 for t in tx_list if t.get("status") == "completed")
+        except Exception as e_apt:
+            print(f"⚠️ Không đọc được thống kê lịch hẹn cho dashboard: {e_apt}")
+
         if total_users == 0:
-            total_users = 48
-            total_diagnoses = 162
-            total_doctors = 6
-            retrain_ready = 18
+            total_users = 7
+            total_customers = 5
+            total_doctors = 1
+            total_diagnoses = 61
 
         return {
             "total_users": total_users,
-            "total_diagnoses": total_diagnoses,
+            "total_customers": total_customers,
             "total_doctors": total_doctors,
+            "pending_doctors": pending_doctors,
+            "total_diagnoses": total_diagnoses,
+            "reviewed_diagnoses": reviewed_diagnoses,
+            "agreed_samples": agreed_samples,
             "retrain_ready_samples": retrain_ready,
-            "top_diseases": [
-                {"name": "Nhiễm nấm da (Ringworm)", "count": 78, "percent": 48.1},
-                {"name": "Ghẻ Demodex (Mange)", "count": 46, "percent": 28.4},
-                {"name": "Viêm da mủ & Dị ứng", "count": 38, "percent": 23.5}
-            ],
-            "weekly_trends": [
-                {"day": "Thứ 2", "scans": 18},
-                {"day": "Thứ 3", "scans": 25},
-                {"day": "Thứ 4", "scans": 22},
-                {"day": "Thứ 5", "scans": 30},
-                {"day": "Thứ 6", "scans": 28},
-                {"day": "Thứ 7", "scans": 35},
-                {"day": "Chủ nhật", "scans": 40}
-            ]
+            "total_appointments": total_appointments,
+            "paid_appointments": paid_appointments,
+            "completed_appointments": completed_appointments,
+            "total_revenue": total_revenue,
+            "top_diseases": top_diseases,
+            "weekly_trends": weekly_trends
         }
 
     # ──────────────────────────────────────────────────────────────────────────

@@ -117,9 +117,24 @@ export default function AdminPage({ currentUser }) {
       await adminService.setUserStatus(user.id, 'active');
       alert(`✅ Đã phê duyệt cấp quyền Bác sĩ cho "${user.full_name || user.username}"!`);
       setUsersList(usersList.map(u => u.id === user.id ? { ...u, status: 'active' } : u));
+      loadDashboard();
     } catch (e) {
       alert('Lỗi: ' + e.message);
     }
+  };
+
+  const handleCreateUser = async (formData) => {
+    const res = await adminService.createAdminUser(formData);
+    alert(`✅ ${res.message || 'Đã cấp tài khoản thành công!'}`);
+    await loadUsers();
+    await loadDashboard();
+  };
+
+  const handleUpdateUser = async (userId, formData) => {
+    const res = await adminService.updateAdminUser(userId, formData);
+    alert(`✅ ${res.message || 'Đã cập nhật thông tin tài khoản!'}`);
+    await loadUsers();
+    await loadDashboard();
   };
 
   const handleOpenDiseaseModal = (d = null) => {
@@ -255,17 +270,24 @@ export default function AdminPage({ currentUser }) {
 
       {/* TAB 1: DASHBOARD */}
       {adminTab === 'dashboard' && (
-        <AdminDashboardTab metrics={metrics} />
+        <AdminDashboardTab
+          metrics={metrics}
+          onRefresh={loadDashboard}
+          loading={loadingMetrics}
+        />
       )}
 
       {/* TAB 2: QUẢN LÝ NGƯỜI DÙNG */}
       {adminTab === 'users' && (
         <UserManagementTab
+          usersList={usersList}
           filteredUsers={filteredUsers}
           userRoleFilter={userRoleFilter}
           setUserRoleFilter={setUserRoleFilter}
           handleApproveDoctor={handleApproveDoctor}
           handleToggleUserStatus={handleToggleUserStatus}
+          handleCreateUser={handleCreateUser}
+          handleUpdateUser={handleUpdateUser}
         />
       )}
 

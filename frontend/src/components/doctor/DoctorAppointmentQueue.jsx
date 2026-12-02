@@ -2,20 +2,18 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   CalendarCheck, Clock, MapPin, Phone, Stethoscope, AlertCircle, CheckCircle2,
   Send, RefreshCw, User, ChevronRight, X, Sparkles, CreditCard, Play, Eye,
-  Maximize2, ArrowRight, ShieldCheck, Tag, FileText, Check, ChevronDown
+  Maximize2, ArrowRight, ShieldCheck, Tag, FileText, Check, ChevronDown, Printer
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
+import { printHospitalMedicalSlip } from '../../utils/printMedicalSlip';
+import '../../styles/doctorPortal.css';
 
-// Danh sách các bệnh da liễu phổ biến để Bác sĩ chọn nhanh
+// Danh sách 4 nhóm bệnh da liễu cốt lõi chuẩn của hệ thống AI
 const CLINICAL_DISEASE_OPTIONS = [
-  'Nhiễm nấm da sợi khoáng (Ringworm / Dermatophytosis)',
-  'Bệnh ghẻ Demodex (Demodectic Mange / Ve bao lông)',
-  'Viêm da mủ & Dị ứng cơ địa (Pyoderma & Allergic Dermatitis)',
-  'Nhiễm nấm men Malassezia vùng tai & kẽ móng chân',
-  'Viêm nang lông do vi khuẩn & ve rận',
-  'Ghẻ ngứa Sarcoptes (Sarcoptic Mange)',
-  'Viêm da tiếp xúc môi trường & dị ứng thức ăn',
-  'Bệnh da liễu khác (Cần cạo da xét nghiệm tại viện)'
+  'Bệnh nấm da',
+  'Bệnh ghẻ da',
+  'Viêm da & Ve rận',
+  'Da khỏe mạnh'
 ];
 
 const SEVERITY_LEVELS = [
@@ -60,13 +58,23 @@ export default function DoctorAppointmentQueue({ currentUser }) {
   // Modal Phóng to ảnh tổn thương
   const [zoomedImage, setZoomedImage] = useState(null);
 
-  // Danh sách 4 khung giờ chuẩn của viện
+  // Danh sách 4 khung giờ chuẩn của viện & xác định ca trực hiện tại theo giờ thực tế
   const TIME_SLOTS = [
     '08:00 - 09:30',
     '09:30 - 11:00',
     '14:00 - 15:30',
     '15:30 - 17:00'
   ];
+
+  const currentShiftSlot = useMemo(() => {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins < 9 * 60 + 30) return '08:00 - 09:30';
+    if (mins < 11 * 60) return '09:30 - 11:00';
+    if (mins < 15 * 60 + 30) return '14:00 - 15:30';
+    if (mins < 17 * 60) return '15:30 - 17:00';
+    return '';
+  }, []);
 
   // Tính ngày hôm nay & ngày mai
   const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -90,6 +98,8 @@ export default function DoctorAppointmentQueue({ currentUser }) {
         filters.date = tomorrowStr;
       } else if (dateFilterMode === 'custom' && selectedDate) {
         filters.date = selectedDate;
+      } else if (dateFilterMode === 'all') {
+        filters.date = 'all';
       }
       if (selectedSlot !== 'all') {
         filters.time_slot = selectedSlot;
@@ -211,21 +221,20 @@ export default function DoctorAppointmentQueue({ currentUser }) {
       {/* 1. HEADER CHÍNH & NÚT LÀM MỚI */}
       <div className="flex-between flex-wrap gap-3 mb-3">
         <div>
-          <h2 style={{ fontSize: '20px', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-main)' }}>
+          <h2 className="doc-q-flex-row-1">
             <span>🏥</span> Hàng đợi khám bệnh viện theo số thứ tự (STT)
           </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0, marginTop: '3px' }}>
+          <p className="doc-q-text-1">
             Hệ thống bốc số tự động: Sắp xếp theo <strong>thứ tự ai tới trước - ai tới sau</strong>, tích hợp <strong>ảnh & kết quả chẩn đoán AI</strong> để bác sĩ hội chẩn nhanh.
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="doc-q-flex-row-2">
           <button
             type="button"
-            className="btn-filter-pill"
+            className="btn-filter-pill doc-q-card-box-1"
             onClick={loadAppointments}
             disabled={loading}
-            style={{ fontSize: '13px', padding: '8px 14px', background: 'var(--card-bg)' }}
           >
             <RefreshCw size={14} className={loading ? 'spin' : ''} />
             <span>Làm mới danh sách ({appointments.length})</span>
@@ -233,17 +242,8 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
           <button
             type="button"
-            className="btn-primary-gradient"
+            className="btn-primary-gradient doc-q-flex-row-3"
             onClick={handleCallNextPatient}
-            style={{
-              padding: '8px 16px',
-              fontSize: '13.5px',
-              fontWeight: '700',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              boxShadow: '0 3px 10px rgba(42, 157, 143, 0.3)'
-            }}
           >
             <Play size={15} />
             <span>Gọi số tiếp theo</span>
@@ -251,56 +251,36 @@ export default function DoctorAppointmentQueue({ currentUser }) {
         </div>
       </div>
 
-      {/* 2. LIVE QUEUE CALLING BANNER (MÀN HÌNH BỐC SỐ BỆNH VIỆN THỜI GIAN THỰC) */}
+      {/* BẢNG ĐEN ĐIỀU KHIỂN CHÍNH - MÀN HÌNH BỐC SỐ BỆNH VIỆN THỜI GIAN THỰC */}
       <div
-        className="live-queue-banner mb-4"
-        style={{
-          background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
-          borderRadius: '14px',
-          padding: '16px 20px',
-          color: '#ffffff',
-          boxShadow: '0 6px 20px rgba(15, 23, 42, 0.25)',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-          gap: '16px',
-          alignItems: 'center'
-        }}
+        className="live-queue-banner mb-4 doc-q-grid-1"
       >
         {/* CA ĐANG KHÁM HIỆN TẠI */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', borderRight: '1px solid rgba(255,255,255,0.12)', paddingRight: '16px' }}>
+        <div className="doc-q-flex-row-4">
           <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #ea580c, #f97316)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px',
-              boxShadow: '0 0 15px rgba(249, 115, 22, 0.5)'
-            }}
+            className="doc-q-flex-between-1"
           >
             🩺
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '1px', color: '#fb923c', textTransform: 'uppercase' }}>
-              ● ĐANG TRONG PHÒNG KHÁM
+          <div className="doc-q-block-1">
+            <div className="doc-q-flex-row-5">
+              <span className="doc-q-card-box-2"></span>
+              ĐANG TRONG PHÒNG KHÁM
             </div>
             {queueSummary?.current_calling ? (
-              <div>
-                <span style={{ fontSize: '18px', fontWeight: '900', color: '#ffffff' }}>
+              <div className="doc-q-block-2">
+                <span className="doc-q-text-2">
                   {queueSummary.current_calling.queue_code}
                 </span>
-                <span style={{ fontSize: '14px', fontWeight: '700', marginLeft: '8px', color: '#e2e8f0' }}>
+                <span className="doc-q-text-3">
                   {queueSummary.current_calling.pet_name}
                 </span>
-                <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                  Chủ nuôi: {queueSummary.current_calling.owner_name} ({queueSummary.current_calling.appointment_time})
+                <div className="doc-q-text-4">
+                  Chủ nuôi: {queueSummary.current_calling.owner_name} &bull; {queueSummary.current_calling.appointment_time}
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: '13.5px', color: '#94a3b8', fontStyle: 'italic', marginTop: '2px' }}>
+              <div className="doc-q-text-5">
                 Phòng khám đang trống, sẵn sàng tiếp nhận
               </div>
             )}
@@ -308,39 +288,30 @@ export default function DoctorAppointmentQueue({ currentUser }) {
         </div>
 
         {/* BỆNH NHÂN TIẾP THEO */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div className="doc-q-flex-row-6">
           <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: '12px',
-              background: 'linear-gradient(135deg, #0284c7, #38bdf8)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '24px'
-            }}
+            className="doc-q-flex-between-2"
           >
             ⏳
           </div>
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '11px', fontWeight: '800', letterSpacing: '1px', color: '#7dd3fc', textTransform: 'uppercase' }}>
+          <div className="doc-q-block-1">
+            <div className="doc-q-text-6">
               TIẾP THEO (CHUẨN BỊ VÀO)
             </div>
             {queueSummary?.next_in_line ? (
-              <div>
-                <span style={{ fontSize: '18px', fontWeight: '900', color: '#ffffff' }}>
+              <div className="doc-q-block-2">
+                <span className="doc-q-text-2">
                   {queueSummary.next_in_line.queue_code}
                 </span>
-                <span style={{ fontSize: '14px', fontWeight: '700', marginLeft: '8px', color: '#e2e8f0' }}>
+                <span className="doc-q-text-7">
                   {queueSummary.next_in_line.pet_name}
                 </span>
-                <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                  Chủ nuôi: {queueSummary.next_in_line.owner_name} ({queueSummary.next_in_line.appointment_time})
+                <div className="doc-q-text-4">
+                  Chủ nuôi: {queueSummary.next_in_line.owner_name} &bull; {queueSummary.next_in_line.appointment_time}
                 </div>
               </div>
             ) : (
-              <div style={{ fontSize: '13.5px', color: '#94a3b8', fontStyle: 'italic', marginTop: '2px' }}>
+              <div className="doc-q-text-5">
                 Không có bệnh nhân chờ trong ca trực này
               </div>
             )}
@@ -348,35 +319,35 @@ export default function DoctorAppointmentQueue({ currentUser }) {
         </div>
 
         {/* THỐNG KÊ NHANH 4 CHỈ SỐ */}
-        <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.06)', padding: '6px 14px', borderRadius: '10px' }}>
-            <div style={{ fontSize: '18px', fontWeight: '900', color: '#38bdf8' }}>{queueSummary?.total_booked ?? appointments.length}</div>
-            <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Tổng ca đặt</div>
+        <div className="doc-q-flex-between-3">
+          <div className="doc-q-card-box-3">
+            <div className="doc-q-text-8">{queueSummary?.total_booked ?? appointments.length}</div>
+            <div className="doc-q-text-9">Tổng ca đặt</div>
           </div>
-          <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.06)', padding: '6px 14px', borderRadius: '10px' }}>
-            <div style={{ fontSize: '18px', fontWeight: '900', color: '#4ade80' }}>{queueSummary?.paid_count ?? appointments.filter(a => a.payment_status === 'paid').length}</div>
-            <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Đã thanh toán</div>
+          <div className="doc-q-card-box-3">
+            <div className="doc-q-text-10">{queueSummary?.paid_count ?? appointments.filter(a => a.payment_status === 'paid').length}</div>
+            <div className="doc-q-text-9">Đã thanh toán</div>
           </div>
-          <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.06)', padding: '6px 14px', borderRadius: '10px' }}>
-            <div style={{ fontSize: '18px', fontWeight: '900', color: '#facc15' }}>{queueSummary?.waiting_count ?? appointments.filter(a => a.status === 'pending').length}</div>
-            <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Đang chờ</div>
+          <div className="doc-q-card-box-3">
+            <div className="doc-q-text-11">{queueSummary?.waiting_count ?? appointments.filter(a => a.status === 'pending').length}</div>
+            <div className="doc-q-text-9">Đang chờ</div>
           </div>
-          <div style={{ textAlign: 'center', background: 'rgba(255,255,255,0.06)', padding: '6px 14px', borderRadius: '10px' }}>
-            <div style={{ fontSize: '18px', fontWeight: '900', color: '#a78bfa' }}>{queueSummary?.completed_count ?? appointments.filter(a => a.status === 'completed' || a.status === 'confirmed').length}</div>
-            <div style={{ fontSize: '10.5px', color: '#94a3b8' }}>Đã hoàn tất</div>
+          <div className="doc-q-card-box-3">
+            <div className="doc-q-text-12">{queueSummary?.completed_count ?? appointments.filter(a => a.status === 'completed' || a.status === 'confirmed').length}</div>
+            <div className="doc-q-text-9">Đã hoàn tất</div>
           </div>
         </div>
       </div>
 
-      {/* 3. THANH CÔNG CỤ LỌC NGÀY & KHUNG GIỜ TRỰC */}
-      <div className="card p-3 mb-4" style={{ borderRadius: 'var(--radius-lg)' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* THANH CÔNG CỤ LỌC NGÀY & KHUNG GIỜ TRỰC */}
+      <div className="card p-3 mb-4 doc-q-card-box-4">
+        <div className="doc-q-flex-row-7">
           {/* HÀNG 1: CHỌN NGÀY TRỰC */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-main)', minWidth: '90px' }}>
+          <div className="doc-q-flex-row-8">
+            <span className="doc-q-text-13">
               📅 Ngày khám:
             </span>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="doc-q-flex-row-9">
               <button
                 type="button"
                 className={`btn-filter-pill ${dateFilterMode === 'today' ? 'active' : ''}`}
@@ -412,24 +383,17 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid var(--border-subtle)',
-                  fontSize: '13px',
-                  background: 'var(--input-bg)',
-                  color: 'var(--text-main)'
-                }}
+                className="doc-q-card-box-5"
               />
             )}
           </div>
 
           {/* HÀNG 2: CHỌN KHUNG GIỜ KHÁM (CA SÁNG / CHIỀU) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px dashed var(--border-subtle)' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-main)', minWidth: '90px' }}>
+          <div className="doc-q-flex-row-10">
+            <span className="doc-q-text-13">
               ⏰ Khung giờ:
             </span>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="doc-q-flex-row-9">
               <button
                 type="button"
                 className={`btn-filter-pill ${selectedSlot === 'all' ? 'active' : ''}`}
@@ -437,25 +401,29 @@ export default function DoctorAppointmentQueue({ currentUser }) {
               >
                 Tất cả khung giờ
               </button>
-              {TIME_SLOTS.map((slot, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`btn-filter-pill ${selectedSlot === slot ? 'active' : ''}`}
-                  onClick={() => setSelectedSlot(slot)}
-                >
-                  {slot}
-                </button>
-              ))}
+              {TIME_SLOTS.map((slot, i) => {
+                const isCurrentShift = dateFilterMode === 'today' && currentShiftSlot === slot;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`btn-filter-pill ${selectedSlot === slot ? 'active' : ''}`}
+                    onClick={() => setSelectedSlot(slot)}
+                    title={isCurrentShift ? 'Ca trực hiện tại theo giờ thực tế' : `Lọc theo ca ${slot}`}
+                  >
+                    {isCurrentShift ? `🟢 ${slot} (Ca hiện tại)` : slot}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* HÀNG 3: LỌC THEO TRẠNG THÁI CA */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px dashed var(--border-subtle)' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-main)', minWidth: '90px' }}>
+          <div className="doc-q-flex-row-10">
+            <span className="doc-q-text-13">
               🔍 Trạng thái:
             </span>
-            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="doc-q-flex-row-9">
               <button
                 type="button"
                 className={`btn-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
@@ -472,17 +440,17 @@ export default function DoctorAppointmentQueue({ currentUser }) {
               </button>
               <button
                 type="button"
-                className={`btn-filter-pill ${statusFilter === 'in_progress' ? 'active' : ''}`}
+                className={`btn-filter-pill ${statusFilter === 'in_progress' ? 'active' : ''} doc-q-text-14`}
                 onClick={() => setStatusFilter('in_progress')}
-                style={{ color: statusFilter === 'in_progress' ? '#ea580c' : undefined, fontWeight: '700' }}
+                
               >
                 🩺 Đang trong phòng khám ({appointments.filter(a => a.status === 'in_progress').length})
               </button>
               <button
                 type="button"
-                className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''}`}
+                className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''} doc-q-text-14`}
                 onClick={() => setStatusFilter('paid')}
-                style={{ color: statusFilter === 'paid' ? '#059669' : undefined, fontWeight: '700' }}
+                
               >
                 💳 Đã thanh toán ({appointments.filter(a => a.payment_status === 'paid').length})
               </button>
@@ -509,20 +477,20 @@ export default function DoctorAppointmentQueue({ currentUser }) {
       {loading ? (
         <div className="card text-center p-5">
           <div className="donut-spinner mx-auto mb-3" />
-          <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>Đang tải hàng đợi bệnh nhân...</p>
+          <p className="doc-q-text-15">Đang tải hàng đợi bệnh nhân...</p>
         </div>
       ) : appointments.length === 0 ? (
-        <div className="card text-center p-5" style={{ borderRadius: 'var(--radius-lg)' }}>
-          <div style={{ fontSize: '42px', marginBottom: '10px' }}>🐾🗓️</div>
-          <h4 style={{ fontSize: '16px', fontWeight: '800', marginBottom: '6px' }}>
+        <div className="card text-center p-5 doc-q-card-box-4">
+          <div className="doc-q-text-16">🐾🗓️</div>
+          <h4 className="doc-q-text-17">
             Không có ca khám nào trong ca trực này
           </h4>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+          <p className="doc-q-text-18">
             Hãy chọn mốc ngày khác hoặc khung giờ khác để theo dõi hàng đợi bệnh nhân.
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="doc-q-flex-row-11">
           {appointments.map((apt, index) => {
             const isCurrentCalling = apt.status === 'in_progress';
             const isPaid = apt.payment_status === 'paid';
@@ -531,118 +499,64 @@ export default function DoctorAppointmentQueue({ currentUser }) {
             return (
               <div
                 key={apt.id || index}
-                className={`card doctor-patient-row-card animate-fadeIn ${isCurrentCalling ? 'calling-active' : ''}`}
-                style={{
-                  borderRadius: '14px',
-                  padding: '18px 22px',
-                  border: isCurrentCalling
+                className={`card doctor-patient-row-card animate-fadeIn ${isCurrentCalling ? 'calling-active' : ''} doc-q-card-box-6`}
+                style={{ border: isCurrentCalling
                     ? '2px solid #ea580c'
                     : apt.status === 'confirmed'
                     ? '1.5px solid var(--primary-teal)'
-                    : '1px solid var(--border-subtle)',
-                  background: isCurrentCalling
+                    : '1px solid var(--border-subtle)', background: isCurrentCalling
                     ? 'linear-gradient(135deg, rgba(234, 88, 12, 0.04) 0%, rgba(255, 255, 255, 0.95) 100%)'
-                    : 'var(--card-bg)',
-                  boxShadow: isCurrentCalling ? '0 6px 20px rgba(234, 88, 12, 0.15)' : 'var(--shadow-sm)',
-                  position: 'relative',
-                  transition: 'all 0.2s ease'
-                }}
+                    : 'var(--card-bg)', boxShadow: isCurrentCalling ? '0 6px 20px rgba(234, 88, 12, 0.15)' : 'var(--shadow-sm)' }}
               >
                 {/* DÒNG 1: HUY HIỆU STT BỐC SỐ + KHUNG GIỜ + TRẠNG THÁI THANH TOÁN */}
-                <div className="flex-between flex-wrap gap-2 mb-3 pb-2" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div className="flex-between flex-wrap gap-2 mb-3 pb-2 doc-q-block-3">
+                  <div className="doc-q-flex-row-8">
                     {/* HUY HIỆU SỐ THỨ TỰ BỐC SỐ CỰC TO VÀ RÕ RÀNG */}
                     <div
-                      style={{
-                        padding: '6px 14px',
-                        borderRadius: '10px',
-                        fontSize: '15px',
-                        fontWeight: '900',
-                        background: isCurrentCalling
+                      className="doc-q-flex-row-12" style={{ background: isCurrentCalling
                           ? 'linear-gradient(135deg, #ea580c, #f97316)'
                           : apt.status === 'confirmed' || apt.status === 'completed'
                           ? '#ecfdf5'
-                          : '#eff6ff',
-                        color: isCurrentCalling ? '#ffffff' : apt.status === 'confirmed' || apt.status === 'completed' ? '#059669' : '#1d4ed8',
-                        border: isCurrentCalling ? 'none' : apt.status === 'confirmed' || apt.status === 'completed' ? '1.5px solid #a7f3d0' : '1.5px solid #bfdbfe',
-                        boxShadow: isCurrentCalling ? '0 3px 10px rgba(234, 88, 12, 0.4)' : 'none',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
+                          : '#eff6ff', color: isCurrentCalling ? '#ffffff' : apt.status === 'confirmed' || apt.status === 'completed' ? '#059669' : '#1d4ed8', border: isCurrentCalling ? 'none' : apt.status === 'confirmed' || apt.status === 'completed' ? '1.5px solid #a7f3d0' : '1.5px solid #bfdbfe', boxShadow: isCurrentCalling ? '0 3px 10px rgba(234, 88, 12, 0.4)' : 'none' }}
                     >
                       <span>🎟️</span>
                       <span>{apt.queue_code || `STT-${String(apt.queue_number || index + 1).padStart(2, '0')}`}</span>
                     </div>
 
-                    <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                    <span className="doc-q-text-19">
                       Mã phiếu: <strong>#{apt.id}</strong>
                     </span>
 
-                    <span style={{ fontSize: '12.5px', background: 'var(--bg-subtle)', padding: '4px 10px', borderRadius: '6px' }}>
+                    <span className="doc-q-card-box-7">
                       📅 <strong>{apt.appointment_date}</strong> (Khung: <strong>{apt.appointment_time}</strong>)
                     </span>
 
                     {/* BADGE THỨ TỰ ĐẾN / TỚI TRƯỚC TỚI SAU */}
                     <span
-                      style={{
-                        fontSize: '11.5px',
-                        padding: '3px 8px',
-                        borderRadius: '6px',
-                        background: '#f1f5f9',
-                        color: '#475569',
-                        fontWeight: '600'
-                      }}
+                      className="doc-q-card-box-8"
                     >
                       Bốc số lúc: {apt.created_at ? new Date(apt.created_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '08:00'}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <div className="doc-q-flex-row-13">
                     {/* BADGE THANH TOÁN VIETQR */}
                     {isPaid ? (
                       <span
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          fontSize: '11.5px',
-                          fontWeight: '800',
-                          background: '#ecfdf5',
-                          color: '#059669',
-                          border: '1px solid #a7f3d0',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
+                        className="doc-q-flex-row-14"
                       >
                         <CreditCard size={12} />
                         <span>ĐÃ THANH TOÁN ({(apt.payment_amount || 200000).toLocaleString('vi-VN')}đ)</span>
                       </span>
                     ) : apt.payment_status === 'expired' ? (
                       <span
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          fontSize: '11.5px',
-                          fontWeight: '700',
-                          background: '#fef2f2',
-                          color: '#dc2626',
-                          border: '1px solid #fecaca'
-                        }}
+                        className="doc-q-card-box-9"
                       >
                         HẾT HẠN QR
                       </span>
                     ) : (
                       <span
-                        style={{
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          fontSize: '11.5px',
-                          fontWeight: '700',
-                          background: '#fffbeb',
-                          color: '#d97706',
-                          border: '1px solid #fde68a'
-                        }}
+                        className="doc-q-card-box-10"
                       >
                         CHỜ THANH TOÁN
                       </span>
@@ -650,26 +564,19 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                     {/* TRẠNG THÁI KHÁM */}
                     <span
-                      style={{
-                        padding: '4px 12px',
-                        borderRadius: '999px',
-                        fontSize: '12px',
-                        fontWeight: '800',
-                        background: isCurrentCalling
+                      className="doc-q-card-box-11" style={{ background: isCurrentCalling
                           ? '#ea580c'
                           : apt.status === 'confirmed'
                           ? 'var(--primary-teal-light)'
                           : apt.status === 'completed'
                           ? 'var(--success-light)'
-                          : '#f1f5f9',
-                        color: isCurrentCalling
+                          : '#f1f5f9', color: isCurrentCalling
                           ? '#ffffff'
                           : apt.status === 'confirmed'
                           ? 'var(--primary-teal-dark)'
                           : apt.status === 'completed'
                           ? 'var(--success)'
-                          : '#64748b'
-                      }}
+                          : '#64748b' }}
                     >
                       {isCurrentCalling
                         ? '🩺 ĐANG TRONG PHÒNG KHÁM'
@@ -683,46 +590,37 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 </div>
 
                 {/* DÒNG 2: BỐ CỤC 3 KHỐI: THÔNG TIN THÚ CƯNG - DỮ LIỆU CHẨN ĐOÁN AI - KẾT LUẬN BÁC SĨ */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.6fr 1.2fr', gap: '18px', alignItems: 'start' }}>
+                <div className="doc-q-grid-2">
                   {/* CỘT 1: THÚ CƯNG & CHỦ NUÔI */}
                   <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
+                    <div className="doc-q-flex-row-15">
                       <div
-                        style={{
-                          width: '46px',
-                          height: '46px',
-                          borderRadius: '12px',
-                          background: 'linear-gradient(135deg, #fed7aa, #ffedd5)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '22px'
-                        }}
+                        className="doc-q-flex-between-4"
                       >
                         {apt.pet_species?.includes('Mèo') ? '🐱' : '🐶'}
                       </div>
                       <div>
-                        <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '800', color: 'var(--text-main)' }}>
+                        <h4 className="doc-q-text-20">
                           {apt.pet_name}
                         </h4>
-                        <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                        <div className="doc-q-text-21">
                           Loài: <strong>{apt.pet_species}</strong>
                         </div>
                       </div>
                     </div>
 
-                    <div style={{ fontSize: '12.5px', color: 'var(--text-body)', lineHeight: '1.6' }}>
+                    <div className="doc-q-text-22">
                       <div>Chủ nuôi: <strong>{apt.owner_name}</strong></div>
                       <div>
-                        SĐT: <a href={`tel:${apt.phone}`} style={{ color: 'var(--primary-teal)', fontWeight: '700', textDecoration: 'none' }}>{apt.phone}</a>
+                        SĐT: <a href={`tel:${apt.phone}`} className="doc-q-text-23">{apt.phone}</a>
                       </div>
-                      <div style={{ marginTop: '4px', color: 'var(--primary-orange-dark)', fontWeight: '700' }}>
+                      <div className="doc-q-text-24">
                         🎯 {apt.service_title}
                       </div>
                     </div>
 
                     {apt.notes && (
-                      <div style={{ marginTop: '8px', padding: '8px 10px', background: 'var(--bg-subtle)', borderRadius: '8px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                      <div className="doc-q-card-box-12">
                         <strong>Mô tả của khách:</strong> "{apt.notes}"
                       </div>
                     )}
@@ -730,28 +628,16 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* CỘT 2: KHỐI KẾT QUẢ CHẨN ĐOÁN AI ĐÍNH KÈM (TRỌNG TÂM) */}
                   <div
-                    style={{
-                      background: hasAI ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.05) 0%, rgba(234, 88, 12, 0.04) 100%)' : 'var(--bg-subtle)',
-                      border: hasAI ? '1.5px solid rgba(2, 132, 199, 0.25)' : '1px solid var(--border-subtle)',
-                      borderRadius: '12px',
-                      padding: '12px 14px'
-                    }}
+                    className="doc-q-card-box-13" 
                   >
                     <div className="flex-between mb-2">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: '800', color: hasAI ? '#0284c7' : 'var(--text-muted)' }}>
+                      <div className="doc-q-flex-row-16" >
                         <Sparkles size={14} />
                         <span>KẾT QUẢ CHẨN ĐOÁN AI ĐÍNH KÈM</span>
                       </div>
                       {hasAI && (
                         <span
-                          style={{
-                            fontSize: '11px',
-                            fontWeight: '800',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            background: '#e0f2fe',
-                            color: '#0369a1'
-                          }}
+                          className="doc-q-card-box-14"
                         >
                           {apt.ai_confidence}% Tin cậy
                         </span>
@@ -759,86 +645,48 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                     </div>
 
                     {hasAI ? (
-                      <div style={{ display: 'flex', gap: '12px', alignItems: 'start' }}>
+                      <div className="doc-q-flex-row-17">
                         {/* ẢNH TỔN THƯƠNG DA LIỄU CHỤP TỪ AI */}
                         {apt.ai_image_url ? (
                           <div
-                            style={{ position: 'relative', cursor: 'pointer', flexShrink: 0 }}
+                            className="doc-q-block-4"
                             onClick={() => setZoomedImage(apt.ai_image_url)}
                             title="Bấm để phóng to xem chi tiết bờ viền nấm/ghẻ"
                           >
                             <img
                               src={apt.ai_image_url}
                               alt="Ảnh tổn thương da"
-                              style={{
-                                width: '74px',
-                                height: '74px',
-                                borderRadius: '10px',
-                                objectFit: 'cover',
-                                border: '2px solid #bae6fd',
-                                boxShadow: '0 2px 8px rgba(0,0,0,0.08)'
-                              }}
+                              className="doc-q-card-box-15"
                             />
                             <div
-                              style={{
-                                position: 'absolute',
-                                bottom: '3px',
-                                right: '3px',
-                                background: 'rgba(0,0,0,0.6)',
-                                color: '#fff',
-                                borderRadius: '4px',
-                                padding: '2px 4px',
-                                fontSize: '10px',
-                                display: 'flex',
-                                alignItems: 'center'
-                              }}
+                              className="doc-q-flex-row-18"
                             >
                               <Maximize2 size={10} />
                             </div>
                           </div>
                         ) : (
                           <div
-                            style={{
-                              width: '74px',
-                              height: '74px',
-                              borderRadius: '10px',
-                              background: '#e2e8f0',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              fontSize: '11px',
-                              color: '#64748b',
-                              textAlign: 'center',
-                              padding: '4px',
-                              flexShrink: 0
-                            }}
+                            className="doc-q-flex-between-5"
                           >
                             Không có ảnh
                           </div>
                         )}
 
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: '14px', fontWeight: '800', color: 'var(--text-main)', marginBottom: '4px' }}>
+                        <div className="doc-q-block-5">
+                          <div className="doc-q-text-25">
                             {apt.ai_disease_name}
                           </div>
-                          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                          <div className="doc-q-text-26">
                             Mức độ AI cảnh báo: <strong>{apt.ai_severity || 'Trung bình'}</strong>
                           </div>
 
                           {/* THANH XÁC SUẤT NẾU CÓ */}
                           {apt.ai_probabilities && apt.ai_probabilities.length > 0 && (
-                            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
+                            <div className="doc-q-flex-row-19">
                               {apt.ai_probabilities.slice(0, 2).map((p, pIdx) => (
                                 <span
                                   key={pIdx}
-                                  style={{
-                                    fontSize: '10.5px',
-                                    padding: '2px 6px',
-                                    borderRadius: '4px',
-                                    background: 'rgba(2, 132, 199, 0.1)',
-                                    color: '#0284c7',
-                                    fontWeight: '600'
-                                  }}
+                                  className="doc-q-card-box-16"
                                 >
                                   {p.label}: {p.percent}%
                                 </span>
@@ -848,7 +696,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                         </div>
                       </div>
                     ) : (
-                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontStyle: 'italic', padding: '6px 0' }}>
+                      <div className="doc-q-text-27">
                         Khách hàng đặt lịch trực tiếp tại viện (Chưa quét qua tính năng chẩn đoán AI).
                       </div>
                     )}
@@ -856,37 +704,32 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* CỘT 3: KẾT QUẢ KHÁM & PHÁC ĐỒ CỦA BÁC SĨ (NẾU ĐÃ KHÁM) */}
                   <div
-                    style={{
-                      background: apt.doctor_pre_diagnosis ? 'linear-gradient(135deg, rgba(42, 157, 143, 0.08) 0%, rgba(14, 165, 233, 0.06) 100%)' : 'var(--bg-subtle)',
-                      border: apt.doctor_pre_diagnosis ? '1px solid var(--primary-teal-border)' : '1px solid var(--border-subtle)',
-                      borderRadius: '12px',
-                      padding: '12px 14px'
-                    }}
+                    className="doc-q-card-box-13" 
                   >
-                    <div style={{ fontSize: '12px', fontWeight: '800', color: 'var(--primary-teal-dark)', display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '6px' }}>
+                    <div className="doc-q-flex-row-20">
                       <Stethoscope size={14} />
                       <span>KẾT LUẬN CỦA BÁC SĨ</span>
                     </div>
 
                     {apt.doctor_pre_diagnosis ? (
-                      <div style={{ fontSize: '12.5px' }}>
-                        <div style={{ fontWeight: '800', color: 'var(--text-main)', marginBottom: '3px' }}>
+                      <div className="doc-q-text-28">
+                        <div className="doc-q-text-29">
                           {apt.doctor_pre_diagnosis}
                         </div>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                        <div className="doc-q-text-30">
                           Độ ưu tiên: <strong>{apt.severity_level}</strong>
                         </div>
                         {apt.clinical_tests && apt.clinical_tests.length > 0 && (
-                          <div style={{ fontSize: '11px', color: 'var(--primary-teal)', fontWeight: '600', marginBottom: '4px' }}>
+                          <div className="doc-q-text-31">
                             🔬 {apt.clinical_tests.length} xét nghiệm chỉ định
                           </div>
                         )}
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-body)', marginTop: '4px', fontStyle: 'italic' }}>
+                        <div className="doc-q-text-32">
                           "{apt.doctor_advice}"
                         </div>
                       </div>
                     ) : (
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', padding: '10px 0' }}>
+                      <div className="doc-q-text-33">
                         Bác sĩ chưa tiếp nhận khám. Vui lòng bấm "Khám & Hội chẩn sau AI" để đưa ra kết luận.
                       </div>
                     )}
@@ -894,24 +737,13 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 </div>
 
                 {/* DÒNG 3: CÁC NÚT THAO TÁC CỦA BÁC SĨ */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '10px', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+                <div className="doc-q-flex-between-6">
                   {/* NÚT GỌI VÀO PHÒNG KHÁM */}
                   {apt.status === 'pending' && (
                     <button
                       type="button"
-                      className="btn-filter-pill"
+                      className="btn-filter-pill doc-q-flex-row-21"
                       onClick={() => handleCallPatient(apt.id, apt.pet_name, apt.queue_code)}
-                      style={{
-                        padding: '8px 14px',
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        color: '#ea580c',
-                        background: '#fff7ed',
-                        border: '1.5px solid #fed7aa',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
                     >
                       <Play size={14} />
                       <span>Mời vào phòng khám</span>
@@ -921,40 +753,33 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                   {/* NÚT KHÁM SƠ BỘ & HỘI CHẨN AI */}
                   <button
                     type="button"
-                    className="btn-primary-gradient"
+                    className="btn-primary-gradient doc-q-flex-row-22"
                     onClick={() => handleOpenExamModal(apt)}
-                    style={{
-                      padding: '8px 16px',
-                      fontSize: '13px',
-                      fontWeight: '700',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: isCurrentCalling ? 'linear-gradient(135deg, #ea580c, #c2410c)' : undefined
-                    }}
                   >
                     <Stethoscope size={15} />
                     <span>{apt.doctor_pre_diagnosis ? 'Sửa chẩn đoán & Hội chẩn AI' : 'Khám & Hội chẩn sau AI'}</span>
                   </button>
 
+                  {/* NÚT IN PHIẾU KẾT QUẢ KHÁM LÂM SÀNG */}
+                  {apt.doctor_pre_diagnosis && (
+                    <button
+                      type="button"
+                      className="btn-export-pdf compact"
+                      onClick={() => printHospitalMedicalSlip(apt)}
+                      title="In hoặc xuất PDF Phiếu kết quả khám lâm sàng & chỉ định"
+                    >
+                      <Printer size={14} />
+                      <span>In phiếu khám</span>
+                    </button>
+                  )}
+
                   {/* NÚT HOÀN TẤT CA KHÁM */}
                   {apt.status !== 'completed' && (
                     <button
                       type="button"
-                      className="btn-filter-pill"
+                      className="btn-filter-pill doc-q-flex-row-23"
                       onClick={() => handleCompleteAppointment(apt.id, apt.pet_name)}
                       title="Xác nhận hoàn tất ca khám cho bệnh nhân"
-                      style={{
-                        padding: '8px 14px',
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        color: '#059669',
-                        background: '#ecfdf5',
-                        border: '1.5px solid #a7f3d0',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px'
-                      }}
                     >
                       <CheckCircle2 size={15} />
                       <span>Hoàn tất ca khám</span>
@@ -970,55 +795,32 @@ export default function DoctorAppointmentQueue({ currentUser }) {
       {/* 5. MODAL KHÁM SƠ BỘ & HỘI CHẨN ĐỐI CHIẾU KẾT QUẢ AI */}
       {showExamModal && selectedAppointment && (
         <div
-          className="pf-overlay"
+          className="pf-overlay doc-q-flex-between-7"
           onClick={() => setShowExamModal(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9998,
-            background: 'rgba(15, 23, 42, 0.68)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-          }}
         >
           <div
-            className="pf-modal-clean"
+            className="pf-modal-clean doc-q-card-box-17"
             onClick={(e) => e.stopPropagation()}
-            style={{
-              maxWidth: '920px',
-              width: '94%',
-              background: '#ffffff',
-              padding: '24px 28px',
-              borderRadius: '20px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow: '0 25px 65px rgba(15, 23, 42, 0.4)',
-              border: '1px solid #e2e8f0'
-            }}
           >
             {/* MODAL HEADER */}
-            <div className="flex-between pb-3 mb-3" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--primary-teal-light)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Stethoscope size={20} style={{ color: 'var(--primary-teal)' }} />
+            <div className="flex-between pb-3 mb-3 doc-q-block-3">
+              <div className="doc-q-flex-row-2">
+                <div className="doc-q-flex-between-8">
+                  <Stethoscope size={20} className="doc-q-text-34" />
                 </div>
                 <div>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800' }}>
+                  <h3 className="doc-q-text-35">
                     Hội Chẩn Lâm Sàng & Khám Bệnh Viện ({selectedAppointment.queue_code || 'STT'})
                   </h3>
-                  <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                  <div className="doc-q-text-19">
                     Bệnh nhân: <strong>{selectedAppointment.pet_name}</strong> ({selectedAppointment.pet_species}) · Chủ nuôi: <strong>{selectedAppointment.owner_name}</strong> ({selectedAppointment.phone})
                   </div>
                 </div>
               </div>
               <button
                 type="button"
-                className="pf-close"
+                className="pf-close doc-q-card-box-18"
                 onClick={() => setShowExamModal(false)}
-                style={{ background: 'none', border: 'none', fontSize: '18px', cursor: 'pointer', color: 'var(--text-muted)' }}
               >
                 ✕
               </button>
@@ -1026,71 +828,51 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
             {/* BỐ CỤC 2 CỘT: CỘT TRÁI DỮ LIỆU AI - CỘT PHẢI KẾT LUẬN BÁC SĨ */}
             <form onSubmit={handleSaveExam}>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.3fr', gap: '20px', alignItems: 'start', marginBottom: '18px' }}>
+              <div className="doc-q-grid-3">
                 {/* CỘT TRÁI: DỮ LIỆU & ẢNH QUÉT CỦA MÔ HÌNH AI */}
-                <div style={{ background: 'var(--bg-subtle)', borderRadius: '14px', padding: '16px', border: '1px solid var(--border-subtle)' }}>
-                  <div style={{ fontSize: '12px', fontWeight: '800', color: '#0284c7', display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '12px' }}>
+                <div className="doc-q-card-box-19">
+                  <div className="doc-q-flex-row-24">
                     <Sparkles size={15} />
                     <span>DỮ LIỆU AI QUÉT BAN ĐẦU</span>
                   </div>
 
                   {/* ẢNH TỔN THƯƠNG DA */}
                   {selectedAppointment.ai_image_url ? (
-                    <div style={{ marginBottom: '12px', position: 'relative' }}>
+                    <div className="doc-q-block-6">
                       <img
                         src={selectedAppointment.ai_image_url}
                         alt="Ảnh tổn thương da"
-                        style={{
-                          width: '100%',
-                          height: '190px',
-                          borderRadius: '10px',
-                          objectFit: 'cover',
-                          border: '2px solid #bae6fd'
-                        }}
+                        className="doc-q-card-box-20"
                       />
                       <button
                         type="button"
                         onClick={() => setZoomedImage(selectedAppointment.ai_image_url)}
-                        style={{
-                          position: 'absolute',
-                          bottom: '8px',
-                          right: '8px',
-                          background: 'rgba(0,0,0,0.7)',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: '6px',
-                          padding: '4px 8px',
-                          fontSize: '11px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '4px'
-                        }}
+                        className="doc-q-flex-row-25"
                       >
                         <Maximize2 size={12} />
                         <span>Phóng to xem</span>
                       </button>
                     </div>
                   ) : (
-                    <div style={{ height: '120px', borderRadius: '10px', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: '13px', marginBottom: '12px' }}>
+                    <div className="doc-q-flex-between-9">
                       Chưa có ảnh quét từ AI
                     </div>
                   )}
 
                   {/* THÔNG TIN AI DỰ ĐOÁN */}
-                  <div style={{ background: '#ffffff', borderRadius: '10px', padding: '12px', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Mô hình AI dự đoán:</div>
-                    <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--primary-teal-dark)', marginTop: '2px' }}>
+                  <div className="doc-q-card-box-21">
+                    <div className="doc-q-text-36">Mô hình AI dự đoán:</div>
+                    <div className="doc-q-text-37">
                       {selectedAppointment.ai_disease_name || 'Chưa qua quét AI'}
                     </div>
                     {selectedAppointment.ai_confidence > 0 && (
-                      <div style={{ fontSize: '12px', color: '#0369a1', fontWeight: '700', marginTop: '2px' }}>
+                      <div className="doc-q-text-38">
                         Độ tin cậy: {selectedAppointment.ai_confidence}%
                       </div>
                     )}
 
                     {selectedAppointment.notes && (
-                      <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed var(--border-subtle)', fontSize: '12px', color: 'var(--text-muted)' }}>
+                      <div className="doc-q-text-39">
                         <strong>Mô tả lâm sàng của chủ:</strong> "{selectedAppointment.notes}"
                       </div>
                     )}
@@ -1101,24 +883,22 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 <div>
                   {/* TAB CHỌN NHANH: ĐỒNG Ý AI HAY CHỈNH SỬA */}
                   {selectedAppointment.ai_disease_name && (
-                    <div className="sub-nav-tabs mb-3" style={{ background: 'var(--bg-subtle)' }}>
+                    <div className="sub-nav-tabs mb-3 doc-q-card-box-22">
                       <button
                         type="button"
-                        className={`sub-tab-btn ${examTab === 'agree' ? 'active' : ''}`}
+                        className={`sub-tab-btn ${examTab === 'agree' ? 'active' : ''} doc-q-text-40`}
                         onClick={() => {
                           setExamTab('agree');
                           setClinicalDiagnosis(selectedAppointment.ai_disease_name);
                         }}
-                        style={{ fontSize: '12.5px', padding: '8px 12px' }}
                       >
                         <Check size={14} />
                         <span>Đồng thuận với kết quả AI</span>
                       </button>
                       <button
                         type="button"
-                        className={`sub-tab-btn ${examTab === 'custom' ? 'active' : ''}`}
+                        className={`sub-tab-btn ${examTab === 'custom' ? 'active' : ''} doc-q-text-40`}
                         onClick={() => setExamTab('custom')}
-                        style={{ fontSize: '12.5px', padding: '8px 12px' }}
                       >
                         <span>✏️ Chẩn đoán y khoa khác</span>
                       </button>
@@ -1127,14 +907,13 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* CHỌN BỆNH CHẨN ĐOÁN LÂM SÀNG */}
                   <div className="mb-3">
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+                    <label className="doc-q-text-41">
                       Bác sĩ kết luận chẩn đoán lâm sàng *
                     </label>
                     <select
-                      className="clean-input-pill mb-2"
+                      className="clean-input-pill mb-2 doc-q-card-box-23"
                       value={clinicalDiagnosis}
                       onChange={(e) => setClinicalDiagnosis(e.target.value)}
-                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px' }}
                     >
                       {CLINICAL_DISEASE_OPTIONS.map((opt, i) => (
                         <option key={i} value={opt}>{opt}</option>
@@ -1145,10 +924,10 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                     {clinicalDiagnosis === 'custom_other' && (
                       <input
                         type="text"
-                        className="clean-input-pill"
+                        className="clean-input-pill doc-q-card-box-23"
                         placeholder="Nhập tên bệnh chẩn đoán..."
                         onChange={(e) => setClinicalDiagnosis(e.target.value)}
-                        style={{ width: '100%', padding: '10px 14px', borderRadius: '10px' }}
+                       
                         required
                       />
                     )}
@@ -1156,14 +935,13 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* MỨC ĐỘ ƯU TIÊN / NGUY HIỂM */}
                   <div className="mb-3">
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+                    <label className="doc-q-text-41">
                       Đánh giá mức độ ưu tiên lâm sàng *
                     </label>
                     <select
-                      className="clean-input-pill"
+                      className="clean-input-pill doc-q-card-box-23"
                       value={severityLevel}
                       onChange={(e) => setSeverityLevel(e.target.value)}
-                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px' }}
                     >
                       {SEVERITY_LEVELS.map((sev, i) => (
                         <option key={i} value={sev}>{sev}</option>
@@ -1173,23 +951,14 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* CHỈ ĐỊNH XÉT NGHIỆM TẠI VIỆN */}
                   <div className="mb-3">
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+                    <label className="doc-q-text-41">
                       Chỉ định xét nghiệm cận lâm sàng tại phòng khám:
                     </label>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div className="doc-q-flex-row-26">
                       {COMMON_TESTS.map((t, idx) => (
                         <label
                           key={idx}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            fontSize: '12.5px',
-                            cursor: 'pointer',
-                            padding: '6px 10px',
-                            borderRadius: '8px',
-                            background: selectedTests.includes(t) ? 'var(--primary-teal-light)' : 'var(--bg-subtle)'
-                          }}
+                          className="doc-q-flex-row-27" 
                         >
                           <input
                             type="checkbox"
@@ -1204,16 +973,16 @@ export default function DoctorAppointmentQueue({ currentUser }) {
 
                   {/* LỜI DẶN DÒ Y TẾ CHO CHỦ NUÔI */}
                   <div className="mb-4">
-                    <label style={{ display: 'block', fontSize: '13px', fontWeight: '700', marginBottom: '6px' }}>
+                    <label className="doc-q-text-41">
                       Lời dặn dò y tế & Hướng dẫn chuẩn bị trước khi đến viện *
                     </label>
                     <textarea
                       rows={3}
-                      className="clean-input-pill"
+                      className="clean-input-pill doc-q-card-box-24"
                       placeholder="Dặn dò chủ nuôi về cách ly, kiêng cữ xà phòng tắm, đeo loa bảo vệ..."
                       value={doctorAdvice}
                       onChange={(e) => setDoctorAdvice(e.target.value)}
-                      style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', resize: 'vertical' }}
+                     
                       required
                     />
                   </div>
@@ -1221,20 +990,18 @@ export default function DoctorAppointmentQueue({ currentUser }) {
               </div>
 
               {/* FOOTER NÚT BẤM */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '12px', borderTop: '1px solid var(--border-subtle)' }}>
+              <div className="doc-q-flex-between-10">
                 <button
                   type="button"
-                  className="btn-filter-pill"
+                  className="btn-filter-pill doc-q-block-7"
                   onClick={() => setShowExamModal(false)}
-                  style={{ padding: '10px 18px' }}
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary-gradient"
+                  className="btn-primary-gradient doc-q-flex-row-28"
                   disabled={savingExam}
-                  style={{ padding: '10px 24px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
                   <Send size={15} />
                   <span>{savingExam ? 'Đang lưu...' : 'Lưu Kết Luận & Đồng Bộ Kết Quả Cho Khách'}</span>
@@ -1248,47 +1015,19 @@ export default function DoctorAppointmentQueue({ currentUser }) {
       {/* 6. MODAL PHÓNG TO ẢNH TỔN THƯƠNG DA ĐỂ BÁC SĨ SOI RÕ BỆNH TÍCH */}
       {zoomedImage && (
         <div
-          className="pf-overlay"
+          className="pf-overlay doc-q-flex-between-11"
           onClick={() => setZoomedImage(null)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 9999,
-            background: 'rgba(15, 23, 42, 0.88)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '24px'
-          }}
         >
-          <div style={{ position: 'relative', maxWidth: '85vw', maxHeight: '85vh' }} onClick={(e) => e.stopPropagation()}>
+          <div className="doc-q-block-8" onClick={(e) => e.stopPropagation()}>
             <img
               src={zoomedImage}
               alt="Ảnh bệnh tích phóng to"
-              style={{ maxWidth: '100%', maxHeight: '85vh', borderRadius: '12px', objectFit: 'contain', boxShadow: '0 10px 30px rgba(0,0,0,0.5)' }}
+              className="doc-q-card-box-25"
             />
             <button
               type="button"
               onClick={() => setZoomedImage(null)}
-              style={{
-                position: 'absolute',
-                top: '-14px',
-                right: '-14px',
-                background: '#ea580c',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '50%',
-                width: '32px',
-                height: '32px',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
-                fontSize: '16px',
-                fontWeight: '800'
-              }}
+              className="doc-q-flex-between-12"
             >
               ✕
             </button>

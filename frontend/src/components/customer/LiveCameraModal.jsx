@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, X, RefreshCw, Check, AlertCircle, Sparkles } from 'lucide-react';
 import '../../styles/liveCamera.css';
+import '../../styles/diagnosisPortal.css';
 
 /**
  * Modal chụp ảnh trực tiếp từ Camera / Webcam
@@ -226,7 +227,7 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
             </>
           )}
 
-          <canvas ref={canvasRef} style={{ display: 'none' }} />
+          <canvas ref={canvasRef} className="cam-md-block-1" />
         </div>
 
         {/* Thanh điều khiển dưới cùng */}
@@ -265,7 +266,7 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
                 </div>
               </button>
 
-              {hasMultipleCameras && <div style={{ width: '42px' }}></div>}
+              {hasMultipleCameras && <div className="cam-md-block-2"></div>}
             </div>
           )}
         </div>

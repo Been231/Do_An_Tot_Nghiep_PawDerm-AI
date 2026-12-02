@@ -1,0 +1,1020 @@
+/* ==========================================================================
+   PawDerm AI — Stylesheet Phân Hệ Bác Sĩ Thú Y, Bảng Điều Khiển STT & Thẩm Định Ca Bệnh
+   (Tách biệt hoàn toàn định dạng CSS khỏi cấu trúc JSX Component)
+   ========================================================================== */
+
+/* --- Component: DoctorPage.jsx --- */
+:root body .doc-pg-card-box-1 {
+  background: var(--card-bg);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+:root body .doc-pg-flex-row-1 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:root body .doc-pg-flex-between-1 {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: rgba(42, 157, 143, 0.12);
+  color: var(--primary-teal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+:root body .doc-pg-flex-row-2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-pg-text-1 {
+  font-size: 18px;
+  font-weight: 800;
+  margin: 0;
+  color: var(--text-main);
+}
+
+:root body .doc-pg-text-2 {
+  font-size: 11px;
+  padding: 2px 8px;
+}
+
+:root body .doc-pg-text-3 {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin: 0;
+  margin-top: 2px;
+}
+
+:root body .doc-pg-flex-row-3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+:root body .doc-pg-text-4 {
+  font-size: 12.5px;
+  padding: 6px 14px;
+}
+
+/* --- Component: DoctorAppointmentQueue.jsx --- */
+:root body .doc-q-flex-row-1 {
+  font-size: 20px;
+  font-weight: 800;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+}
+
+:root body .doc-q-text-1 {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+  margin-top: 3px;
+}
+
+:root body .doc-q-flex-row-2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+:root body .doc-q-card-box-1 {
+  font-size: 13px;
+  padding: 8px 14px;
+  background: var(--card-bg);
+}
+
+:root body .doc-q-flex-row-3 {
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 3px 10px rgba(42, 157, 143, 0.3);
+}
+
+:root body .doc-q-grid-1 {
+  background: linear-gradient(135deg, #090e1a 0%, #1e293b 100%);
+  border-radius: 16px;
+  padding: 18px 24px;
+  color: #ffffff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  align-items: center;
+}
+
+:root body .doc-q-flex-row-4 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-right: 1px solid rgba(255,255,255,0.12);
+  padding-right: 16px;
+}
+
+:root body .doc-q-flex-between-1 {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ea580c, #f97316);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.45);
+  flex-shrink: 0;
+}
+
+:root body .doc-q-block-1 {
+  min-width: 0;
+}
+
+:root body .doc-q-flex-row-5 {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #fb923c;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-card-box-2 {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fb923c;
+  display: inline-block;
+}
+
+:root body .doc-q-block-2 {
+  margin-top: 3px;
+}
+
+:root body .doc-q-text-2 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+:root body .doc-q-text-3 {
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-left: 8px;
+  color: #fed7aa;
+}
+
+:root body .doc-q-text-4 {
+  font-size: 12px;
+  color: #cbd5e1;
+  margin-top: 1px;
+}
+
+:root body .doc-q-text-5 {
+  font-size: 13.5px;
+  color: #94a3b8;
+  font-style: italic;
+  margin-top: 4px;
+}
+
+:root body .doc-q-flex-row-6 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+:root body .doc-q-flex-between-2 {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+  flex-shrink: 0;
+}
+
+:root body .doc-q-text-6 {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #7dd3fc;
+  text-transform: uppercase;
+}
+
+:root body .doc-q-text-7 {
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-left: 8px;
+  color: #bae6fd;
+}
+
+:root body .doc-q-flex-between-3 {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+:root body .doc-q-card-box-3 {
+  text-align: center;
+  background: rgba(255,255,255,0.07);
+  padding: 8px 14px;
+  border-radius: 12px;
+  min-width: 76px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+
+:root body .doc-q-text-8 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #38bdf8;
+}
+
+:root body .doc-q-text-9 {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+:root body .doc-q-text-10 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #4ade80;
+}
+
+:root body .doc-q-text-11 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #facc15;
+}
+
+:root body .doc-q-text-12 {
+  font-size: 19px;
+  font-weight: 900;
+  color: #c084fc;
+}
+
+:root body .doc-q-card-box-4 {
+  border-radius: var(--radius-lg);
+}
+
+:root body .doc-q-flex-row-7 {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:root body .doc-q-flex-row-8 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-q-text-13 {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 90px;
+}
+
+:root body .doc-q-flex-row-9 {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-q-card-box-5 {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  font-size: 13px;
+  background: var(--input-bg);
+  color: var(--text-main);
+}
+
+:root body .doc-q-flex-row-10 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+:root body .doc-q-text-14 {
+  font-weight: 700;
+}
+
+:root body .doc-q-text-15 {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+:root body .doc-q-text-16 {
+  font-size: 42px;
+  margin-bottom: 10px;
+}
+
+:root body .doc-q-text-17 {
+  font-size: 16px;
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+:root body .doc-q-text-18 {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+:root body .doc-q-flex-row-11 {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+:root body .doc-q-card-box-6 {
+  border-radius: 14px;
+  padding: 18px 22px;
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+:root body .doc-q-block-3 {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+:root body .doc-q-flex-row-12 {
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-text-19 {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-card-box-7 {
+  font-size: 12.5px;
+  background: var(--bg-subtle);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+:root body .doc-q-card-box-8 {
+  font-size: 11.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 600;
+}
+
+:root body .doc-q-flex-row-13 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-q-flex-row-14 {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:root body .doc-q-card-box-9 {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+:root body .doc-q-card-box-10 {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
+:root body .doc-q-card-box-11 {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+:root body .doc-q-grid-2 {
+  display: grid;
+  grid-template-columns: 1.2fr 1.6fr 1.2fr;
+  gap: 18px;
+  align-items: start;
+}
+
+:root body .doc-q-flex-row-15 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+:root body .doc-q-flex-between-4 {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fed7aa, #ffedd5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+}
+
+:root body .doc-q-text-20 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+:root body .doc-q-text-21 {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-text-22 {
+  font-size: 12.5px;
+  color: var(--text-body);
+  line-height: 1.6;
+}
+
+:root body .doc-q-text-23 {
+  color: var(--primary-teal);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+:root body .doc-q-text-24 {
+  margin-top: 4px;
+  color: var(--primary-orange-dark);
+  font-weight: 700;
+}
+
+:root body .doc-q-card-box-12 {
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--bg-subtle);
+  border-radius: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-card-box-13 {
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+:root body .doc-q-flex-row-16 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+:root body .doc-q-card-box-14 {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+:root body .doc-q-flex-row-17 {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+}
+
+:root body .doc-q-block-4 {
+  position: relative;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+:root body .doc-q-card-box-15 {
+  width: 74px;
+  height: 74px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #bae6fd;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+:root body .doc-q-flex-row-18 {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  background: rgba(0,0,0,0.6);
+  color: #fff;
+  border-radius: 4px;
+  padding: 2px 4px;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+}
+
+:root body .doc-q-flex-between-5 {
+  width: 74px;
+  height: 74px;
+  border-radius: 10px;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: #64748b;
+  text-align: center;
+  padding: 4px;
+  flex-shrink: 0;
+}
+
+:root body .doc-q-block-5 {
+  min-width: 0;
+  flex: 1;
+}
+
+:root body .doc-q-text-25 {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 4px;
+}
+
+:root body .doc-q-text-26 {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+:root body .doc-q-flex-row-19 {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-q-card-box-16 {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(2, 132, 199, 0.1);
+  color: #0284c7;
+  font-weight: 600;
+}
+
+:root body .doc-q-text-27 {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 6px 0;
+}
+
+:root body .doc-q-flex-row-20 {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--primary-teal-dark);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+:root body .doc-q-text-28 {
+  font-size: 12.5px;
+}
+
+:root body .doc-q-text-29 {
+  font-weight: 800;
+  color: var(--text-main);
+  margin-bottom: 3px;
+}
+
+:root body .doc-q-text-30 {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+:root body .doc-q-text-31 {
+  font-size: 11px;
+  color: var(--primary-teal);
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+:root body .doc-q-text-32 {
+  font-size: 11.5px;
+  color: var(--text-body);
+  margin-top: 4px;
+  font-style: italic;
+}
+
+:root body .doc-q-text-33 {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-style: italic;
+  padding: 10px 0;
+}
+
+:root body .doc-q-flex-between-6 {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+:root body .doc-q-flex-row-21 {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ea580c;
+  background: #fff7ed;
+  border: 1.5px solid #fed7aa;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-flex-row-22 {
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-flex-row-23 {
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #059669;
+  background: #ecfdf5;
+  border: 1.5px solid #a7f3d0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-flex-between-7 {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+:root body .doc-q-card-box-17 {
+  max-width: 920px;
+  width: 94%;
+  background: #ffffff;
+  padding: 24px 28px;
+  border-radius: 20px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 25px 65px rgba(15, 23, 42, 0.4);
+  border: 1px solid #e2e8f0;
+}
+
+:root body .doc-q-flex-between-8 {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--primary-teal-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:root body .doc-q-text-34 {
+  color: var(--primary-teal);
+}
+
+:root body .doc-q-text-35 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+}
+
+:root body .doc-q-card-box-18 {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-grid-3 {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 18px;
+}
+
+:root body .doc-q-card-box-19 {
+  background: var(--bg-subtle);
+  border-radius: 14px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle);
+}
+
+:root body .doc-q-flex-row-24 {
+  font-size: 12px;
+  font-weight: 800;
+  color: #0284c7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+:root body .doc-q-block-6 {
+  margin-bottom: 12px;
+  position: relative;
+}
+
+:root body .doc-q-card-box-20 {
+  width: 100%;
+  height: 190px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 2px solid #bae6fd;
+}
+
+:root body .doc-q-flex-row-25 {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:root body .doc-q-flex-between-9 {
+  height: 120px;
+  border-radius: 10px;
+  background: #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+:root body .doc-q-card-box-21 {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+}
+
+:root body .doc-q-text-36 {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-text-37 {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--primary-teal-dark);
+  margin-top: 2px;
+}
+
+:root body .doc-q-text-38 {
+  font-size: 12px;
+  color: #0369a1;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+:root body .doc-q-text-39 {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:root body .doc-q-card-box-22 {
+  background: var(--bg-subtle);
+}
+
+:root body .doc-q-text-40 {
+  font-size: 12.5px;
+  padding: 8px 12px;
+}
+
+:root body .doc-q-text-41 {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+:root body .doc-q-card-box-23 {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+}
+
+:root body .doc-q-flex-row-26 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:root body .doc-q-flex-row-27 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+:root body .doc-q-card-box-24 {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 10px;
+  resize: vertical;
+}
+
+:root body .doc-q-flex-between-10 {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+:root body .doc-q-block-7 {
+  padding: 10px 18px;
+}
+
+:root body .doc-q-flex-row-28 {
+  padding: 10px 24px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root body .doc-q-flex-between-11 {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.88);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+:root body .doc-q-block-8 {
+  position: relative;
+  max-width: 85vw;
+  max-height: 85vh;
+}
+
+:root body .doc-q-card-box-25 {
+  max-width: 100%;
+  max-height: 85vh;
+  border-radius: 12px;
+  object-fit: contain;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+:root body .doc-q-flex-between-12 {
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  background: #ea580c;
+  color: #ffffff;
+  border: none;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+/* --- Component: DoctorReviewQueue.jsx --- */
+:root body .doc-rv-text-1 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0;
+}
+
+:root body .doc-rv-flex-row-1 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+:root body .doc-rv-text-2 {
+  font-size: 11.5px;
+  padding: 5px 10px;
+}
+
+:root body .doc-rv-block-1 {
+  position: relative;
+}
+
+:root body .doc-rv-card-box-1 {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  width: 100%;
+}
+
+:root body .doc-rv-text-3 {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+:root body .doc-rv-text-4 {
+  font-size: 13px;
+  padding: 20px 10px;
+}
+
+:root body .doc-rv-text-5 {
+  color: #d97706;
+  font-size: 11.5px;
+}
+
+/* --- Component: DoctorCaseDetail.jsx --- */
+:root body .doc-cd-flex-row-1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}

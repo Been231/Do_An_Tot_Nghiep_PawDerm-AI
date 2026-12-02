@@ -6,13 +6,21 @@ export default function DiseaseDictionaryTab({
   onOpenDiseaseModal,
   handleDeleteDisease
 }) {
+  const getSeverityBadgeClass = (level) => {
+    if (!level) return 'badge-warning';
+    const norm = level.toLowerCase();
+    if (norm.includes('nguy hiểm') || norm.includes('cao')) return 'badge-danger';
+    if (norm.includes('bình thường') || norm.includes('thấp') || norm.includes('an toàn')) return 'badge-success';
+    return 'badge-warning';
+  };
+
   return (
     <div className="card dictionary-mgmt-section">
       <div className="card-header flex-between">
         <div>
-          <h2>📚 Quản Lý Từ Điển Bệnh Học Da Liễu Thú Cưng</h2>
+          <h2>📚 Quản Lý Từ Điển Bệnh Học Da Liễu Thú Cưng ({diseases.length} nhóm)</h2>
           <p className="card-subtitle">
-            Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng & danh mục cho Bác sĩ
+            Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng & danh mục chuẩn cho Bác sĩ
           </p>
         </div>
         <button className="btn-primary-gradient" onClick={() => onOpenDiseaseModal()}>
@@ -43,10 +51,10 @@ export default function DiseaseDictionaryTab({
                   <div className="text-muted small">{d.name_en}</div>
                 </td>
                 <td className="desc-preview-col">
-                  <span title={d.cause}>{d.cause?.slice(0, 75)}...</span>
+                  <span title={d.cause}>{d.cause?.slice(0, 75)}{d.cause?.length > 75 ? '...' : ''}</span>
                 </td>
                 <td>
-                  <span className={`badge-status ${d.severity_level === 'Nguy hiểm' ? 'badge-danger' : 'badge-warning'}`}>
+                  <span className={`badge-status ${getSeverityBadgeClass(d.severity_level)}`}>
                     {d.severity_level}
                   </span>
                 </td>

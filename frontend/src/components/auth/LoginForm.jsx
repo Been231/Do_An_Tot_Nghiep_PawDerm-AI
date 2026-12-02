@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { User, Lock, Eye, EyeOff, AlertCircle, CheckCircle } from 'lucide-react';
 import { authService } from '../../services/authService';
+import '../../styles/diagnosisPortal.css';
 
 export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitchToForgot, initialUsername = '', registrationNotice = '' }) {
-  const [username, setUsername] = useState(initialUsername || 'khachhang');
-  const [password, setPassword] = useState(initialUsername ? '' : '123');
+  const [username, setUsername] = useState(initialUsername || '');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -81,14 +82,14 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
 
       {notice && (
         <div className="auth-alert-message success animate-fadeIn">
-          <CheckCircle size={16} style={{ flexShrink: 0 }} />
+          <CheckCircle size={16} className="lgn-fm-block-1" />
           <span>{notice}</span>
         </div>
       )}
 
       {error && (
         <div className="auth-alert-message error">
-          <AlertCircle size={16} style={{ flexShrink: 0 }} />
+          <AlertCircle size={16} className="lgn-fm-block-1" />
           <span>{error}</span>
         </div>
       )}
@@ -169,6 +170,7 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
         </div>
 
         {/* NÚT THỬ NGHIỆM NHANH CHO HỘI ĐỒNG (ADMIN, BÁC SĨ, CHỦ NUÔI) */}
+        {!window.__HIDE_QUICK_LOGIN__ && (
         <div className="quick-roles-tray">
           <button 
             type="button" 
@@ -195,6 +197,7 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
             Chủ nuôi
           </button>
         </div>
+        )}
       </form>
     </div>
   );

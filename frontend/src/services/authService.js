@@ -6,13 +6,13 @@
  *  - KHÔNG truy vấn trực tiếp cột password trên Supabase từ trình duyệt.
  *  - Đăng ký bắt buộc xác thực Gmail thật bằng mã OTP.
  */
-import { API_BASE_URL, supabase } from './apiConfig';
+import { API_BASE_URL, supabase, saveAuthToken, clearAuthToken, getAuthHeaders } from './apiConfig';
 
 /** Gọi API JSON, ném lỗi với thông điệp tiếng Việt từ backend (detail). */
 async function postJson(path, body) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body)
   });
   let data = {};
@@ -64,7 +64,11 @@ export const authService = {
    */
   async login(username, password) {
     try {
-      return await postJson('/auth/login', { username, password });
+      const res = await postJson('/auth/login', { username, password });
+      if (res.access_token) {
+        saveAuthToken(res.access_token);
+      }
+      return res;
     } catch (err) {
       if (!isNetworkError(err)) throw err;
       console.warn('Backend API offline, dùng tài khoản demo offline:', err.message);
@@ -74,6 +78,33 @@ export const authService = {
       return { success: true, user: OFFLINE_DEMO_USERS[username], offline: true };
     }
     throw new Error('Không kết nối được máy chủ. Vui lòng kiểm tra Backend đang chạy!');
+  },
+
+  logout() {
+    clearAuthToken();
+  },
+
+  async getActiveDoctors() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/doctors`, {
+        headers: getAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data.doctors || [];
+      }
+    } catch (e) {
+      console.warn('Lỗi tải danh sách bác sĩ:', e);
+    }
+    return [
+      {
+        id: '450f4a18-97c6-401b-968e-bc76fe460e1e',
+        username: 'bacsi',
+        full_name: 'BS. CKII Nguyễn Thị Mai Hương',
+        specialty: 'Chuyên khoa Da liễu & Ký sinh trùng thú y',
+        clinic_name: 'Bệnh viện Thú Y PawDerm Đà Nẵng'
+      }
+    ];
   },
 
   /**

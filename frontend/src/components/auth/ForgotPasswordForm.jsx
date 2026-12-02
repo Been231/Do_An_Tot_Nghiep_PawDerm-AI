@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Mail, KeyRound, Lock, Eye, EyeOff, AlertCircle, CheckCircle, ArrowLeft, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { authService } from '../../services/authService';
+import '../../styles/diagnosisPortal.css';
 
-const GMAIL_REGEX = /^[a-z0-9][a-z0-9.]{5,29}(\+[a-z0-9._-]+)?@gmail\.com$/;
+const EMAIL_REGEX = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
 
 export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) {
   const [email, setEmail] = useState('');
@@ -54,8 +55,8 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
 
   const handleSendOtp = async () => {
     setError('');
-    if (!GMAIL_REGEX.test(normalizedEmail)) {
-      setEmailMessage({ type: 'error', text: 'Vui lòng nhập đúng định dạng Gmail (ví dụ: tenban@gmail.com)' });
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      setEmailMessage({ type: 'error', text: 'Vui lòng nhập đúng định dạng Email (ví dụ: tenban@dau.edu.vn hoặc tenban@gmail.com)' });
       return;
     }
     setSendingOtp(true);
@@ -68,7 +69,7 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
         type: 'info',
         text: res.dev_mode
           ? 'Chế độ DEV: Máy chủ chưa cấu hình gửi mail, mã OTP được in ở console Backend.'
-          : res.message || 'Đã gửi mã xác thực 6 số tới Gmail của bạn.'
+          : res.message || 'Đã gửi mã xác thực 6 số tới Email của bạn.'
       });
     } catch (err) {
       setEmailMessage({ type: 'error', text: err.message || 'Lỗi gửi mã xác thực!' });
@@ -87,7 +88,7 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
       const res = await authService.verifyEmailOtp(normalizedEmail, otpCode);
       setVerificationToken(res.verification_token);
       setOtpSent(false);
-      setEmailMessage({ type: 'success', text: 'Gmail đã xác thực thành công! Vui lòng đặt mật khẩu mới.' });
+      setEmailMessage({ type: 'success', text: 'Email đã xác thực thành công! Vui lòng đặt mật khẩu mới.' });
     } catch (err) {
       setEmailMessage({ type: 'error', text: err.message || 'Mã xác thực không chính xác hoặc đã hết hạn!' });
     } finally {
@@ -173,20 +174,20 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
       <div className="forgot-header-text">
         <h2 className="forgot-title">Khôi Phục Mật Khẩu</h2>
         <p className="forgot-desc">
-          Nhập địa chỉ Gmail tài khoản của bạn để nhận mã xác thực OTP và thiết lập lại mật khẩu.
+          Nhập địa chỉ Email tài khoản của bạn để nhận mã xác thực OTP và thiết lập lại mật khẩu.
         </p>
       </div>
 
       {error && (
         <div className="auth-alert-message error">
-          <AlertCircle size={16} style={{ flexShrink: 0 }} />
+          <AlertCircle size={16} className="fgp-fm-block-1" />
           <span>{error}</span>
         </div>
       )}
 
       {success && (
         <div className="auth-alert-message success">
-          <CheckCircle size={16} style={{ flexShrink: 0 }} />
+          <CheckCircle size={16} className="fgp-fm-block-1" />
           <span>{success}</span>
         </div>
       )}
@@ -201,7 +202,7 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
                 type="email"
                 id="forgot-gmail"
                 className="clean-input-pill"
-                placeholder="Gmail tài khoản của bạn *"
+                placeholder="Email tài khoản của bạn (Gmail, @dau.edu.vn,...) *"
                 value={email}
                 onChange={handleEmailChange}
                 autoComplete="email"

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { User, Lock, Phone, Heart, AlertCircle, CheckCircle, AlertTriangle, Mail, ShieldCheck, KeyRound, Eye, EyeOff } from 'lucide-react';
 import { authService } from '../../services/authService';
 
-const GMAIL_REGEX = /^[a-z0-9][a-z0-9.]{5,29}(\+[a-z0-9._-]+)?@gmail\.com$/;
+const EMAIL_REGEX = /^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$/;
 
 export default function RegisterForm({ onRegisterSuccess, onSwitchToLogin }) {
   // Thông tin người dùng
@@ -62,8 +62,8 @@ export default function RegisterForm({ onRegisterSuccess, onSwitchToLogin }) {
 
   const handleSendOtp = async () => {
     setError('');
-    if (!GMAIL_REGEX.test(normalizedEmail)) {
-      setEmailMessage({ type: 'error', text: 'Vui lòng nhập đúng địa chỉ Gmail (ví dụ: tenban@gmail.com)' });
+    if (!EMAIL_REGEX.test(normalizedEmail)) {
+      setEmailMessage({ type: 'error', text: 'Vui lòng nhập đúng địa chỉ Email (ví dụ: tenban@dau.edu.vn hoặc tenban@gmail.com)' });
       return;
     }
     setSendingOtp(true);
@@ -95,7 +95,7 @@ export default function RegisterForm({ onRegisterSuccess, onSwitchToLogin }) {
       const res = await authService.verifyEmailOtp(normalizedEmail, otpCode);
       setVerificationToken(res.verification_token);
       setOtpSent(false);
-      setEmailMessage({ type: 'success', text: 'Gmail đã được xác thực là có thật và thuộc về bạn!' });
+      setEmailMessage({ type: 'success', text: 'Email đã được xác thực thành công!' });
     } catch (err) {
       setEmailMessage({ type: 'error', text: err.message });
     } finally {
@@ -192,7 +192,7 @@ export default function RegisterForm({ onRegisterSuccess, onSwitchToLogin }) {
     }
 
     if (!emailVerified) {
-      setError('Vui lòng xác thực Gmail bằng mã OTP trước khi đăng ký!');
+      setError('Vui lòng xác thực Email bằng mã OTP trước khi đăng ký!');
       return;
     }
 
@@ -379,7 +379,7 @@ export default function RegisterForm({ onRegisterSuccess, onSwitchToLogin }) {
                 type="email"
                 id="register-gmail"
                 className="clean-input-pill"
-                placeholder="Gmail của bạn * (tenban@gmail.com)"
+                placeholder="Email của bạn * (ví dụ: tenban@dau.edu.vn hoặc gmail.com)"
                 value={email}
                 onChange={handleEmailChange}
                 autoComplete="email"

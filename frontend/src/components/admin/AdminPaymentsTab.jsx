@@ -5,6 +5,7 @@ import {
   Calendar, Eye, FileText, Printer, X, Download
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
+import '../../styles/adminPortal.css';
 
 export default function AdminPaymentsTab() {
   const [data, setData] = useState(null);
@@ -58,35 +59,35 @@ export default function AdminPaymentsTab() {
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase().trim();
       const matchId = tx.appointment_id?.toLowerCase().includes(q);
+      const matchQueue = tx.queue_code?.toLowerCase().includes(q);
       const matchOwner = tx.owner_name?.toLowerCase().includes(q);
       const matchPhone = tx.phone?.toLowerCase().includes(q);
       const matchPet = tx.pet_name?.toLowerCase().includes(q);
       const matchMemo = tx.payment_memo?.toLowerCase().includes(q);
-      return matchId || matchOwner || matchPhone || matchPet || matchMemo;
+      return matchId || matchQueue || matchOwner || matchPhone || matchPet || matchMemo;
     }
     return true;
   });
 
   return (
-    <div className="admin-payments-section animate-fadeIn">
+    <div className="admin-payments-section">
       {/* 1. HEADER & THÔNG TIN CẤU HÌNH CỔNG VIETQR */}
       <div className="flex-between flex-wrap gap-3 mb-4">
         <div>
-          <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <CreditCard size={20} style={{ color: 'var(--primary-teal)' }} />
+          <h2 className="adm-pay-flex-row-1">
+            <CreditCard size={20} className="adm-pay-text-1" />
             <span>Quản Lý Dòng Tiền & Giao Dịch Thanh Toán VietQR</span>
           </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0, marginTop: '2px' }}>
+          <p className="adm-pay-text-2">
             Admin xem lại toàn bộ lịch sử thanh toán, doanh thu viện, biên lai điện tử và kiểm soát trạng thái giao dịch theo thời gian thực.
           </p>
         </div>
 
         <button
           type="button"
-          className="btn-filter-pill"
+          className="btn-filter-pill adm-pay-text-3"
           onClick={loadTransactions}
           disabled={loading}
-          style={{ fontSize: '13px', padding: '7px 14px' }}
         >
           <RefreshCw size={14} className={loading ? 'spin' : ''} />
           <span>Làm mới danh sách</span>
@@ -96,21 +97,21 @@ export default function AdminPaymentsTab() {
       {/* 2. THẺ TỔNG HỢP CHỈ SỐ DOANH THU & SỐ LƯỢNG */}
       <div className="dashboard-metric-grid mb-4">
         {/* DOANH THU THỰC NHẬN */}
-        <div className="card metric-box" style={{ borderLeft: '4px solid #10b981' }}>
-          <span className="metric-icon-bg" style={{ background: '#ecfdf5', color: '#10b981' }}>💰</span>
+        <div className="card metric-box adm-pay-block-1">
+          <span className="metric-icon-bg adm-pay-card-box-1">💰</span>
           <div className="metric-info">
             <span className="metric-title">Tổng Doanh Thu Đã Thu</span>
-            <strong className="metric-number" style={{ color: '#059669', fontSize: '20px' }}>
+            <strong className="metric-number adm-pay-text-4">
               {(data?.total_revenue || 0).toLocaleString('vi-VN')} VNĐ
             </strong>
-            <span className="metric-sub" style={{ color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span className="metric-sub adm-pay-flex-row-2">
               <CheckCircle2 size={12} /> Đã vào tài khoản viện
             </span>
           </div>
         </div>
 
         {/* SỐ LƯỢT GIAO DỊCH THÀNH CÔNG */}
-        <div className="card metric-box" style={{ borderLeft: '4px solid #0d9488' }}>
+        <div className="card metric-box adm-pay-block-2">
           <span className="metric-icon-bg bg-teal-soft">✅</span>
           <div className="metric-info">
             <span className="metric-title">Giao Dịch Đã Thanh Toán</span>
@@ -120,7 +121,7 @@ export default function AdminPaymentsTab() {
         </div>
 
         {/* ĐANG CHỜ THANH TOÁN (TRONG 10 PHÚT) */}
-        <div className="card metric-box" style={{ borderLeft: '4px solid #f59e0b' }}>
+        <div className="card metric-box adm-pay-block-3">
           <span className="metric-icon-bg bg-warning-soft">⏳</span>
           <div className="metric-info">
             <span className="metric-title">Đang Chờ Quét QR</span>
@@ -130,54 +131,38 @@ export default function AdminPaymentsTab() {
         </div>
 
         {/* HẾT HẠN PHIÊN QR */}
-        <div className="card metric-box" style={{ borderLeft: '4px solid #ef4444' }}>
-          <span className="metric-icon-bg" style={{ background: '#fef2f2', color: '#ef4444' }}>⚠️</span>
+        <div className="card metric-box adm-pay-block-4">
+          <span className="metric-icon-bg adm-pay-card-box-2">⚠️</span>
           <div className="metric-info">
             <span className="metric-title">Phiên QR Hết Hạn</span>
-            <strong className="metric-number" style={{ color: '#dc2626' }}>{data?.expired_count || 0}</strong>
-            <span className="metric-sub" style={{ color: '#dc2626' }}>Tự động giải phóng chỗ</span>
+            <strong className="metric-number adm-pay-text-5">{data?.expired_count || 0}</strong>
+            <span className="metric-sub adm-pay-text-5">Tự động giải phóng chỗ</span>
           </div>
         </div>
       </div>
 
       {/* 3. KHUNG THÔNG TIN TÀI KHOẢN VIỆN ĐANG NHẬN TIỀN */}
       <div
-        className="card mb-4"
-        style={{
-          background: 'linear-gradient(135deg, rgba(42, 157, 143, 0.08) 0%, rgba(14, 165, 233, 0.06) 100%)',
-          border: '1px solid var(--primary-teal-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '16px 20px'
-        }}
+        className="card mb-4 adm-pay-card-box-3"
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div className="adm-pay-flex-between-1">
+          <div className="adm-pay-flex-row-3">
             <div
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '10px',
-                background: '#ffffff',
-                border: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '20px'
-              }}
+              className="adm-pay-flex-between-2"
             >
               🏦
             </div>
             <div>
-              <div style={{ fontSize: '13.5px', fontWeight: '700', color: 'var(--text-main)' }}>
+              <div className="adm-pay-text-6">
                 Tài khoản thụ hưởng Bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân Hàng Quân Đội)</strong>
               </div>
-              <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                Số tài khoản: <strong style={{ color: 'var(--primary-teal-dark)' }}>{data?.bank_info?.account_no || '0795477302'}</strong> · Chủ tài khoản: <strong>{data?.bank_info?.account_name || 'BENH VIEN THU Y PAWDERM'}</strong>
+              <div className="adm-pay-text-7">
+                Số tài khoản: <strong className="adm-pay-text-8">{data?.bank_info?.account_no || '0795477302'}</strong> · Chủ tài khoản: <strong>{data?.bank_info?.account_name || 'BENH VIEN THU Y PAWDERM'}</strong>
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#059669', background: '#ecfdf5', padding: '6px 12px', borderRadius: '8px', border: '1px solid #a7f3d0' }}>
+          <div className="adm-pay-flex-row-4">
             <ShieldCheck size={15} />
             <span>Cổng VietQR Tự Động Đang Hoạt Động 24/7</span>
           </div>
@@ -187,7 +172,7 @@ export default function AdminPaymentsTab() {
       {/* 4. THANH TÌM KIẾM VÀ LỌC GIAO DỊCH */}
       <div className="flex-between flex-wrap gap-2 mb-3">
         {/* BỘ LỌC TRẠNG THÁI */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="adm-pay-flex-row-5">
           <button
             type="button"
             className={`btn-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
@@ -197,9 +182,9 @@ export default function AdminPaymentsTab() {
           </button>
           <button
             type="button"
-            className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''}`}
+            className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''} adm-pay-text-9`}
             onClick={() => setStatusFilter('paid')}
-            style={{ color: statusFilter === 'paid' ? '#059669' : undefined, fontWeight: '700' }}
+            
           >
             ✅ Đã thanh toán ({transactions.filter(t => t.payment_status === 'paid').length})
           </button>
@@ -220,106 +205,117 @@ export default function AdminPaymentsTab() {
         </div>
 
         {/* Ô TÌM KIẾM */}
-        <div style={{ position: 'relative', minWidth: '260px' }}>
-          <Search size={14} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+        <div className="adm-pay-block-5">
+          <Search size={14} className="adm-pay-pos-layer-1" />
           <input
             type="text"
-            className="clean-input-pill"
+            className="clean-input-pill adm-pay-text-10"
             placeholder="Tìm theo mã APT, SĐT, tên..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{ width: '100%', paddingLeft: '34px', fontSize: '13px' }}
+           
           />
         </div>
       </div>
 
       {/* 5. BẢNG DANH SÁCH GIAO DỊCH */}
-      <div className="card table-card" style={{ borderRadius: 'var(--radius-lg)', overflow: 'hidden' }}>
+      <div className="card table-card adm-pay-card-box-4">
         {loading ? (
           <div className="text-center p-4">
             <div className="donut-spinner mx-auto mb-2" />
-            <p style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Đang tải danh sách giao dịch...</p>
+            <p className="adm-pay-text-11">Đang tải danh sách giao dịch...</p>
           </div>
         ) : filteredTransactions.length === 0 ? (
           <div className="text-center p-4">
-            <div style={{ fontSize: '32px', marginBottom: '8px' }}>💳🧾</div>
-            <h4 style={{ fontSize: '15px', fontWeight: '700', marginBottom: '4px' }}>Không có giao dịch nào</h4>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+            <div className="adm-pay-text-12">💳🧾</div>
+            <h4 className="adm-pay-text-13">Không có giao dịch nào</h4>
+            <p className="adm-pay-text-14">
               Không tìm thấy giao dịch nào phù hợp với bộ lọc hiện tại.
             </p>
           </div>
         ) : (
           <div className="table-responsive">
-            <table className="custom-table" style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <table className="custom-table adm-pay-text-15">
               <thead>
-                <tr style={{ background: 'var(--bg-subtle)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '12px 14px' }}>Mã Lịch Hẹn</th>
-                  <th style={{ padding: '12px 14px' }}>Khách Hàng & SĐT</th>
-                  <th style={{ padding: '12px 14px' }}>Bé Cưng & Dịch Vụ</th>
-                  <th style={{ padding: '12px 14px' }}>Lịch Hẹn</th>
-                  <th style={{ padding: '12px 14px' }}>Số Tiền</th>
-                  <th style={{ padding: '12px 14px' }}>Nội Dung Chuyển Khoản</th>
-                  <th style={{ padding: '12px 14px' }}>Trạng Thái</th>
-                  <th style={{ padding: '12px 14px', textAlign: 'center' }}>Hành Động</th>
+                <tr className="adm-pay-card-box-5">
+                  <th className="adm-pay-block-6">Mã Lịch & STT</th>
+                  <th className="adm-pay-block-6">Khách Hàng & SĐT</th>
+                  <th className="adm-pay-block-6">Bé Cưng & Dịch Vụ</th>
+                  <th className="adm-pay-block-6">Lịch Hẹn</th>
+                  <th className="adm-pay-block-6">Số Tiền</th>
+                  <th className="adm-pay-block-6">Nội Dung CK</th>
+                  <th className="adm-pay-block-6">Thanh Toán & Khám</th>
+                  <th className="adm-pay-block-7">Hành Động</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredTransactions.map((tx) => (
-                  <tr key={tx.appointment_id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                    <td style={{ padding: '12px 14px' }}>
-                      <strong style={{ color: 'var(--primary-teal-dark)' }}>#{tx.appointment_id}</strong>
+                  <tr key={tx.appointment_id} className="adm-pay-block-8">
+                    <td className="adm-pay-block-6">
+                      <strong className="adm-pay-text-8">#{tx.appointment_id}</strong>
+                      {tx.queue_code && (
+                        <div className="adm-pay-block-9">
+                          <span className="adm-pay-card-box-6">
+                            {tx.queue_code}
+                          </span>
+                        </div>
+                      )}
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <div style={{ fontWeight: '600', color: 'var(--text-main)' }}>{tx.owner_name}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{tx.phone}</div>
+                    <td className="adm-pay-block-6">
+                      <div className="adm-pay-text-16">{tx.owner_name}</div>
+                      <div className="adm-pay-text-17">{tx.phone}</div>
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
+                    <td className="adm-pay-block-6">
                       <div>🐾 <strong>{tx.pet_name}</strong></div>
-                      <div style={{ fontSize: '12px', color: 'var(--primary-orange-dark)' }}>{tx.service_title}</div>
+                      <div className="adm-pay-text-18">{tx.service_title}</div>
+                      {tx.ai_disease_name && (
+                        <div className="adm-pay-text-19">
+                          AI: {tx.ai_disease_name} ({tx.ai_confidence || 0}%)
+                        </div>
+                      )}
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
+                    <td className="adm-pay-block-6">
                       <div>{tx.appointment_date}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{tx.appointment_time}</div>
+                      <div className="adm-pay-text-17">{tx.appointment_time}</div>
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <strong style={{ fontSize: '14px', color: tx.payment_status === 'paid' ? '#059669' : 'var(--text-main)' }}>
+                    <td className="adm-pay-block-6">
+                      <strong className="adm-pay-text-20" >
                         {(tx.payment_amount || 200000).toLocaleString('vi-VN')} đ
                       </strong>
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      <code style={{ background: 'var(--bg-subtle)', padding: '2px 6px', borderRadius: '4px', fontSize: '12px' }}>
+                    <td className="adm-pay-block-6">
+                      <code className="adm-pay-card-box-7">
                         {tx.payment_memo}
                       </code>
                     </td>
-                    <td style={{ padding: '12px 14px' }}>
-                      {tx.payment_status === 'paid' ? (
-                        <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '800', background: '#ecfdf5', color: '#059669', border: '1px solid #a7f3d0', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                          <CheckCircle2 size={11} /> ĐÃ THANH TOÁN
-                        </span>
-                      ) : tx.payment_status === 'expired' ? (
-                        <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '700', background: '#fef2f2', color: '#dc2626', border: '1px solid #fecaca' }}>
-                          ⚠️ HẾT HẠN QR
-                        </span>
-                      ) : (
-                        <span style={{ padding: '3px 8px', borderRadius: '6px', fontSize: '11px', fontWeight: '600', background: '#fffbeb', color: '#d97706', border: '1px solid #fde68a' }}>
-                          ⏳ CHỜ THANH TOÁN
-                        </span>
-                      )}
+                    <td className="adm-pay-block-6">
+                      <div>
+                        {tx.payment_status === 'paid' ? (
+                          <span className="adm-pay-flex-row-6">
+                            <CheckCircle2 size={11} /> ĐÃ THANH TOÁN
+                          </span>
+                        ) : tx.payment_status === 'expired' ? (
+                          <span className="adm-pay-card-box-8">
+                            ⚠️ HẾT HẠN QR
+                          </span>
+                        ) : (
+                          <span className="adm-pay-card-box-9">
+                            ⏳ CHỜ THANH TOÁN
+                          </span>
+                        )}
+                      </div>
+                      <div className="adm-pay-text-21" >
+                        {tx.status === 'completed' ? '🩺 Đã khám & kê đơn' : tx.status === 'in_progress' ? '🔊 Bác sĩ đang khám' : tx.payment_status === 'paid' ? '🪑 Đang chờ gọi số' : ''}
+                      </div>
                     </td>
-                    <td style={{ padding: '12px 14px', textAlign: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                    <td className="adm-pay-block-7">
+                      <div className="adm-pay-flex-between-3">
                         {/* NÚT XEM CHI TIẾT BIÊN LAI */}
                         <button
                           type="button"
                           onClick={() => setSelectedReceipt(tx)}
-                          className="btn-filter-pill"
-                          style={{
-                            fontSize: '11.5px',
-                            padding: '4px 8px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
+                          className="btn-filter-pill adm-pay-flex-row-7"
+                         
                           title="Xem chi tiết biên lai hóa đơn"
                         >
                           <Eye size={12} />
@@ -332,14 +328,8 @@ export default function AdminPaymentsTab() {
                             type="button"
                             onClick={() => handleSimulatePayment(tx.appointment_id)}
                             disabled={actionLoading === tx.appointment_id}
-                            className="btn-filter-pill"
-                            style={{
-                              fontSize: '11.5px',
-                              padding: '4px 8px',
-                              background: 'var(--primary-orange-light)',
-                              color: 'var(--primary-orange-dark)',
-                              border: '1px solid var(--primary-orange)'
-                            }}
+                            className="btn-filter-pill adm-pay-card-box-10"
+                           
                             title="Kích hoạt demo thanh toán ngay dành cho buổi bảo vệ đồ án"
                           >
                             <Zap size={11} className={actionLoading === tx.appointment_id ? 'spin' : ''} />
@@ -359,181 +349,116 @@ export default function AdminPaymentsTab() {
       {/* ===================== MODAL BIÊN LAI / HÓA ĐƠN ĐIỆN TỬ ===================== */}
       {selectedReceipt && (
         <div
-          className="modal-overlay"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.75)',
-            backdropFilter: 'blur(4px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            padding: '16px'
-          }}
+          className="modal-overlay adm-pay-flex-between-4"
+         
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedReceipt(null);
           }}
         >
           <div
-            className="modal-content animate-scaleUp"
-            style={{
-              background: '#ffffff',
-              borderRadius: '16px',
-              width: '100%',
-              maxWidth: '520px',
-              padding: '28px 24px',
-              position: 'relative',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
-              border: '1px solid var(--border-subtle)'
-            }}
+            className="modal-content animate-scaleUp adm-pay-card-box-11"
           >
             {/* NÚT ĐÓNG */}
             <button
               onClick={() => setSelectedReceipt(null)}
-              style={{
-                position: 'absolute',
-                top: '16px',
-                right: '16px',
-                background: 'var(--bg-subtle)',
-                border: 'none',
-                borderRadius: '50%',
-                width: '32px',
-                height: '32px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: 'var(--text-muted)'
-              }}
+              className="adm-pay-flex-between-5"
             >
               <X size={16} />
             </button>
 
             {/* HEADER BIÊN LAI */}
-            <div style={{ textAlign: 'center', borderBottom: '2px dashed var(--border-subtle)', paddingBottom: '16px', marginBottom: '16px' }}>
-              <div style={{ fontSize: '28px', marginBottom: '4px' }}>🏥🐾</div>
-              <h3 style={{ fontSize: '17px', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
+            <div className="adm-pay-block-10">
+              <div className="adm-pay-text-22">🏥🐾</div>
+              <h3 className="adm-pay-text-23">
                 BỆNH VIỆN THÚ Y PAWDERM
               </h3>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
+              <p className="adm-pay-text-24">
                 1A Lê Thị Xuyến, quận Thanh Khuê, Đà Nẵng · Hotline: 0795477302
               </p>
               <div
-                style={{
-                  display: 'inline-block',
-                  marginTop: '10px',
-                  background: 'var(--primary-teal-light)',
-                  color: 'var(--primary-teal-dark)',
-                  padding: '3px 12px',
-                  borderRadius: '999px',
-                  fontSize: '12px',
-                  fontWeight: '700'
-                }}
+                className="adm-pay-card-box-12"
               >
                 PHIẾU THU TIỀN DỊCH VỤ KHÁM CHỮA BỆNH
               </div>
             </div>
 
             {/* THÔNG TIN CHI TIẾT */}
-            <div style={{ fontSize: '13px', display: 'flex', flexDirection: 'column', gap: '9px', marginBottom: '18px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Mã lịch hẹn:</span>
-                <strong style={{ color: 'var(--primary-teal-dark)' }}>#{selectedReceipt.appointment_id}</strong>
+            <div className="adm-pay-flex-row-8">
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Mã lịch hẹn / Số thứ tự:</span>
+                <strong className="adm-pay-text-8">
+                  #{selectedReceipt.appointment_id} {selectedReceipt.queue_code ? `(${selectedReceipt.queue_code})` : ''}
+                </strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Khách hàng:</span>
+              {selectedReceipt.doctor_name && (
+                <div className="adm-pay-flex-between-6">
+                  <span className="adm-pay-text-25">Bác sĩ phụ trách:</span>
+                  <strong>{selectedReceipt.doctor_name}</strong>
+                </div>
+              )}
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Khách hàng:</span>
                 <strong>{selectedReceipt.owner_name}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Số điện thoại:</span>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Số điện thoại:</span>
                 <span>{selectedReceipt.phone}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Bệnh nhân thú cưng:</span>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Bệnh nhân thú cưng:</span>
                 <strong>{selectedReceipt.pet_name}</strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Dịch vụ khám:</span>
-                <strong style={{ color: 'var(--primary-orange-dark)', textAlign: 'right', maxWidth: '280px' }}>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Dịch vụ khám:</span>
+                <strong className="adm-pay-text-26">
                   {selectedReceipt.service_title}
                 </strong>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Thời gian hẹn khám:</span>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Thời gian hẹn khám:</span>
                 <span>{selectedReceipt.appointment_time} · {selectedReceipt.appointment_date}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Phương thức:</span>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Phương thức:</span>
                 <span>{selectedReceipt.payment_method || 'VietQR Napas247 Online'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Nội dung chuyển khoản:</span>
-                <code style={{ background: 'var(--bg-subtle)', padding: '2px 6px', borderRadius: '4px' }}>
+              <div className="adm-pay-flex-between-6">
+                <span className="adm-pay-text-25">Nội dung chuyển khoản:</span>
+                <code className="adm-pay-card-box-13">
                   {selectedReceipt.payment_memo}
                 </code>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-subtle)', paddingTop: '8px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Thời gian thanh toán:</span>
+              <div className="adm-pay-flex-between-7">
+                <span className="adm-pay-text-25">Thời gian thanh toán:</span>
                 <span>{selectedReceipt.paid_at ? new Date(selectedReceipt.paid_at).toLocaleString('vi-VN') : 'Đang chờ thanh toán'}</span>
               </div>
             </div>
 
             {/* TỔNG TIỀN VÀ CON DẤU */}
             <div
-              style={{
-                background: selectedReceipt.payment_status === 'paid' ? '#ecfdf5' : '#fffbeb',
-                border: `1.5px solid ${selectedReceipt.payment_status === 'paid' ? '#a7f3d0' : '#fde68a'}`,
-                borderRadius: '12px',
-                padding: '14px 16px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '18px'
-              }}
+              className="adm-pay-flex-between-8" 
             >
               <div>
-                <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>TỔNG SỐ TIỀN THU:</div>
-                <div style={{ fontSize: '20px', fontWeight: '800', color: selectedReceipt.payment_status === 'paid' ? '#059669' : '#d97706' }}>
+                <div className="adm-pay-text-17">TỔNG SỐ TIỀN THU:</div>
+                <div className="adm-pay-text-27" >
                   {(selectedReceipt.payment_amount || 200000).toLocaleString('vi-VN')} VNĐ
                 </div>
               </div>
 
               {/* DẤU MỘC ĐIỆN TỬ */}
               <div
-                style={{
-                  border: `2px solid ${selectedReceipt.payment_status === 'paid' ? '#059669' : '#d97706'}`,
-                  color: selectedReceipt.payment_status === 'paid' ? '#059669' : '#d97706',
-                  borderRadius: '8px',
-                  padding: '4px 10px',
-                  fontSize: '11px',
-                  fontWeight: '800',
-                  textAlign: 'center',
-                  textTransform: 'uppercase',
-                  transform: 'rotate(-4deg)'
-                }}
+                className="adm-pay-card-box-14" 
               >
                 {selectedReceipt.payment_status === 'paid' ? '✓ ĐÃ THU TIỀN' : '⏳ CHỜ THANH TOÁN'}
               </div>
             </div>
 
             {/* NÚT THAO TÁC BIÊN LAI */}
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div className="adm-pay-flex-row-9">
               <button
                 type="button"
                 onClick={handlePrintReceipt}
-                className="btn-primary-gradient"
-                style={{
-                  flex: 1,
-                  padding: '10px',
-                  fontSize: '13.5px',
-                  fontWeight: '700',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  cursor: 'pointer'
-                }}
+                className="btn-primary-gradient adm-pay-flex-between-9"
               >
                 <Printer size={15} />
                 <span>In Biên Lai</span>
@@ -541,8 +466,7 @@ export default function AdminPaymentsTab() {
               <button
                 type="button"
                 onClick={() => setSelectedReceipt(null)}
-                className="btn-filter-pill"
-                style={{ padding: '10px 16px', fontSize: '13px' }}
+                className="btn-filter-pill adm-pay-text-28"
               >
                 Đóng
               </button>

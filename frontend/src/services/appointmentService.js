@@ -1,7 +1,8 @@
 /**
  * PawDerm AI - Dịch vụ Đặt Lịch Khám Bệnh & Khám Sơ Bộ Bác Sĩ & Cổng Thanh Toán VietQR Tự Động
+ * Đã tích hợp xác thực JWT Bearer Token (RBAC)
  */
-import { API_BASE_URL } from './apiConfig';
+import { API_BASE_URL, getAuthHeaders } from './apiConfig';
 
 export const appointmentService = {
   /**
@@ -11,7 +12,7 @@ export const appointmentService = {
     const url = userId 
       ? `${API_BASE_URL}/appointments/my?user_id=${encodeURIComponent(userId)}`
       : `${API_BASE_URL}/appointments/my`;
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Không thể tải danh sách lịch hẹn');
     const data = await res.json();
     return data.appointments || [];
@@ -27,7 +28,7 @@ export const appointmentService = {
     if (filters.status) params.append('status', filters.status);
     const queryString = params.toString();
     const url = queryString ? `${API_BASE_URL}/appointments/doctor?${queryString}` : `${API_BASE_URL}/appointments/doctor`;
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Không thể tải danh sách lịch hẹn bác sĩ');
     const data = await res.json();
     return {
@@ -41,7 +42,8 @@ export const appointmentService = {
    */
   async callPatient(appointmentId) {
     const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/call-patient`, {
-      method: 'POST'
+      method: 'POST',
+      headers: getAuthHeaders()
     });
     if (!res.ok) throw new Error('Không thể gọi bệnh nhân vào phòng khám');
     return await res.json();
@@ -54,7 +56,7 @@ export const appointmentService = {
     const url = date 
       ? `${API_BASE_URL}/appointments/slot-availability?date=${encodeURIComponent(date)}`
       : `${API_BASE_URL}/appointments/slot-availability`;
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: getAuthHeaders() });
     if (!res.ok) throw new Error('Không thể kiểm tra tình trạng chỗ trống khung giờ');
     return await res.json();
   },
@@ -65,7 +67,7 @@ export const appointmentService = {
   async createAppointment(appointmentData) {
     const res = await fetch(`${API_BASE_URL}/appointments`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(appointmentData)
     });
     if (!res.ok) {
@@ -79,7 +81,9 @@ export const appointmentService = {
    * Kiểm tra trạng thái thanh toán thời gian thực và thời gian đếm ngược của mã QR
    */
   async getPaymentStatus(appointmentId) {
-    const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/payment-status`);
+    const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/payment-status`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Không thể kiểm tra trạng thái thanh toán');
@@ -92,7 +96,8 @@ export const appointmentService = {
    */
   async regeneratePaymentQr(appointmentId) {
     const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/regenerate-qr`, {
-      method: 'POST'
+      method: 'POST',
+      headers: getAuthHeaders()
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -106,7 +111,8 @@ export const appointmentService = {
    */
   async simulatePayment(appointmentId) {
     const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/simulate-payment`, {
-      method: 'POST'
+      method: 'POST',
+      headers: getAuthHeaders()
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -119,7 +125,9 @@ export const appointmentService = {
    * Quản trị viên (Admin) xem danh sách giao dịch VietQR và thống kê doanh thu
    */
   async getAdminTransactions() {
-    const res = await fetch(`${API_BASE_URL}/appointments/admin/transactions`);
+    const res = await fetch(`${API_BASE_URL}/appointments/admin/transactions`, {
+      headers: getAuthHeaders()
+    });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Không thể tải danh sách giao dịch viện');
@@ -133,7 +141,7 @@ export const appointmentService = {
   async submitPreDiagnosis(appointmentId, preDiagData) {
     const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/pre-diagnose`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(preDiagData)
     });
     if (!res.ok) {
@@ -149,7 +157,7 @@ export const appointmentService = {
   async updateStatus(appointmentId, status) {
     const res = await fetch(`${API_BASE_URL}/appointments/${appointmentId}/status`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ status })
     });
     if (!res.ok) {

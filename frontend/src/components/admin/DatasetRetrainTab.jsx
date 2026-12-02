@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Filter, Download, Zap, RefreshCw, Terminal, CheckCircle2, AlertCircle, History, Sparkles } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import '../../styles/adminPortal.css';
 
 function strId(id) {
   if (!id) return 'ITEM';
@@ -71,43 +72,30 @@ export default function DatasetRetrainTab({
   const isReady = hardCount >= threshold;
 
   return (
-    <div className="dataset-mgmt-section animate-fadeIn">
+    <div className="dataset-mgmt-section">
       {/* 1. KHỐI ACTIVE LEARNING PIPELINE HUB */}
-      <div className="card active-learning-hub-card mb-4" style={{
-        background: 'linear-gradient(135deg, rgba(42, 157, 143, 0.08) 0%, rgba(217, 119, 6, 0.08) 100%)',
-        border: '1px solid var(--primary-teal-border)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '24px'
-      }}>
+      <div className="card active-learning-hub-card mb-4 adm-rt-card-box-1">
         <div className="flex-between flex-wrap gap-3 mb-3">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <span style={{ fontSize: '20px' }}>⚡</span>
-              <h2 style={{ fontSize: '18px', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
+            <div className="adm-rt-flex-row-1">
+              <span className="adm-rt-text-1">⚡</span>
+              <h2 className="adm-rt-text-2">
                 Active Learning & Auto-Retrain Pipeline (YOLOv8)
               </h2>
-              <span className="badge-pill" style={{
-                background: 'var(--primary-teal-light)',
-                color: 'var(--primary-teal-dark)',
-                fontWeight: '700',
-                fontSize: '12px',
-                padding: '3px 10px',
-                borderRadius: '12px'
-              }}>
+              <span className="badge-pill adm-rt-card-box-2">
                 Phiên bản hiện tại: {retrainStatus?.current_version || 'v2.1-AL'}
               </span>
             </div>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0 }}>
+            <p className="adm-rt-text-3">
               Chu trình khép kín tự động gom mẫu Bác sĩ đính chính (Hard Samples), tính toán loss và fine-tune mô hình AI.
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div className="adm-rt-flex-row-2">
             <button
               type="button"
-              className="btn-filter-pill"
+              className="btn-filter-pill adm-rt-text-4"
               onClick={() => setShowHistoryModal(true)}
-              style={{ padding: '8px 14px', fontSize: '13px' }}
             >
               <History size={14} />
               <span>Lịch sử phiên bản ({retrainHistory.length})</span>
@@ -116,17 +104,10 @@ export default function DatasetRetrainTab({
             <button
               type="button"
               id="btn-trigger-retrain"
-              className="btn-primary-gradient"
+              className="btn-primary-gradient adm-rt-text-5"
               onClick={handleTriggerRetrain}
               disabled={isTraining || isTriggering}
-              style={{
-                background: isTraining
-                  ? 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
-                  : 'linear-gradient(135deg, #2a9d8f 0%, #1e7a6f 100%)',
-                boxShadow: '0 4px 14px rgba(42, 157, 143, 0.3)',
-                padding: '9px 18px',
-                fontSize: '13.5px'
-              }}
+              
             >
               {isTraining ? (
                 <>
@@ -144,88 +125,59 @@ export default function DatasetRetrainTab({
         </div>
 
         {/* CÁC THẺ CHỈ SỐ METRICS */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '14px',
-          marginTop: '16px'
-        }}>
+        <div className="adm-rt-grid-1">
           {/* Mẫu khó Bác sĩ sửa */}
-          <div style={{
-            background: 'var(--bg-card)',
-            padding: '14px 18px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-xs)'
-          }}>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="adm-rt-card-box-3">
+            <div className="adm-rt-flex-between-1">
               <span>Mẫu khó cần học (Hard Samples)</span>
               <span>🎯</span>
             </div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: isReady ? 'var(--primary-orange)' : 'var(--text-main)' }}>
-              {hardCount} <span style={{ fontSize: '13px', fontWeight: '500', color: 'var(--text-muted)' }}>/ {threshold} mẫu</span>
+            <div className="adm-rt-text-6" >
+              {hardCount} <span className="adm-rt-text-7">/ {threshold} mẫu</span>
             </div>
-            <div style={{ fontSize: '11.5px', marginTop: '4px', color: isReady ? 'var(--success)' : 'var(--text-muted)' }}>
+            <div className="adm-rt-text-8" >
               {isReady ? '✓ Đã đủ ngưỡng đề xuất Retrain' : `Cần thêm ${Math.max(threshold - hardCount, 0)} ca để đạt ngưỡng`}
             </div>
           </div>
 
           {/* Độ chính xác mAP50 */}
-          <div style={{
-            background: 'var(--bg-card)',
-            padding: '14px 18px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-xs)'
-          }}>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="adm-rt-card-box-3">
+            <div className="adm-rt-flex-between-1">
               <span>Hiệu suất mAP@0.5</span>
               <span>📈</span>
             </div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--primary-teal)' }}>
+            <div className="adm-rt-text-9">
               {retrainStatus?.metrics?.current_mAP50 || 89.6}%
             </div>
-            <div style={{ fontSize: '11.5px', marginTop: '4px', color: 'var(--success)' }}>
+            <div className="adm-rt-text-10">
               +{((retrainStatus?.metrics?.current_mAP50 || 89.6) - (retrainStatus?.metrics?.base_mAP50 || 84.2)).toFixed(1)}% so với mô hình gốc v1.0
             </div>
           </div>
 
           {/* Precision & Recall */}
-          <div style={{
-            background: 'var(--bg-card)',
-            padding: '14px 18px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-xs)'
-          }}>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="adm-rt-card-box-3">
+            <div className="adm-rt-flex-between-1">
               <span>Precision / Recall</span>
               <span>🔬</span>
             </div>
-            <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--text-main)' }}>
+            <div className="adm-rt-text-11">
               {retrainStatus?.metrics?.precision || 91.4}% / {retrainStatus?.metrics?.recall || 88.2}%
             </div>
-            <div style={{ fontSize: '11.5px', marginTop: '4px', color: 'var(--text-muted)' }}>
+            <div className="adm-rt-text-12">
               Loss hiện tại: {retrainStatus?.metrics?.loss || 0.042}
             </div>
           </div>
 
           {/* Trạng thái đường ống */}
-          <div style={{
-            background: 'var(--bg-card)',
-            padding: '14px 18px',
-            borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--border-subtle)',
-            boxShadow: 'var(--shadow-xs)'
-          }}>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div className="adm-rt-card-box-3">
+            <div className="adm-rt-flex-between-1">
               <span>Trạng thái Pipeline</span>
               <span>⚙️</span>
             </div>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: isTraining ? 'var(--warning)' : 'var(--success)', marginTop: '4px' }}>
+            <div className="adm-rt-text-13" >
               {isTraining ? 'Đang huấn luyện...' : 'Sẵn sàng tiếp nhận'}
             </div>
-            <div style={{ fontSize: '11.5px', marginTop: '6px', color: 'var(--text-muted)' }}>
+            <div className="adm-rt-text-14">
               {retrainStatus?.last_run_time ? `Lần chạy gần nhất: ${new Date(retrainStatus.last_run_time).toLocaleDateString('vi-VN')}` : 'Chưa ghi nhận'}
             </div>
           </div>
@@ -233,75 +185,45 @@ export default function DatasetRetrainTab({
 
         {/* THANH TIẾN ĐỘ TRAINING NẾU ĐANG CHẠY */}
         {isTraining && (
-          <div style={{ marginTop: '18px' }} className="animate-fadeIn">
-            <div className="flex-between mb-1" style={{ fontSize: '13px', fontWeight: '600' }}>
-              <span style={{ color: 'var(--primary-orange)' }}>
+          <div className="adm-rt-block-1">
+            <div className="flex-between mb-1 adm-rt-text-15">
+              <span className="adm-rt-text-16">
                 🚀 Tiến trình Fine-Tuning YOLOv8: Epoch {retrainStatus?.current_epoch || 1}/20
               </span>
               <strong>{progressPercent}%</strong>
             </div>
-            <div style={{
-              width: '100%',
-              height: '8px',
-              background: 'rgba(0, 0, 0, 0.1)',
-              borderRadius: '999px',
-              overflow: 'hidden'
-            }}>
-              <div style={{
-                width: `${progressPercent}%`,
-                height: '100%',
-                background: 'linear-gradient(90deg, #2a9d8f, #f59e0b)',
-                transition: 'width 0.4s ease'
-              }} />
+            <div className="adm-rt-card-box-4">
+              <div className="adm-rt-card-box-5" style={{ width: `${progressPercent}%` }} />
             </div>
           </div>
         )}
 
         {/* TERMINAL CONSOLE LOGS */}
-        <div style={{ marginTop: '16px' }}>
+        <div className="adm-rt-block-2">
           <div className="flex-between mb-2">
             <button
               type="button"
               onClick={() => setShowConsole(!showConsole)}
-              style={{
-                fontSize: '12.5px',
-                fontWeight: '600',
-                color: 'var(--text-muted)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px'
-              }}
+              className="adm-rt-flex-row-3"
             >
               <Terminal size={14} />
               <span>{showConsole ? 'Ẩn Terminal Huấn Luyện' : 'Xem Terminal Huấn Luyện Real-time'}</span>
             </button>
-            <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+            <span className="adm-rt-text-17">
               Auto-sync Roboflow & YOLOv8 Logs
             </span>
           </div>
 
           {showConsole && (
-            <div style={{
-              background: '#090d16',
-              color: '#34d399',
-              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
-              fontSize: '12px',
-              lineHeight: '1.6',
-              padding: '14px 18px',
-              borderRadius: 'var(--radius-md)',
-              maxHeight: '170px',
-              overflowY: 'auto',
-              border: '1px solid #1f293d',
-              boxShadow: 'inset 0 2px 6px rgba(0, 0, 0, 0.6)'
-            }}>
+            <div className="adm-rt-card-box-6">
               {(retrainStatus?.logs && retrainStatus.logs.length > 0) ? (
                 retrainStatus.logs.map((log, i) => (
-                  <div key={i} style={{ color: log.includes('✅') || log.includes('🏆') ? '#38bdf8' : log.includes('❌') ? '#f87171' : log.includes('⚡') ? '#fde047' : '#94a3b8' }}>
+                  <div key={i} >
                     {log}
                   </div>
                 ))
               ) : (
-                <div style={{ color: '#64748b' }}>[System Ready] Pipeline Active Learning sẵn sàng. Nhấn 'Kích hoạt Retrain Ngay' để bắt đầu.</div>
+                <div className="adm-rt-text-18">[System Ready] Pipeline Active Learning sẵn sàng. Nhấn 'Kích hoạt Retrain Ngay' để bắt đầu.</div>
               )}
             </div>
           )}
@@ -312,7 +234,9 @@ export default function DatasetRetrainTab({
       <div className="card dataset-mgmt-section">
         <div className="card-header flex-between flex-wrap gap-2">
           <div>
-            <h2 style={{ fontSize: '17px', fontWeight: '700' }}>🗂️ Quản Lý Hình Ảnh & Tập Mẫu Huấn Luyện</h2>
+            <h2 className="adm-rt-text-19">
+              🗂️ Quản Lý Hình Ảnh & Tập Mẫu Huấn Luyện ({dataset.length} mẫu)
+            </h2>
             <p className="card-subtitle">
               Xem tổng hợp tất cả ảnh người dùng tải lên, lọc các ca Bác sĩ xác nhận SAI để xuất dữ liệu huấn luyện lại
             </p>
@@ -382,12 +306,19 @@ export default function DatasetRetrainTab({
 
       {/* 3. MODAL LỊCH SỬ CÁC PHIÊN BẢN RETRAIN */}
       {showHistoryModal && (
-        <div className="pf-overlay" onClick={() => setShowHistoryModal(false)}>
-          <div className="pf-modal-clean" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '780px' }}>
+        <div
+          className="pf-overlay adm-rt-flex-between-2"
+         
+          onClick={() => setShowHistoryModal(false)}
+        >
+          <div
+            className="pf-modal-clean adm-rt-card-box-7"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex-between mb-3">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <History size={18} style={{ color: 'var(--primary-teal)' }} />
-                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>Lịch Sử Các Đợt Retrain Mô Hình</h3>
+              <div className="adm-rt-flex-row-4">
+                <History size={18} className="adm-rt-text-20" />
+                <h3 className="adm-rt-text-21">Lịch Sử Các Đợt Retrain Mô Hình</h3>
               </div>
               <button
                 type="button"
@@ -398,12 +329,12 @@ export default function DatasetRetrainTab({
               </button>
             </div>
 
-            <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', marginBottom: '16px' }}>
+            <p className="adm-rt-text-22">
               Theo dõi sự tiến hóa của trọng số YOLOv8 qua các chu kỳ Active Learning tự động.
             </p>
 
-            <div className="history-table-wrapper" style={{ maxHeight: '380px', overflowY: 'auto' }}>
-              <table className="admin-table" style={{ width: '100%', fontSize: '13px' }}>
+            <div className="history-table-wrapper adm-rt-block-3">
+              <table className="admin-table adm-rt-text-23">
                 <thead>
                   <tr>
                     <th>Mã đợt</th>
@@ -420,20 +351,13 @@ export default function DatasetRetrainTab({
                     <tr key={run.run_id || i}>
                       <td><strong>#{run.run_id}</strong></td>
                       <td>
-                        <span style={{
-                          background: 'var(--primary-teal-light)',
-                          color: 'var(--primary-teal-dark)',
-                          fontWeight: '700',
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          fontSize: '12px'
-                        }}>
+                        <span className="adm-rt-card-box-8">
                           {run.version}
                         </span>
                       </td>
                       <td>{run.triggered_by}</td>
-                      <td><strong style={{ color: 'var(--primary-orange)' }}>{run.hard_samples} ca</strong></td>
-                      <td><strong style={{ color: 'var(--success)' }}>{run.mAP50}%</strong></td>
+                      <td><strong className="adm-rt-text-16">{run.hard_samples} ca</strong></td>
+                      <td><strong className="adm-rt-text-24">{run.mAP50}%</strong></td>
                       <td>{run.precision}% / {run.recall}%</td>
                       <td>{new Date(run.created_at).toLocaleDateString('vi-VN')}</td>
                     </tr>
@@ -442,7 +366,7 @@ export default function DatasetRetrainTab({
               </table>
             </div>
 
-            <div style={{ textAlign: 'right', marginTop: '16px' }}>
+            <div className="adm-rt-block-4">
               <button
                 type="button"
                 className="btn-filter-pill active"

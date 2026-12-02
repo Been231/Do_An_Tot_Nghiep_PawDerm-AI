@@ -8,6 +8,7 @@ import DoctorReviewQueue from '../components/doctor/DoctorReviewQueue';
 import DoctorCaseDetail, { COMMON_DISEASES_OPTIONS } from '../components/doctor/DoctorCaseDetail';
 import DoctorProfileModal from '../components/doctor/DoctorProfileModal';
 import DoctorAppointmentQueue from '../components/doctor/DoctorAppointmentQueue';
+import '../styles/doctorPortal.css';
 
 export default function DoctorPage({ currentUser, onProfileUpdated }) {
   const [doctorActiveTab, setDoctorActiveTab] = useState('appointments'); // 'appointments' | 'review_queue'
@@ -147,14 +148,37 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
 
   return (
     <div className="portal-container doctor-portal">
-      {/* BANNER THÔNG TIN BÁC SĨ CHUYÊN GIA */}
-      <DoctorHeader
-        currentUser={currentUser}
-        clinicName={clinicName}
-        specialty={specialty}
-        stats={stats}
-        onOpenProfileEdit={() => setShowProfileEdit(true)}
-      />
+      {/* THANH TIÊU ĐỀ BÁC SĨ TINH GỌN (THAY THẾ BẢNG TRẮNG TO ĐÙNG) */}
+      <div className="flex-between flex-wrap gap-3 mb-3 p-3 doc-pg-card-box-1">
+        <div className="doc-pg-flex-row-1">
+          <div className="doc-pg-flex-between-1">
+            🩺
+          </div>
+          <div>
+            <div className="doc-pg-flex-row-2">
+              <h2 className="doc-pg-text-1">
+                {currentUser?.full_name || 'BS. CKII Nguyễn Thị Mai Hương'}
+              </h2>
+              <span className="badge-expert doc-pg-text-2">
+                ✓ Chuyên Gia Thú Y Đã Xác Thực
+              </span>
+            </div>
+            <p className="doc-pg-text-3">
+              📍 {currentUser?.clinic_name || clinicName} &bull; 🎓 {currentUser?.specialty || specialty}
+            </p>
+          </div>
+        </div>
+
+        <div className="doc-pg-flex-row-3">
+          <button
+            className="btn-outline-action doc-pg-text-4"
+           
+            onClick={() => setShowProfileEdit(true)}
+          >
+            Cập nhật nơi công tác
+          </button>
+        </div>
+      </div>
 
       {/* THANH CHUYỂN ĐỔI TAB LÀM VIỆC CỦA BÁC SĨ */}
       <div className="sub-nav-tabs mb-4">

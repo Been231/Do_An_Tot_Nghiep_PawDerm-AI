@@ -1,4 +1,5 @@
 import React from 'react';
+import '../../styles/adminPortal.css';
 
 export default function DiseaseModal({
   show,
@@ -11,8 +12,14 @@ export default function DiseaseModal({
   if (!show) return null;
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-box card large animate-scaleUp">
+    <div
+      className="modal-backdrop adm-dm-flex-between-1"
+     
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-box card large animate-scaleUp adm-dm-block-1">
         <div className="flex-between mb-3">
           <h3>{editingDisease ? '✏️ Chỉnh Sửa Bệnh Học' : '➕ Thêm Bệnh Mới Vào Từ Điển'}</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
@@ -86,6 +93,7 @@ export default function DiseaseModal({
                 value={diseaseForm.severity_level}
                 onChange={(e) => setDiseaseForm({ ...diseaseForm, severity_level: e.target.value })}
               >
+                <option value="Bình thường">Bình thường</option>
                 <option value="Thấp">Thấp</option>
                 <option value="Trung bình">Trung bình</option>
                 <option value="Nguy hiểm">Nguy hiểm - Cần can thiệp y tế</option>

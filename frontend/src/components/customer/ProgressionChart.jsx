@@ -3,6 +3,7 @@ import {
   ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine
 } from 'recharts';
 import { TrendingUp } from 'lucide-react';
+import '../../styles/diagnosisPortal.css';
 
 const COLORS = ['#D97706', '#0F766E', '#7C3AED', '#DC2626', '#2563EB', '#DB2777'];
 

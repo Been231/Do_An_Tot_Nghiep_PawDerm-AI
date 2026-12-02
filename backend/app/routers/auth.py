@@ -5,10 +5,11 @@ PawDerm AI - Authentication & Profile Router
 """
 
 import re
-from typing import Dict, Any
-from fastapi import APIRouter, HTTPException, Body
+from typing import Dict, Any, Optional
+from fastapi import APIRouter, HTTPException, Body, Header
 from app.database.supabase_service import SupabaseService
 from app.services import email_otp
+from app.core.security import create_access_token, decode_access_token, extract_bearer_token
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -19,7 +20,7 @@ MIN_PASSWORD_LENGTH = 6
 
 @router.post("/login")
 def login(payload: Dict[str, Any] = Body(...)):
-    """Đăng nhập tài khoản bằng Tên đăng nhập hoặc Gmail."""
+    """Đăng nhập tài khoản bằng Tên đăng nhập hoặc Gmail & cấp phát JWT Access Token."""
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
     if not username or not password:
@@ -32,21 +33,63 @@ def login(payload: Dict[str, Any] = Body(...)):
     if user.get("status") == "locked":
         raise HTTPException(status_code=403, detail="Tài khoản này đã bị Quản trị viên tạm khóa!")
 
+    access_token = create_access_token(user)
     return {
         "success": True,
+        "access_token": access_token,
+        "token_type": "bearer",
         "user": user,
         "message": f"Chào mừng {user.get('full_name', username)} quay trở lại!"
     }
 
 
+@router.get("/me")
+def get_current_user_profile(authorization: Optional[str] = Header(default=None)):
+    """Xác minh JWT Bearer Token và trả về thông tin người dùng hiện tại."""
+    token = extract_bearer_token(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Thiếu JWT Bearer Token trong Header Authorization!")
+    claims = decode_access_token(token)
+    if not claims:
+        raise HTTPException(status_code=401, detail="JWT Token không hợp lệ hoặc đã hết hạn!")
+
+    user = SupabaseService.get_user_by_id(claims.get("sub", "")) or {
+        "id": claims.get("sub"),
+        "username": claims.get("username"),
+        "full_name": claims.get("full_name"),
+        "role": claims.get("role", "customer"),
+        "status": "active"
+    }
+    return {"success": True, "user": user, "claims": claims}
+
+
+@router.get("/doctors")
+def get_active_doctors():
+    """Lấy danh sách các Bác sĩ thú y đang hoạt động trên Supabase để Khách hàng chọn khi đặt lịch."""
+    all_users = SupabaseService.get_admin_users()
+    doctors = [
+        {
+            "id": u.get("id"),
+            "username": u.get("username"),
+            "full_name": u.get("full_name") or u.get("username"),
+            "specialty": u.get("specialty") or "Chuyên khoa Da liễu & Ký sinh trùng thú y",
+            "clinic_name": u.get("clinic_name") or "Bệnh viện Thú Y PawDerm Đà Nẵng",
+            "phone": u.get("phone") or ""
+        }
+        for u in all_users
+        if u.get("role") == "doctor" and u.get("status", "active") == "active"
+    ]
+    return {"success": True, "doctors": doctors}
+
+
 @router.post("/send-otp")
 def send_otp(payload: Dict[str, Any] = Body(...)):
-    """Bước 1: Gửi mã OTP 6 số tới Gmail để chứng minh Gmail có thật."""
+    """Bước 1: Gửi mã OTP 6 số tới Email (Gmail, @dau.edu.vn, v.v.) để chứng minh Email có thật."""
     email = email_otp.normalize_email(payload.get("email", ""))
-    if not email_otp.is_valid_gmail(email):
-        raise HTTPException(status_code=400, detail="Địa chỉ Gmail không hợp lệ! (ví dụ: tenban@gmail.com)")
+    if not email_otp.is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ! (ví dụ: tenban@dau.edu.vn hoặc tenban@gmail.com)")
     if SupabaseService.email_exists(email):
-        raise HTTPException(status_code=409, detail="Gmail này đã được dùng để đăng ký tài khoản khác!")
+        raise HTTPException(status_code=409, detail="Email này đã được dùng để đăng ký tài khoản khác!")
 
     result = email_otp.send_otp(email)
     if not result.get("success"):
@@ -86,10 +129,10 @@ def register(payload: Dict[str, Any] = Body(...)):
         raise HTTPException(status_code=400, detail="Vui lòng nhập họ và tên!")
     if not PHONE_REGEX.match(phone):
         raise HTTPException(status_code=400, detail="Số điện thoại phải gồm đúng 10 chữ số và bắt đầu bằng số 0!")
-    if not email_otp.is_valid_gmail(email):
-        raise HTTPException(status_code=400, detail="Địa chỉ Gmail không hợp lệ!")
+    if not email_otp.is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ!")
     if not email_otp.peek_verification_token(email, token):
-        raise HTTPException(status_code=400, detail="Gmail chưa được xác thực hoặc phiên xác thực đã hết hạn. Vui lòng xác thực lại!")
+        raise HTTPException(status_code=400, detail="Email chưa được xác thực hoặc phiên xác thực đã hết hạn. Vui lòng xác thực lại!")
 
     clean_payload = {
         **payload,
@@ -107,6 +150,9 @@ def register(payload: Dict[str, Any] = Body(...)):
 
     # Chỉ tiêu thụ token khi đăng ký thành công (để người dùng sửa lỗi trùng username mà không phải xác thực lại)
     email_otp.consume_verification_token(email, token)
+    if result.get("user"):
+        result["access_token"] = create_access_token(result["user"])
+        result["token_type"] = "bearer"
     return result
 
 
@@ -159,10 +205,10 @@ def change_password(payload: Dict[str, Any] = Body(...)):
 
 @router.post("/forgot-password/send-otp")
 def forgot_password_send_otp(payload: Dict[str, Any] = Body(...)):
-    """Quên mật khẩu - Bước 1: Gửi mã OTP xác thực tới Gmail của tài khoản."""
+    """Quên mật khẩu - Bước 1: Gửi mã OTP xác thực tới Email của tài khoản."""
     email = email_otp.normalize_email(payload.get("email", ""))
-    if not email_otp.is_valid_gmail(email):
-        raise HTTPException(status_code=400, detail="Địa chỉ Gmail không hợp lệ! (ví dụ: tenban@gmail.com)")
+    if not email_otp.is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Địa chỉ email không hợp lệ! (ví dụ: tenban@dau.edu.vn hoặc tenban@gmail.com)")
     
     # Kiểm tra xem Gmail này có tài khoản trong hệ thống không
     user = SupabaseService.find_user_by_email(email)
