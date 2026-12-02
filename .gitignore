@@ -38,12 +38,13 @@ venv/
 env/
 .venv/
 
-# Trọng số mô hình AI & Checkpoint lớn (chỉ giữ lại models/best.pt để deploy)
+# Trọng số mô hình AI & Checkpoint lớn (giữ lại best.pt và best.onnx để deploy)
 *.pt
 *.onnx
 models/*.pt
 !models/best.pt
 models/*.onnx
+!models/best.onnx
 runs/
 
 # Tập dữ liệu ảnh lớn (nên lưu trên cloud/drive hoặc nạp qua script)
