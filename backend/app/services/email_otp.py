@@ -274,9 +274,10 @@ def send_doctor_welcome_email(
     password: str = "",
     specialty: str = "Da liễu & Ký sinh trùng thú y",
     clinic_name: str = "Bệnh viện Thú Y PawDerm Đà Nẵng",
-    login_url: str = "http://localhost:5173"
+    login_url: str = ""
 ) -> Dict[str, Any]:
     """Gửi thư chào mừng & thông tin tài khoản khi Quản trị viên cấp quyền cho Bác sĩ."""
+    login_url = (login_url or os.getenv("FRONTEND_URL") or "https://do-an-tot-nghiep-paw-derm-ai.vercel.app").strip()
     subject = f"🩺 [PawDerm AI] Thông báo cấp tài khoản Bác sĩ Thú Y: {doctor_name}"
     
     pw_html = f"""
@@ -343,7 +344,7 @@ def send_doctor_notice_email(
       </div>
       
       <div style="text-align:center;margin:20px 0">
-        <a href="http://localhost:5173" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 24px;border-radius:24px;font-size:14px">
+        <a href="{os.getenv('FRONTEND_URL', 'https://do-an-tot-nghiep-paw-derm-ai.vercel.app')}" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 24px;border-radius:24px;font-size:14px">
           Mở Cổng Quản Lý PawDerm AI
         </a>
       </div>
