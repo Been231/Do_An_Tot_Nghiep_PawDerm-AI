@@ -73,7 +73,7 @@ def health_check():
     return {
         "status": "healthy",
         "app_name": config.APP_NAME,
-        "version": "2.0.0",
+        "version": "2.0.1-onnx",
         "roles_supported": ["customer", "doctor", "admin"],
         "ai_engine": "AIInferenceService (YOLOv8/Roboflow Simulation & Hook)"
     }
