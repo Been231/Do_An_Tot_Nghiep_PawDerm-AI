@@ -21,11 +21,123 @@ except ImportError:
 # CẤU HÌNH KẾT NỐI MÔ HÌNH YOLOV8 CHUYÊN KHOA & COCO GATEKEEPER
 # =============================================================================
 YOLO_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "best.pt"))
+ONNX_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "best.onnx"))
 COCO_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "yolov8n.pt"))
-USE_REAL_YOLO = os.path.exists(YOLO_MODEL_PATH)
+USE_REAL_YOLO = os.path.exists(YOLO_MODEL_PATH) or os.path.exists(ONNX_MODEL_PATH)
+
+ONNX_CLASS_NAMES = {0: "ghe_da", 1: "khoe_manh", 2: "nam_da", 3: "ve_ran"}
 
 _yolo_model = None
+_onnx_session = None
 _coco_model = None
+
+def get_onnx_session():
+    """Tải phiên ONNX Runtime siêu nhẹ (<150 MB RAM) từ models/best.onnx cho môi trường Render Free."""
+    global _onnx_session
+    if not os.path.exists(ONNX_MODEL_PATH):
+        return None
+    if _onnx_session is None:
+        try:
+            import onnxruntime as ort
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 2
+            opts.inter_op_num_threads = 1
+            _onnx_session = ort.InferenceSession(
+                ONNX_MODEL_PATH, sess_options=opts, providers=["CPUExecutionProvider"]
+            )
+            print(f"✅ Đã nạp thành công mô hình ONNX Runtime siêu nhẹ từ: {ONNX_MODEL_PATH}")
+        except ImportError:
+            print("⚠️ Thư viện 'onnxruntime' chưa được cài đặt.")
+        except Exception as e:
+            print(f"⚠️ Lỗi khởi tạo ONNX Runtime: {e}")
+    return _onnx_session
+
+def _nms_numpy(boxes_xyxy, scores, iou_thresh=0.45):
+    """Non-Maximum Suppression thuần NumPy (không cần PyTorch/torchvision)."""
+    import numpy as np
+    if len(boxes_xyxy) == 0:
+        return []
+    x1, y1, x2, y2 = boxes_xyxy[:, 0], boxes_xyxy[:, 1], boxes_xyxy[:, 2], boxes_xyxy[:, 3]
+    areas = np.maximum(0.0, x2 - x1) * np.maximum(0.0, y2 - y1)
+    order = scores.argsort()[::-1]
+    keep = []
+    while order.size > 0:
+        i = int(order[0])
+        keep.append(i)
+        if order.size == 1:
+            break
+        xx1 = np.maximum(x1[i], x1[order[1:]])
+        yy1 = np.maximum(y1[i], y1[order[1:]])
+        xx2 = np.minimum(x2[i], x2[order[1:]])
+        yy2 = np.minimum(y2[i], y2[order[1:]])
+        inter = np.maximum(0.0, xx2 - xx1) * np.maximum(0.0, yy2 - yy1)
+        iou = inter / (areas[i] + areas[order[1:]] - inter + 1e-6)
+        order = order[np.where(iou <= iou_thresh)[0] + 1]
+    return keep
+
+def run_onnx_yolov8(img: Image.Image, conf_thresh: float = 0.40):
+    """Chạy suy luận YOLOv8 (models/best.onnx) bằng ONNX Runtime thuần NumPy, trả về danh sách box chuẩn hóa."""
+    import numpy as np
+    sess = get_onnx_session()
+    if sess is None:
+        return []
+
+    orig_w, orig_h = img.size
+    imgsz = 640
+    scale = min(imgsz / orig_w, imgsz / orig_h)
+    new_w, new_h = int(round(orig_w * scale)), int(round(orig_h * scale))
+    pad_x = (imgsz - new_w) // 2
+    pad_y = (imgsz - new_h) // 2
+
+    resized = img.resize((new_w, new_h), Image.BILINEAR)
+    canvas = Image.new("RGB", (imgsz, imgsz), (114, 114, 114))
+    canvas.paste(resized, (pad_x, pad_y))
+
+    arr = np.asarray(canvas, dtype=np.float32) / 255.0
+    inp = np.transpose(arr, (2, 0, 1))[None, ...]  # (1, 3, 640, 640)
+
+    input_name = sess.get_inputs()[0].name
+    out = sess.run(None, {input_name: inp})[0]  # (1, 8, 8400)
+    preds = out[0].T  # (8400, 8)
+
+    cls_scores = preds[:, 4:]
+    cls_ids = np.argmax(cls_scores, axis=1)
+    confs = cls_scores[np.arange(len(preds)), cls_ids]
+
+    mask = confs >= conf_thresh
+    if not np.any(mask):
+        return []
+
+    preds = preds[mask]
+    cls_ids = cls_ids[mask]
+    confs = confs[mask]
+
+    xc, yc, bw, bh = preds[:, 0], preds[:, 1], preds[:, 2], preds[:, 3]
+    x1 = (xc - bw / 2.0 - pad_x) / scale
+    y1 = (yc - bh / 2.0 - pad_y) / scale
+    x2 = (xc + bw / 2.0 - pad_x) / scale
+    y2 = (yc + bh / 2.0 - pad_y) / scale
+
+    x1 = np.clip(x1, 0, orig_w)
+    y1 = np.clip(y1, 0, orig_h)
+    x2 = np.clip(x2, 0, orig_w)
+    y2 = np.clip(y2, 0, orig_h)
+
+    boxes_xyxy = np.stack([x1, y1, x2, y2], axis=1)
+    keep = _nms_numpy(boxes_xyxy, confs, iou_thresh=0.45)
+
+    results = []
+    for idx in keep[:5]:
+        bx1, by1, bx2, by2 = boxes_xyxy[idx]
+        results.append({
+            "cls_name": ONNX_CLASS_NAMES.get(int(cls_ids[idx]), "khoe_manh"),
+            "conf": float(confs[idx]),
+            "x_pct": round(max(2.0, (bx1 / orig_w) * 100.0), 1),
+            "y_pct": round(max(2.0, (by1 / orig_h) * 100.0), 1),
+            "w_pct": round(min(96.0, ((bx2 - bx1) / orig_w) * 100.0), 1),
+            "h_pct": round(min(96.0, ((by2 - by1) / orig_h) * 100.0), 1),
+        })
+    return results
 
 def get_yolo_model():
     """Tải mô hình YOLOv8 chuyên khoa da liễu thú cưng vào bộ nhớ (Lazy loading)."""
@@ -394,8 +506,9 @@ class AIInferenceService:
             except Exception as e:
                 print(f"⚠️ Lỗi xác thực ảnh thú cưng: {e}")
 
-        # 3. Quét hình ảnh bằng mô hình YOLOv8 chuyên khoa (best.pt)
-        yolo_model = get_yolo_model()
+        # 3. Quét hình ảnh bằng mô hình YOLOv8 chuyên khoa (ưu tiên PyTorch trên máy local, ONNX Runtime trên Render Free)
+        force_onnx = os.getenv("AI_BACKEND", "").strip().lower() == "onnx"
+        yolo_model = None if force_onnx else get_yolo_model()
         yolo_detected = False
         yolo_disease_key = "healthy"
         yolo_conf = 0.0
@@ -449,7 +562,30 @@ class AIInferenceService:
                         yolo_detected = True
 
             except Exception as e:
-                print(f"⚠️ Lỗi khi chạy suy luận YOLOv8: {e}. Chuyển sang Heuristic lâm sàng.")
+                print(f"⚠️ Lỗi khi chạy suy luận YOLOv8: {e}. Chuyển sang ONNX / Heuristic.")
+        elif img is not None:
+            try:
+                onnx_boxes = run_onnx_yolov8(img, conf_thresh=0.40)
+                if onnx_boxes:
+                    best_ob = onnx_boxes[0]
+                    yolo_conf = best_ob["conf"] * 100.0
+                    yolo_disease_key = cls._map_yolo_class_to_key(best_ob["cls_name"])
+                    yolo_detected = True
+                    for ob in onnx_boxes[:3]:
+                        b_key = cls._map_yolo_class_to_key(ob["cls_name"])
+                        b_info = get_disease_info(b_key)
+                        detected_boxes.append({
+                            "x_pct": ob["x_pct"],
+                            "y_pct": ob["y_pct"],
+                            "w_pct": ob["w_pct"],
+                            "h_pct": ob["h_pct"],
+                            "disease_key": b_key,
+                            "label": b_info.get("name_vi", "Vùng tổn thương"),
+                            "confidence": round(ob["conf"] * 100.0, 1),
+                            "source": "YOLOv8-ONNX"
+                        })
+            except Exception as e:
+                print(f"⚠️ Lỗi khi chạy suy luận YOLOv8 ONNX: {e}")
 
         # ---------------------------------------------------------------------
         # 4. CƠ CHẾ KẾT HỢP ĐA PHƯƠNG THỨC (ENSEMBLE: ẢNH + TRIỆU CHỨNG)
