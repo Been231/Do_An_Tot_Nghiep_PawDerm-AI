@@ -49,6 +49,7 @@ extra_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=DEFAULT_ORIGINS + extra_origins,
+    allow_origin_regex=r"https://.*\.(vercel\.app|hf\.space)",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],
