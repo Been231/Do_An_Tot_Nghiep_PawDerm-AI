@@ -23,13 +23,86 @@ except ImportError:
 YOLO_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "best.pt"))
 ONNX_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "best.onnx"))
 COCO_MODEL_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "yolov8n.pt"))
+COCO_ONNX_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "yolov8n.onnx"))
 USE_REAL_YOLO = os.path.exists(YOLO_MODEL_PATH) or os.path.exists(ONNX_MODEL_PATH)
 
 ONNX_CLASS_NAMES = {0: "ghe_da", 1: "khoe_manh", 2: "nam_da", 3: "ve_ran"}
+COCO_80_NAMES = [
+    "person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light",
+    "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow",
+    "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee",
+    "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard",
+    "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple",
+    "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch",
+    "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard",
+    "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase",
+    "scissors", "teddy bear", "hair drier", "toothbrush"
+]
 
 _yolo_model = None
 _onnx_session = None
 _coco_model = None
+_coco_onnx_session = None
+
+def get_coco_onnx_session():
+    """Tải phiên ONNX Runtime COCO Gatekeeper (yolov8n.onnx) nhận diện chó/mèo & vật thể lạ trên Railway."""
+    global _coco_onnx_session
+    if not os.path.exists(COCO_ONNX_PATH):
+        return None
+    if _coco_onnx_session is None:
+        try:
+            import onnxruntime as ort  # type: ignore
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 2
+            opts.inter_op_num_threads = 1
+            _coco_onnx_session = ort.InferenceSession(
+                COCO_ONNX_PATH, sess_options=opts, providers=["CPUExecutionProvider"]
+            )
+            print(f"✅ Đã nạp thành công COCO Gatekeeper ONNX từ: {COCO_ONNX_PATH}")
+        except Exception as e:
+            print(f"⚠️ Lỗi khởi tạo COCO ONNX: {e}")
+    return _coco_onnx_session
+
+def run_onnx_coco(img: Image.Image, conf_thresh: float = 0.18):
+    """Chạy suy luận YOLOv8n COCO ONNX (80 lớp) trả về list (class_name, conf, area_ratio)."""
+    import numpy as np
+    sess = get_coco_onnx_session()
+    if sess is None:
+        return []
+    orig_w, orig_h = img.size
+    img_area = max(1.0, float(orig_w * orig_h))
+    imgsz = 640
+    scale = min(imgsz / orig_w, imgsz / orig_h)
+    new_w, new_h = int(round(orig_w * scale)), int(round(orig_h * scale))
+    pad_x, pad_y = (imgsz - new_w) // 2, (imgsz - new_h) // 2
+    canvas = Image.new("RGB", (imgsz, imgsz), (114, 114, 114))
+    canvas.paste(img.resize((new_w, new_h), Image.BILINEAR), (pad_x, pad_y))
+    arr = np.asarray(canvas, dtype=np.float32) / 255.0
+    inp = np.transpose(arr, (2, 0, 1))[None, ...]
+    out = sess.run(None, {sess.get_inputs()[0].name: inp})[0]  # (1, 84, 8400)
+    preds = out[0].T  # (8400, 84)
+    cls_scores = preds[:, 4:]
+    cls_ids = np.argmax(cls_scores, axis=1)
+    confs = cls_scores[np.arange(len(preds)), cls_ids]
+    mask = confs >= conf_thresh
+    if not np.any(mask):
+        return []
+    preds, cls_ids, confs = preds[mask], cls_ids[mask], confs[mask]
+    xc, yc, bw, bh = preds[:, 0], preds[:, 1], preds[:, 2], preds[:, 3]
+    x1 = np.clip((xc - bw / 2.0 - pad_x) / scale, 0, orig_w)
+    y1 = np.clip((yc - bh / 2.0 - pad_y) / scale, 0, orig_h)
+    x2 = np.clip((xc + bw / 2.0 - pad_x) / scale, 0, orig_w)
+    y2 = np.clip((yc + bh / 2.0 - pad_y) / scale, 0, orig_h)
+    boxes = np.stack([x1, y1, x2, y2], axis=1)
+    keep = _nms_numpy(boxes, confs, iou_thresh=0.45)
+    out_list = []
+    for idx in keep:
+        cid = int(cls_ids[idx])
+        cname = COCO_80_NAMES[cid] if 0 <= cid < len(COCO_80_NAMES) else str(cid)
+        bx1, by1, bx2, by2 = [float(v) for v in boxes[idx]]
+        area_ratio = max(0.0, (bx2 - bx1) * (by2 - by1)) / img_area
+        out_list.append((cname, float(confs[idx]), area_ratio))
+    return out_list
 
 def get_onnx_session():
     """Tải phiên ONNX Runtime siêu nhẹ (<150 MB RAM) từ models/best.onnx cho môi trường Render Free."""
@@ -317,8 +390,9 @@ class AIInferenceService:
             h, w = cv_img.shape[:2]
             img_area = h * w
 
-            # 1. Quét qua mô hình COCO Gatekeeper
-            coco_model = get_coco_model()
+            # 1. Quét qua mô hình COCO Gatekeeper (PyTorch local hoặc ONNX trên Railway)
+            force_onnx = os.getenv("AI_BACKEND", "").strip().lower() == "onnx"
+            coco_model = None if force_onnx else get_coco_model()
             cats_and_dogs = []
             non_pets = []
             people = []
@@ -341,6 +415,17 @@ class AIInferenceService:
                             non_pets.append((c_name, conf, area_ratio))
                 except Exception as e:
                     print(f"⚠️ Lỗi quét COCO Gatekeeper: {e}")
+            else:
+                try:
+                    for c_name, conf, area_ratio in run_onnx_coco(img, conf_thresh=0.18):
+                        if c_name in ['cat', 'dog']:
+                            cats_and_dogs.append((c_name, conf, area_ratio))
+                        elif c_name == 'person':
+                            people.append((c_name, conf, area_ratio))
+                        elif c_name in NON_PET_COCO_CLASSES:
+                            non_pets.append((c_name, conf, area_ratio))
+                except Exception as e:
+                    print(f"⚠️ Lỗi quét COCO ONNX Gatekeeper: {e}")
 
             # 2. Bộ phân loại ImageNet 1000 lớp - kiểm tra đặc trưng sinh học và bắt vật thể lạ
             cls_model = get_cls_model()
@@ -650,6 +735,15 @@ class AIInferenceService:
 
         if custom_probs is None:
             custom_probs = cls._calc_probabilities(final_key, final_conf)
+
+        # Đồng bộ hóa khung khoanh Bounding Box với kết luận cuối cùng để KHÔNG BAO GIỜ bị mâu thuẫn
+        # (Ví dụ: kết luận Da khỏe mạnh thì tuyệt đối không hiển thị khung khoanh nhiễu báo Bệnh ghẻ da)
+        if final_key == "healthy":
+            detected_boxes = [b for b in detected_boxes if b.get("disease_key") == "healthy"]
+        else:
+            matching_boxes = [b for b in detected_boxes if b.get("disease_key") == final_key]
+            if matching_boxes:
+                detected_boxes = matching_boxes
 
         # Nếu chẩn đoán là bệnh da liễu nhưng YOLOv8 chạy ở chế độ Classification hoặc Ensemble triệu chứng,
         # khoanh vùng ROI tiêu điểm trung tâm để hỗ trợ hiển thị Explainable AI trên giao diện.
