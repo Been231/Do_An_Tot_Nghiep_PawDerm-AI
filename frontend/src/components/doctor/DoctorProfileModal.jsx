@@ -16,13 +16,13 @@ export default function DoctorProfileModal({
     <div className="modal-backdrop">
       <div className="modal-box card animate-scaleUp">
         <div className="flex-between mb-3">
-          <h3>🩺 Cập Nhật Thông Tin Phòng Khám & Chuyên Môn</h3>
+          <h3>🩺 Cập nhật nơi công tác & chuyên môn</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
         </div>
 
         <form onSubmit={onSubmit}>
           <div className="form-group mb-3">
-            <label className="input-label">Phòng Khám / Bệnh Viện Thú Y Đang Công Tác (*):</label>
+            <label className="input-label">Đơn vị công tác (*):</label>
             <input 
               type="text" 
               className="custom-input" 
@@ -33,7 +33,7 @@ export default function DoctorProfileModal({
           </div>
 
           <div className="form-group mb-4">
-            <label className="input-label">Lĩnh Vực Chuyên Môn / Chứng Chỉ Hành Nghề (*):</label>
+            <label className="input-label">Chuyên khoa phụ trách (*):</label>
             <input 
               type="text" 
               className="custom-input" 
@@ -46,7 +46,7 @@ export default function DoctorProfileModal({
           <div className="modal-actions">
             <button type="button" className="btn-outline-action" onClick={onClose}>Hủy</button>
             <button type="submit" className="btn-primary-gradient" disabled={updatingProfile}>
-              {updatingProfile ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+              {updatingProfile ? 'Đang lưu...' : 'Lưu thay đổi'}
             </button>
           </div>
         </form>

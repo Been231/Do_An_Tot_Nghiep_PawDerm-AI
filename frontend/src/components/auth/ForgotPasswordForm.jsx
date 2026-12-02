@@ -172,7 +172,7 @@ export default function ForgotPasswordForm({ onSwitchToLogin, onResetSuccess }) 
       </div>
 
       <div className="forgot-header-text">
-        <h2 className="forgot-title">Khôi Phục Mật Khẩu</h2>
+        <h2 className="forgot-title">Khôi phục mật khẩu</h2>
         <p className="forgot-desc">
           Nhập địa chỉ Email tài khoản của bạn để nhận mã xác thực OTP và thiết lập lại mật khẩu.
         </p>

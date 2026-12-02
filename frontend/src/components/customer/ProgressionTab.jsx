@@ -15,7 +15,7 @@ export default function ProgressionTab({
       <div className="card mb-4">
         <div className="flex-between">
           <div>
-            <h2>📈 Theo Dõi Tiến Triển Bệnh Qua Từng Ngày</h2>
+            <h2>📈 Theo dõi tiến triển bệnh</h2>
             <p className="card-subtitle">
               So sánh ảnh chụp và độ hồi phục của vùng da tổn thương qua các mốc thời gian (Ngày 1 ➔ Ngày 3 ➔ Ngày 7 ➔ Ngày 14)
             </p>

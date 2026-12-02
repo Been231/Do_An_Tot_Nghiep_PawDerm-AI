@@ -128,7 +128,7 @@ export default function HistoryTab({
       <div className="card-header flex-between flex-wrap gap-3 hst-tb-block-1">
         <div>
           <h2 className="hst-tb-text-1">
-            📜 Trung Tâm Lịch Sử Khám Bệnh &amp; Hồ Sơ AI
+            📜 Lịch sử khám &amp; hồ sơ AI
           </h2>
           <p className="card-subtitle hst-tb-block-2">
             Theo dõi lịch sử đặt lịch khám tại Bệnh viện PawDerm, số thứ tự STT, kết quả Bác sĩ và lịch sử quét AI
@@ -142,7 +142,7 @@ export default function HistoryTab({
             className={`hst-tb-flex-row-2 ${activeMode === 'appointments' ? 'is-active' : 'is-inactive'}`}
           >
             <CalendarCheck size={15} />
-            <span>🏥 Lịch Sử Đặt Khám Bệnh Viện ({appointments.length})</span>
+            <span>🏥 Lịch đặt khám ({appointments.length})</span>
           </button>
 
           <button
@@ -151,7 +151,7 @@ export default function HistoryTab({
             className={`hst-tb-flex-row-2 ${activeMode === 'ai' ? 'is-active' : 'is-inactive'}`}
           >
             <Sparkles size={15} />
-            <span>🔬 Lịch Sử Chẩn Đoán AI ({historyRecords.length})</span>
+            <span>🔬 Lịch sử chẩn đoán AI ({historyRecords.length})</span>
           </button>
         </div>
       </div>
@@ -448,12 +448,12 @@ export default function HistoryTab({
             <table className="custom-table hs-table">
               <thead>
                 <tr>
-                  <th>Ảnh Tổn Thương</th>
-                  <th>Bé Thú Cưng</th>
-                  <th>Chẩn Đoán Của AI</th>
-                  <th>Độ Tin Cậy</th>
-                  <th>Thẩm Định Bác Sĩ</th>
-                  <th>Thời Gian</th>
+                  <th>Ảnh chụp</th>
+                  <th>Thú cưng</th>
+                  <th>Kết quả AI</th>
+                  <th>Độ tin cậy</th>
+                  <th>Thẩm định bác sĩ</th>
+                  <th>Thời gian</th>
                   <th></th>
                 </tr>
               </thead>

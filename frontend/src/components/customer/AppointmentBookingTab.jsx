@@ -18,10 +18,10 @@ const TIME_SLOTS = [
 ];
 
 const SLOT_META = {
-  '08:00 - 09:30': { label: 'Ca Sáng 1 (8h00 - 9h30)', startMins: 8 * 60, endMins: 9 * 60 + 30 },
-  '09:30 - 11:00': { label: 'Ca Sáng 2 (9h30 - 11h00)', startMins: 9 * 60 + 30, endMins: 11 * 60 },
-  '14:00 - 15:30': { label: 'Ca Chiều 1 (14h00 - 15h30)', startMins: 14 * 60, endMins: 15 * 60 + 30 },
-  '15:30 - 17:00': { label: 'Ca Chiều 2 (15h30 - 17h00)', startMins: 15 * 60 + 30, endMins: 17 * 60 }
+  '08:00 - 09:30': { label: 'Ca sáng 1 (8h00 - 9h30)', startMins: 8 * 60, endMins: 9 * 60 + 30 },
+  '09:30 - 11:00': { label: 'Ca sáng 2 (9h30 - 11h00)', startMins: 9 * 60 + 30, endMins: 11 * 60 },
+  '14:00 - 15:30': { label: 'Ca chiều 1 (14h00 - 15h30)', startMins: 14 * 60, endMins: 15 * 60 + 30 },
+  '15:30 - 17:00': { label: 'Ca chiều 2 (15h30 - 17h00)', startMins: 15 * 60 + 30, endMins: 17 * 60 }
 };
 
 const MAX_SLOT_CAPACITY = 12;
@@ -426,7 +426,7 @@ export default function AppointmentBookingTab({
             <div className="apt-bk-flex-row-1">
               <span className="apt-bk-text-1">🏥</span>
               <h2 className="apt-bk-text-2">
-                Bệnh Viện Thú Y PawDerm — Trung Tâm Khám & Da Liễu Thú Cưng
+                Bệnh viện thú y PawDerm — Trung tâm khám & da liễu thú cưng
               </h2>
             </div>
             <p className="apt-bk-text-3">
@@ -462,7 +462,7 @@ export default function AppointmentBookingTab({
             <div className="apt-bk-flex-row-6">
               <CalendarCheck size={20} className="apt-bk-text-5" />
               <div>
-                <h3 className="apt-bk-text-6">Phiếu Đăng Ký Khám Tại Bệnh Viện</h3>
+                <h3 className="apt-bk-text-6">Phiếu đăng ký khám bệnh</h3>
                 <span className="apt-bk-text-7">Hệ thống tự động khóa ca đã qua giờ và chọn ca khám gần nhất</span>
               </div>
             </div>
@@ -648,7 +648,7 @@ export default function AppointmentBookingTab({
                       🩺 {doc.full_name} ({doc.specialty || 'Chuyên khoa Da liễu'})
                     </option>
                   ))}
-                  <option value="Hội đồng Bác sĩ Da Liễu PawDerm">🛡️ Hội đồng Bác sĩ Da Liễu Bệnh viện PawDerm</option>
+                  <option value="Hội đồng Bác sĩ Da Liễu PawDerm">🛡️ Hội đồng bác sĩ da liễu PawDerm</option>
                 </select>
               </div>
             </div>
@@ -796,7 +796,7 @@ export default function AppointmentBookingTab({
 
             >
               <QrCode size={18} />
-              <span>{submitting ? 'Đang khởi tạo mã VietQR & số STT...' : 'Đặt Lịch Khám & Nhận Mã VietQR'}</span>
+              <span>{submitting ? 'Đang khởi tạo mã VietQR & số STT...' : 'Đặt lịch & nhận mã VietQR'}</span>
             </button>
           </form>
         </div>
@@ -813,7 +813,7 @@ export default function AppointmentBookingTab({
                   <QrCode size={20} className="apt-bk-text-5" />
                   <div>
                     <h3 className="apt-bk-text-15">
-                      Phiếu Bốc Số & Thanh Toán VietQR
+                      Phiếu số thứ tự & thanh toán VietQR
                     </h3>
                     <span className="apt-bk-text-7">
                       Mã lịch hẹn: <strong>#{activePaymentAppointment.id}</strong>
@@ -855,7 +855,7 @@ export default function AppointmentBookingTab({
                 <div className="apt-bk-card-box-13">
                   <CheckCircle2 size={42} className="apt-bk-text-19" />
                   <h4 className="apt-bk-text-20">
-                    Đã Thanh Toán & Giữ Chỗ Thành Công!
+                    Đã thanh toán & giữ chỗ thành công!
                   </h4>
                   <p className="apt-bk-text-21">
                     Số thứ tự <strong>{activePaymentAppointment.queue_code}</strong> đã được chuyển thẳng vào màn hình trực của Bác sĩ. Bạn có thể theo dõi trạng thái gọi khám và kết quả Bác sĩ tại mục <strong>Lịch sử</strong>.
@@ -888,7 +888,7 @@ export default function AppointmentBookingTab({
                       className="btn-primary-gradient apt-bk-flex-between-8"
                     >
                       <QrCode size={16} />
-                      <span>Mở Cửa Sổ Quét QR Lớn & Đếm Ngược 10 Phút</span>
+                      <span>Mở mã QR thanh toán</span>
                     </button>
 
                     <button
@@ -898,7 +898,7 @@ export default function AppointmentBookingTab({
                       className="apt-bk-flex-between-9"
                     >
                       <Zap size={15} />
-                      <span>{simulatingQr ? 'Đang xác nhận thanh toán...' : '⚡ Xác Nhận Đã Quét QR (Mô Phỏng Nhanh)'}</span>
+                      <span>{simulatingQr ? 'Đang xác nhận thanh toán...' : '⚡ Xác nhận đã thanh toán (mô phỏng)'}</span>
                     </button>
                   </div>
                 </div>
@@ -912,7 +912,7 @@ export default function AppointmentBookingTab({
                   className="apt-bk-flex-between-10"
                 >
                   <History size={16} />
-                  <span>Xem Lịch Sử Đặt Khám & Kết Quả Bác Sĩ</span>
+                  <span>Xem lịch đặt khám & kết quả</span>
                   <ArrowRight size={15} />
                 </button>
               )}
@@ -924,7 +924,7 @@ export default function AppointmentBookingTab({
                   <QrCode size={22} />
                 </div>
                 <div>
-                  <h3 className="apt-bk-text-24">Cổng Cấp Số STT & VietQR Tự Động</h3>
+                  <h3 className="apt-bk-text-24">Cổng cấp số STT & VietQR</h3>
                   <span className="apt-bk-text-7">Mã QR giữ chỗ sẽ hiển thị tại đây ngay sau khi đặt lịch</span>
                 </div>
               </div>
@@ -948,7 +948,7 @@ export default function AppointmentBookingTab({
                   className="apt-bk-flex-between-12"
                 >
                   <History size={16} />
-                  <span>Mở Lịch Sử Đặt Khám Của Bạn ({appointments.length})</span>
+                  <span>Xem lịch đặt khám ({appointments.length})</span>
                   <ArrowRight size={15} />
                 </button>
               )}

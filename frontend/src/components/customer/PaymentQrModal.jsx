@@ -215,7 +215,7 @@ export default function PaymentQrModal({
             </span>
 
             <h3 className="qr-md-text-1">
-              Đã Thanh Toán Khám Bệnh Thành Công!
+              Đã thanh toán thành công!
             </h3>
 
             <p className="qr-md-text-2">
@@ -248,7 +248,7 @@ export default function PaymentQrModal({
               onClick={onClose}
               className="btn-primary-gradient qr-md-btn-box-1"
             >
-              Hoàn Tất & Xem Chi Tiết Lịch Hẹn
+              Hoàn tất & xem lịch hẹn
             </button>
           </div>
         ) : (
@@ -259,7 +259,7 @@ export default function PaymentQrModal({
               <div className="qr-md-flex-row-1">
                 <QrCode size={22} />
                 <h3 className="qr-md-text-6">
-                  Thanh Toán VietQR Tự Động
+                  Thanh toán VietQR
                 </h3>
               </div>
               <p className="qr-md-text-7">
@@ -310,7 +310,7 @@ export default function PaymentQrModal({
                     <AlertTriangle size={32} />
                   </div>
                   <h4 className="qr-md-text-10">
-                    Phiên Thanh Toán Đã Quá Hạn 10 Phút
+                    Mã thanh toán đã hết hạn (10 phút)
                   </h4>
                   <p className="qr-md-text-11">
                     Để đảm bảo an toàn giao dịch và giữ chỗ cho khung giờ khám, mã QR này đã hết hiệu lực. Bạn có thể bấm nút bên dưới để tạo ngay mã QR mới gia hạn thêm 10 phút.
@@ -356,7 +356,7 @@ export default function PaymentQrModal({
               {/* Ngân hàng */}
               <div className="qr-md-flex-between-10">
                 <span className="qr-md-text-3">Ngân hàng thụ hưởng:</span>
-                <strong className="qr-md-text-13">{bankInfo.bank_id} (Ngân hàng Quân Đội MB)</strong>
+                <strong className="qr-md-text-13">{bankInfo.bank_id} (Ngân hàng Quân đội MB)</strong>
               </div>
 
               {/* Tên chủ tài khoản */}

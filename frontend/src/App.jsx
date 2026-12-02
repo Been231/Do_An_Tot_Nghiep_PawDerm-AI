@@ -208,7 +208,7 @@ export default function App() {
       {/* FOOTER BẢN QUYỀN ĐỒ ÁN */}
       <footer className="app-main-footer">
         <div className="footer-content">
-          <span>🐾 PawDerm AI &bull; Hệ Thống Chẩn Đoán Da Liễu Thú Cưng & Active Learning &bull; <em>Vì sức khỏe chó mèo</em></span>
+          <span>🐾 PawDerm AI &bull; Hệ thống chẩn đoán da liễu thú cưng & Active Learning &bull; <em>Vì sức khỏe chó mèo</em></span>
         </div>
       </footer>
 

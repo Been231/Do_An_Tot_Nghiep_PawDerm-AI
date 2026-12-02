@@ -50,7 +50,7 @@ export default function UserManagementTab({
     setEmailFormData({
       template_type: 'custom',
       subject: `[PawDerm AI] Thông báo phân công hội chẩn y khoa tới BS. ${docName}`,
-      message: `Kính gửi Bác sĩ ${docName},\n\nBan Quản Trị PawDerm AI xin thông báo: hiện tại hệ thống có ca bệnh da liễu mới cần Bác sĩ tham gia đánh giá và hội chẩn trên Cổng Bác Sĩ.\n\nBác sĩ vui lòng đăng nhập vào hệ thống để tiếp nhận ca bệnh.\n\nTrân trọng,\nBan Quản Trị PawDerm AI`,
+      message: `Kính gửi Bác sĩ ${docName},\n\nBan quản trị PawDerm AI xin thông báo: hiện tại hệ thống có ca bệnh da liễu mới cần Bác sĩ tham gia đánh giá và hội chẩn trên Cổng bác sĩ.\n\nBác sĩ vui lòng đăng nhập vào hệ thống để tiếp nhận ca bệnh.\n\nTrân trọng,\nBan quản trị PawDerm AI`,
       password: ''
     });
     setShowEmailModal(true);
@@ -70,20 +70,20 @@ export default function UserManagementTab({
       setEmailFormData({
         template_type: 'custom',
         subject: `🐾 [PawDerm AI] Yêu cầu hội chẩn ca bệnh da liễu mới - BS. ${docName}`,
-        message: `Kính gửi Bác sĩ ${docName},\n\nHệ thống vừa ghi nhận ca bệnh da liễu mới có mức độ ưu tiên cao từ khách hàng. Kính mời Bác sĩ truy cập vào mục "Danh Sách Chờ Duyệt" trên Cổng Bác Sĩ để đánh giá hình ảnh và đưa ra phác đồ điều trị phù hợp.\n\nThời hạn hoàn tất hội chẩn dự kiến: trong vòng 24 giờ.\n\nTrân trọng cảm ơn Bác sĩ!`,
+        message: `Kính gửi Bác sĩ ${docName},\n\nHệ thống vừa ghi nhận ca bệnh da liễu mới có mức độ ưu tiên cao từ khách hàng. Kính mời Bác sĩ truy cập vào mục "Danh sách chờ duyệt" trên Cổng bác sĩ để đánh giá hình ảnh và đưa ra phác đồ điều trị phù hợp.\n\nThời hạn hoàn tất hội chẩn dự kiến: trong vòng 24 giờ.\n\nTrân trọng cảm ơn Bác sĩ!`,
         password: ''
       });
     } else if (tpl === 'schedule') {
       setEmailFormData({
         template_type: 'custom',
         subject: `📅 [PawDerm AI] Thông báo lịch trực và phân công phòng khám - BS. ${docName}`,
-        message: `Kính gửi Bác sĩ ${docName},\n\nBan Quản Trị xin gửi thông báo phân công lịch trực hội chẩn tuần này của Bác sĩ tại ${emailTargetDoctor.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'}.\n\nChuyên khoa phụ trách: ${emailTargetDoctor.specialty || 'Da liễu & Ký sinh trùng thú y'}.\n\nNếu cần thay đổi lịch trực, Quý Bác sĩ vui lòng phản hồi lại email này trước 12h.\n\nTrân trọng!`,
+        message: `Kính gửi Bác sĩ ${docName},\n\nBan quản trị xin gửi thông báo phân công lịch trực hội chẩn tuần này của Bác sĩ tại ${emailTargetDoctor.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'}.\n\nChuyên khoa phụ trách: ${emailTargetDoctor.specialty || 'Da liễu & Ký sinh trùng thú y'}.\n\nNếu cần thay đổi lịch trực, Quý Bác sĩ vui lòng phản hồi lại email này trước 12h.\n\nTrân trọng!`,
         password: ''
       });
     } else {
       setEmailFormData({
         template_type: 'custom',
-        subject: `[PawDerm AI] Thông báo từ Quản Trị Viên tới BS. ${docName}`,
+        subject: `[PawDerm AI] Thông báo từ Quản trị viên tới BS. ${docName}`,
         message: '',
         password: ''
       });
@@ -204,7 +204,7 @@ export default function UserManagementTab({
       {/* HEADER & NÚT CẤP TÀI KHOẢN BÁC SĨ */}
       <div className="card-header flex-between flex-wrap gap-3">
         <div>
-          <h2>👥 Quản Lý Tài Khoản Khách Hàng & Bác Sĩ Thú Y</h2>
+          <h2>👥 Quản lý tài khoản người dùng</h2>
           <p className="card-subtitle">
             Cấp mới tài khoản Bác sĩ chuyên khoa, phân quyền vai trò và khóa/mở khóa người dùng ({totalCount} tài khoản: {customerCount} Khách hàng · {doctorCount} Bác sĩ · {adminCount} Admin)
           </p>
@@ -216,7 +216,7 @@ export default function UserManagementTab({
           onClick={() => openCreateModal('doctor')}
         >
           <UserPlus size={16} />
-          <span>Cấp Tài Khoản Bác Sĩ / Người Dùng</span>
+          <span>Cấp tài khoản mới</span>
         </button>
       </div>
 
@@ -235,21 +235,21 @@ export default function UserManagementTab({
             className={`btn-filter-pill ${userRoleFilter === 'customer' ? 'active' : ''}`}
             onClick={() => setUserRoleFilter('customer')}
           >
-            🐾 Khách Hàng ({customerCount})
+            🐾 Khách hàng ({customerCount})
           </button>
           <button
             type="button"
             className={`btn-filter-pill ${userRoleFilter === 'doctor' ? 'active' : ''}`}
             onClick={() => setUserRoleFilter('doctor')}
           >
-            🩺 Bác Sĩ Thú Y ({doctorCount})
+            🩺 Bác sĩ thú y ({doctorCount})
           </button>
           <button
             type="button"
             className={`btn-filter-pill ${userRoleFilter === 'admin' ? 'active' : ''}`}
             onClick={() => setUserRoleFilter('admin')}
           >
-            🛡️ Quản Trị Viên ({adminCount})
+            🛡️ Quản trị viên ({adminCount})
           </button>
         </div>
 
@@ -274,12 +274,12 @@ export default function UserManagementTab({
         <table className="custom-table">
           <thead>
             <tr>
-              <th>Tài Khoản</th>
-              <th>Họ Tên & Liên Hệ</th>
-              <th>Vai Trò</th>
-              <th>Nơi Công Tác / Chuyên Khoa</th>
-              <th>Trạng Thái</th>
-              <th>Thao Tác Quản Trị</th>
+              <th>Tài khoản</th>
+              <th>Họ tên & liên hệ</th>
+              <th>Vai trò</th>
+              <th>Đơn vị / chuyên khoa</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -296,9 +296,9 @@ export default function UserManagementTab({
                   {u.role === 'admin' ? (
                     <span className="badge-role admin">Quản trị viên</span>
                   ) : u.role === 'doctor' ? (
-                    <span className="badge-role doctor">Bác Sĩ Thú Y</span>
+                    <span className="badge-role doctor">Bác sĩ thú y</span>
                   ) : (
-                    <span className="badge-role customer">Khách Hàng</span>
+                    <span className="badge-role customer">Khách hàng</span>
                   )}
                 </td>
                 <td>
@@ -329,7 +329,7 @@ export default function UserManagementTab({
                         className="btn-sm btn-approve-doc"
                         onClick={() => handleApproveDoctor(u)}
                       >
-                        <CheckCircle size={14} /> Duyệt Bác Sĩ
+                        <CheckCircle size={14} /> Duyệt
                       </button>
                     )}
 
@@ -340,7 +340,7 @@ export default function UserManagementTab({
                         onClick={() => openEmailModal(u)}
                         title={`Gửi email trực tiếp cho BS. ${u.full_name || u.username}`}
                       >
-                        <Mail size={13} /> Gửi Mail
+                        <Mail size={13} /> Gửi email
                       </button>
                     )}
 
@@ -360,7 +360,7 @@ export default function UserManagementTab({
                         onClick={() => handleToggleUserStatus(u)}
                       >
                         {u.status === 'locked' ? (
-                          <><Unlock size={14} /> Mở Khóa</>
+                          <><Unlock size={14} /> Mở khóa</>
                         ) : (
                           <><Lock size={14} /> Khóa TK</>
                         )}
@@ -388,7 +388,7 @@ export default function UserManagementTab({
           >
             <div className="flex-between mb-3">
               <h3 className="adm-usr-text-2">
-                {editingUser ? `✏️ Cập Nhật Tài Khoản @${editingUser.username}` : '➕ Cấp Tài Khoản Mới (Bác Sĩ / Người Dùng)'}
+                {editingUser ? `✏️ Cập nhật tài khoản @${editingUser.username}` : '➕ Cấp tài khoản mới'}
               </h3>
               <button
                 type="button"
@@ -449,9 +449,9 @@ export default function UserManagementTab({
                     value={formData.role}
                     onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   >
-                    <option value="doctor">🩺 Bác Sĩ Thú Y (Doctor)</option>
-                    <option value="customer">🐾 Khách Hàng / Chủ Nuôi (Customer)</option>
-                    <option value="admin">🛡️ Quản Trị Viên (Admin)</option>
+                    <option value="doctor">🩺 Bác sĩ thú y</option>
+                    <option value="customer">🐾 Khách hàng (chủ nuôi)</option>
+                    <option value="admin">🛡️ Quản trị viên</option>
                   </select>
                 </div>
               </div>
@@ -536,7 +536,7 @@ export default function UserManagementTab({
                   className="btn-primary-gradient"
                   disabled={submitting}
                 >
-                  {submitting ? 'Đang lưu...' : editingUser ? 'Lưu Cập Nhật' : 'Cấp Tài Khoản Ngay'}
+                  {submitting ? 'Đang lưu...' : editingUser ? 'Lưu cập nhật' : 'Cấp tài khoản'}
                 </button>
               </div>
             </form>
@@ -556,7 +556,7 @@ export default function UserManagementTab({
             <div className="flex-between mb-3">
               <h3 className="adm-usr-text-2" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Mail size={20} className="text-orange" />
-                <span>Gửi Email Tới Bác Sĩ Thú Y</span>
+                <span>Gửi email cho bác sĩ</span>
               </h3>
               <button
                 type="button"
@@ -658,7 +658,7 @@ export default function UserManagementTab({
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   <Send size={15} />
-                  <span>{sendingEmail ? 'Đang gửi email...' : 'Gửi Email Ngay'}</span>
+                  <span>{sendingEmail ? 'Đang gửi email...' : 'Gửi email'}</span>
                 </button>
               </div>
             </form>

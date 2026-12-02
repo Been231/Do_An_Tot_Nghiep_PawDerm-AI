@@ -18,7 +18,7 @@ export default function DoctorHeader({
           <div className="flex-center-gap">
             <h2>{currentUser?.full_name || 'BS. CKII Nguyễn Thị Mai Hương'}</h2>
             <span className="badge-expert">
-              <UserCheck size={14} /> Chuyên Gia Thú Y Đã Xác Thực
+              <UserCheck size={14} /> Bác sĩ thú y đã xác thực
             </span>
           </div>
           <p className="doctor-sub">

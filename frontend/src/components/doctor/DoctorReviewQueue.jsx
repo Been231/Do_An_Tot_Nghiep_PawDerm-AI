@@ -61,7 +61,7 @@ export default function DoctorReviewQueue({
       {/* TIÊU ĐỀ & NÚT LÀM MỚI */}
       <div className="flex-between mb-2">
         <h3 className="doc-rv-text-1">
-          📋 Hàng Đợi Ca Bệnh ({queue.length})
+          📋 Hàng đợi ca bệnh ({queue.length})
         </h3>
         <button 
           className="btn-icon-refresh" 

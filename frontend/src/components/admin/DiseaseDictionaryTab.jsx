@@ -18,13 +18,13 @@ export default function DiseaseDictionaryTab({
     <div className="card dictionary-mgmt-section">
       <div className="card-header flex-between">
         <div>
-          <h2>📚 Quản Lý Từ Điển Bệnh Học Da Liễu Thú Cưng ({diseases.length} nhóm)</h2>
+          <h2>📚 Quản lý từ điển bệnh da liễu ({diseases.length} nhóm)</h2>
           <p className="card-subtitle">
             Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng & danh mục chuẩn cho Bác sĩ
           </p>
         </div>
         <button className="btn-primary-gradient" onClick={() => onOpenDiseaseModal()}>
-          <Plus size={16} /> Thêm Bệnh Mới
+          <Plus size={16} /> Thêm bệnh mới
         </button>
       </div>
 
@@ -32,12 +32,12 @@ export default function DiseaseDictionaryTab({
         <table className="custom-table">
           <thead>
             <tr>
-              <th>Mã Bệnh (Key)</th>
-              <th>Tên Bệnh (Việt / Anh)</th>
-              <th>Nguyên Nhân Vi Sinh</th>
-              <th>Mức Độ Nguy Hiểm</th>
-              <th>Lây Sang Người?</th>
-              <th>Thao Tác</th>
+              <th>Mã bệnh</th>
+              <th>Tên bệnh</th>
+              <th>Nguyên nhân</th>
+              <th>Mức độ</th>
+              <th>Lây sang người</th>
+              <th>Thao tác</th>
             </tr>
           </thead>
           <tbody>

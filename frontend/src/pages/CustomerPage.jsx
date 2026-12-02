@@ -265,7 +265,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
           onClick={() => setActiveSubTab('appointments')}
         >
           <CalendarCheck size={16} />
-          <span>Đặt lịch khám Bệnh viện</span>
+          <span>Đặt lịch khám</span>
         </button>
         <button 
           className={`sub-tab-btn ${activeSubTab === 'pets' ? 'active' : ''}`}
@@ -326,7 +326,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       {activeSubTab === 'appointments' && (
         !currentUser ? (
           <GuestPromptCard
-            title="Đặt Lịch Khám Tại Bệnh Viện Thú Y PawDerm"
+            title="Đặt lịch khám tại Bệnh viện thú y PawDerm"
             desc="Đăng nhập để đặt lịch khám trực tiếp với Bác sĩ chuyên khoa, nhận kết quả khám sơ bộ và hướng dẫn chuẩn bị điều trị."
             onRequireAuth={onRequireAuth}
           />
@@ -351,7 +351,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       {activeSubTab === 'pets' && (
         !currentUser ? (
           <GuestPromptCard
-            title="Quản Lý Hồ Sơ Thú Cưng Cá Nhân"
+            title="Quản lý hồ sơ thú cưng"
             desc="Đăng nhập để thêm danh sách chó mèo của bạn, ghi chú cân nặng, chủng loài và theo dõi lịch sử bệnh án chi tiết."
             onRequireAuth={onRequireAuth}
           />
@@ -372,7 +372,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       {activeSubTab === 'history' && (
         !currentUser ? (
           <GuestPromptCard
-            title="Lịch Sử Chẩn Đoán & Ý Kiến Bác Sĩ"
+            title="Lịch sử khám & chẩn đoán AI"
             desc="Đăng nhập để xem lại toàn bộ các lần quét bệnh bằng AI, kết quả thẩm định và đơn thuốc hướng dẫn từ bác sĩ thú y."
             onRequireAuth={onRequireAuth}
           />
