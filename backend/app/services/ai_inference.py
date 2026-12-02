@@ -283,13 +283,17 @@ IMAGENET_VI_MAP = {
 }
 
 def get_cls_model():
-    """Tải bộ phân loại ImageNet 1000 lớp (nhận diện vật thể lạ: cây cảnh, đồ vật...)."""
+    """Tải bộ phân loại ImageNet 1000 lớp (chỉ dùng ở chế độ PyTorch local; trên Railway ONNX dùng yolov8n.onnx)."""
     global _cls_model
+    if os.getenv("AI_BACKEND", "").strip().lower() == "onnx" or not os.path.exists(IMAGENET_CLS_PATH):
+        return None
     if _cls_model is None:
         try:
             from ultralytics import YOLO
-            _cls_model = YOLO(IMAGENET_CLS_PATH if os.path.exists(IMAGENET_CLS_PATH) else 'yolov8n-cls.pt')
+            _cls_model = YOLO(IMAGENET_CLS_PATH)
             print("✅ Đã nạp bộ phân loại ImageNet Gatekeeper")
+        except ImportError:
+            return None
         except Exception as e:
             print(f"⚠️ Lỗi khởi tạo bộ phân loại ImageNet: {e}")
     return _cls_model
