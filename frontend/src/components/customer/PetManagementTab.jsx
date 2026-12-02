@@ -11,11 +11,11 @@ export default function PetManagementTab({
     <div className="pets-section">
       <div className="flex-between mb-4">
         <div>
-          <h2>🐾 Danh Sách Hồ Sơ Thú Cưng Của Bạn</h2>
+          <h2>🐾 Hồ sơ thú cưng</h2>
           <p className="card-subtitle">Quản lý cân nặng và tình trạng sức khỏe của từng bé</p>
         </div>
         <button className="btn-primary-gradient" onClick={onOpenAddPetModal}>
-          <Plus size={16} /> Thêm Thú Cưng Mới
+          <Plus size={16} /> Thêm thú cưng
         </button>
       </div>
 

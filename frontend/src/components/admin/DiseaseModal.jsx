@@ -21,7 +21,7 @@ export default function DiseaseModal({
     >
       <div className="modal-box card large animate-scaleUp adm-dm-block-1">
         <div className="flex-between mb-3">
-          <h3>{editingDisease ? '✏️ Chỉnh Sửa Bệnh Học' : '➕ Thêm Bệnh Mới Vào Từ Điển'}</h3>
+          <h3>{editingDisease ? '✏️ Chỉnh sửa thông tin bệnh' : '➕ Thêm bệnh mới'}</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
         </div>
 
@@ -150,7 +150,7 @@ export default function DiseaseModal({
 
           <div className="modal-actions">
             <button type="button" className="btn-outline-action" onClick={onClose}>Hủy</button>
-            <button type="submit" className="btn-primary-gradient">Lưu Từ Điển Bệnh Học</button>
+            <button type="submit" className="btn-primary-gradient">Lưu thông tin</button>
           </div>
         </form>
       </div>

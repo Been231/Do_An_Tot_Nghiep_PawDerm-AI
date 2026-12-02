@@ -810,7 +810,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 </div>
                 <div>
                   <h3 className="doc-q-text-35">
-                    Hội Chẩn Lâm Sàng & Khám Bệnh Viện ({selectedAppointment.queue_code || 'STT'})
+                    Khám & hội chẩn lâm sàng ({selectedAppointment.queue_code || 'STT'})
                   </h3>
                   <div className="doc-q-text-19">
                     Bệnh nhân: <strong>{selectedAppointment.pet_name}</strong> ({selectedAppointment.pet_species}) · Chủ nuôi: <strong>{selectedAppointment.owner_name}</strong> ({selectedAppointment.phone})
@@ -1004,7 +1004,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                   disabled={savingExam}
                 >
                   <Send size={15} />
-                  <span>{savingExam ? 'Đang lưu...' : 'Lưu Kết Luận & Đồng Bộ Kết Quả Cho Khách'}</span>
+                  <span>{savingExam ? 'Đang lưu...' : 'Lưu kết luận khám'}</span>
                 </button>
               </div>
             </form>

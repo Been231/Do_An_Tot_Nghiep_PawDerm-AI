@@ -19,13 +19,13 @@ export default function AddPetModal({
     <div className="modal-backdrop">
       <div className="modal-box card animate-scaleUp">
         <div className="flex-between mb-3">
-          <h3>🐾 Thêm Hồ Sơ Thú Cưng Mới</h3>
+          <h3>🐾 Thêm hồ sơ thú cưng</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
         </div>
 
         <form onSubmit={onSubmit}>
           <div className="form-group mb-3">
-            <label className="input-label">Tên Thú Cưng (*):</label>
+            <label className="input-label">Tên thú cưng (*):</label>
             <input 
               type="text" 
               className="custom-input" 
@@ -73,7 +73,7 @@ export default function AddPetModal({
 
           <div className="modal-actions">
             <button type="button" className="btn-outline-action" onClick={onClose}>Hủy</button>
-            <button type="submit" className="btn-primary-gradient">Lưu Hồ Sơ</button>
+            <button type="submit" className="btn-primary-gradient">Lưu hồ sơ</button>
           </div>
         </form>
       </div>

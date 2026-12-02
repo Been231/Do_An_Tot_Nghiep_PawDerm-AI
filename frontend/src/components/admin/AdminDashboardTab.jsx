@@ -25,7 +25,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
       <div className="flex-between flex-wrap gap-2 mb-4">
         <div>
           <h2 className="adm-db-text-1">
-            📊 Tổng Quan Vận Hành Hệ Thống PawDerm AI
+            📊 Tổng quan vận hành hệ thống
           </h2>
           <p className="adm-db-text-2">
             Số liệu thời gian thực đồng bộ từ cơ sở dữ liệu Supabase, hàng đợi Bác sĩ và cổng thanh toán VietQR.
@@ -50,7 +50,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box">
           <span className="metric-icon-bg bg-primary-soft">👥</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Tài Khoản Hệ Thống</span>
+            <span className="metric-title">Tổng tài khoản</span>
             <strong className="metric-number">{totalUsers}</strong>
             <span className="metric-sub text-success">
               {totalCustomers} Khách hàng · {totalDoctors} Bác sĩ
@@ -61,7 +61,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box">
           <span className="metric-icon-bg bg-orange-soft">📸</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Ca Chẩn Đoán AI</span>
+            <span className="metric-title">Tổng ca chẩn đoán AI</span>
             <strong className="metric-number">{totalDiagnoses}</strong>
             <span className="metric-sub text-primary">
               Đã thẩm định: {reviewedDiagnoses} ca ({agreedSamples} đồng thuận)
@@ -72,7 +72,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box">
           <span className="metric-icon-bg bg-teal-soft">🩺</span>
           <div className="metric-info">
-            <span className="metric-title">Bác Sĩ Chuyên Khoa</span>
+            <span className="metric-title">Bác sĩ chuyên khoa</span>
             <strong className="metric-number">{totalDoctors}</strong>
             <span className="metric-sub text-teal">
               Đang trực hội chẩn da liễu
@@ -83,7 +83,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box">
           <span className="metric-icon-bg bg-warning-soft">🎯</span>
           <div className="metric-info">
-            <span className="metric-title">Mẫu Khó Sẵn Sàng Retrain</span>
+            <span className="metric-title">Mẫu khó chờ Retrain</span>
             <strong className="metric-number text-warning">{retrainReady}</strong>
             <span className="metric-sub">
               Ca Bác sĩ đính chính nhãn (Hard Samples)
@@ -97,7 +97,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box adm-db-block-1">
           <span className="metric-icon-bg bg-teal-soft">🏥</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Lịch Hẹn Khám Viện</span>
+            <span className="metric-title">Tổng lịch hẹn khám</span>
             <strong className="metric-number text-teal">{totalAppointments}</strong>
             <span className="metric-sub text-teal">
               Đã cấp số thứ tự: {paidAppointments} ca
@@ -108,7 +108,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box adm-db-block-2">
           <span className="metric-icon-bg bg-primary-soft">✅</span>
           <div className="metric-info">
-            <span className="metric-title">Ca Đã Khám & Kê Đơn</span>
+            <span className="metric-title">Ca đã khám & kê đơn</span>
             <strong className="metric-number adm-db-text-4">{completedAppointments}</strong>
             <span className="metric-sub adm-db-text-4">
               Bác sĩ hoàn tất bệnh án
@@ -119,7 +119,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box adm-db-block-3">
           <span className="metric-icon-bg adm-db-card-box-1">💰</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Doanh Thu Thanh Toán VietQR</span>
+            <span className="metric-title">Tổng doanh thu VietQR</span>
             <strong className="metric-number adm-db-text-5">
               {totalRevenue.toLocaleString('vi-VN')} VNĐ
             </strong>
@@ -134,7 +134,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         {/* TOP BỆNH NGOÀI DA NHIỀU NHẤT */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📊 Phân Bổ Các Nhóm Bệnh Da Liễu Thực Tế</h3>
+            <h3>📊 Phân bổ nhóm bệnh da liễu</h3>
             <p className="card-subtitle">
               Thống kê trực tiếp trên tổng số {totalDiagnoses} ca chẩn đoán trong cơ sở dữ liệu
             </p>
@@ -164,7 +164,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         {/* LƯỢT CHẨN ĐOÁN TRONG TUẦN */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📈 Phân Bổ Lượt Chẩn Đoán Theo Thứ Trong Tuần</h3>
+            <h3>📈 Lượt chẩn đoán theo ngày trong tuần</h3>
             <p className="card-subtitle">Số lượng ảnh quét biểu bì theo các ngày trong tuần</p>
           </div>
 

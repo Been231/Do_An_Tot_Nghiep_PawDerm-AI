@@ -164,7 +164,7 @@ export default function LiveCameraModal({ isOpen, onClose, onCapture }) {
           <div className="cam-header-pill">
             <span className="cam-pulse-dot"></span>
             <Camera size={18} />
-            <span className="cam-title-text">Chụp Ảnh Da Liễu Trực Tiếp</span>
+            <span className="cam-title-text">Chụp ảnh trực tiếp</span>
           </div>
           <p className="cam-subtitle">
             Căn chỉnh vùng da rụng lông hoặc ửng đỏ của bé vào tâm ngắm chữ thập để AI phân tích chính xác nhất

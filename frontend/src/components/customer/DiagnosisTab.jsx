@@ -300,7 +300,7 @@ export default function DiagnosisTab({
           <div className="card modal-dialog-box animate-fadeIn dg-tab-card-box-1" onClick={(e) => e.stopPropagation()}>
             <div className="flex-between mb-3 dg-tab-flex-between-1">
               <h3 className="dg-tab-flex-row-2">
-                📸 Hướng Dẫn Căn Khung Chụp Chuẩn Y Tế
+                📸 Hướng dẫn chụp ảnh chuẩn y tế
               </h3>
               <button
                 type="button"

@@ -76,7 +76,7 @@ export default function AdminPaymentsTab() {
         <div>
           <h2 className="adm-pay-flex-row-1">
             <CreditCard size={20} className="adm-pay-text-1" />
-            <span>Quản Lý Dòng Tiền & Giao Dịch Thanh Toán VietQR</span>
+            <span>Quản lý giao dịch & doanh thu VietQR</span>
           </h2>
           <p className="adm-pay-text-2">
             Admin xem lại toàn bộ lịch sử thanh toán, doanh thu viện, biên lai điện tử và kiểm soát trạng thái giao dịch theo thời gian thực.
@@ -100,7 +100,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-1">
           <span className="metric-icon-bg adm-pay-card-box-1">💰</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Doanh Thu Đã Thu</span>
+            <span className="metric-title">Tổng doanh thu đã thu</span>
             <strong className="metric-number adm-pay-text-4">
               {(data?.total_revenue || 0).toLocaleString('vi-VN')} VNĐ
             </strong>
@@ -114,7 +114,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-2">
           <span className="metric-icon-bg bg-teal-soft">✅</span>
           <div className="metric-info">
-            <span className="metric-title">Giao Dịch Đã Thanh Toán</span>
+            <span className="metric-title">Giao dịch đã thanh toán</span>
             <strong className="metric-number text-teal">{data?.paid_count || 0}</strong>
             <span className="metric-sub text-teal">Khách đã chuyển khoản</span>
           </div>
@@ -124,7 +124,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-3">
           <span className="metric-icon-bg bg-warning-soft">⏳</span>
           <div className="metric-info">
-            <span className="metric-title">Đang Chờ Quét QR</span>
+            <span className="metric-title">Đang chờ thanh toán</span>
             <strong className="metric-number text-warning">{data?.pending_count || 0}</strong>
             <span className="metric-sub">Hạn 10 phút / phiên</span>
           </div>
@@ -134,7 +134,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-4">
           <span className="metric-icon-bg adm-pay-card-box-2">⚠️</span>
           <div className="metric-info">
-            <span className="metric-title">Phiên QR Hết Hạn</span>
+            <span className="metric-title">Phiên QR hết hạn</span>
             <strong className="metric-number adm-pay-text-5">{data?.expired_count || 0}</strong>
             <span className="metric-sub adm-pay-text-5">Tự động giải phóng chỗ</span>
           </div>
@@ -154,7 +154,7 @@ export default function AdminPaymentsTab() {
             </div>
             <div>
               <div className="adm-pay-text-6">
-                Tài khoản thụ hưởng Bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân Hàng Quân Đội)</strong>
+                Tài khoản thụ hưởng Bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân hàng Quân đội)</strong>
               </div>
               <div className="adm-pay-text-7">
                 Số tài khoản: <strong className="adm-pay-text-8">{data?.bank_info?.account_no || '0795477302'}</strong> · Chủ tài khoản: <strong>{data?.bank_info?.account_name || 'BENH VIEN THU Y PAWDERM'}</strong>
@@ -164,7 +164,7 @@ export default function AdminPaymentsTab() {
 
           <div className="adm-pay-flex-row-4">
             <ShieldCheck size={15} />
-            <span>Cổng VietQR Tự Động Đang Hoạt Động 24/7</span>
+            <span>Cổng VietQR hoạt động 24/7</span>
           </div>
         </div>
       </div>
@@ -238,14 +238,14 @@ export default function AdminPaymentsTab() {
             <table className="custom-table adm-pay-text-15">
               <thead>
                 <tr className="adm-pay-card-box-5">
-                  <th className="adm-pay-block-6">Mã Lịch & STT</th>
-                  <th className="adm-pay-block-6">Khách Hàng & SĐT</th>
-                  <th className="adm-pay-block-6">Bé Cưng & Dịch Vụ</th>
-                  <th className="adm-pay-block-6">Lịch Hẹn</th>
-                  <th className="adm-pay-block-6">Số Tiền</th>
-                  <th className="adm-pay-block-6">Nội Dung CK</th>
-                  <th className="adm-pay-block-6">Thanh Toán & Khám</th>
-                  <th className="adm-pay-block-7">Hành Động</th>
+                  <th className="adm-pay-block-6">Mã lịch & STT</th>
+                  <th className="adm-pay-block-6">Khách hàng & SĐT</th>
+                  <th className="adm-pay-block-6">Thú cưng & dịch vụ</th>
+                  <th className="adm-pay-block-6">Lịch hẹn</th>
+                  <th className="adm-pay-block-6">Số tiền</th>
+                  <th className="adm-pay-block-6">Nội dung CK</th>
+                  <th className="adm-pay-block-6">Trạng thái</th>
+                  <th className="adm-pay-block-7">Thao tác</th>
                 </tr>
               </thead>
               <tbody>
@@ -461,7 +461,7 @@ export default function AdminPaymentsTab() {
                 className="btn-primary-gradient adm-pay-flex-between-9"
               >
                 <Printer size={15} />
-                <span>In Biên Lai</span>
+                <span>In biên lai</span>
               </button>
               <button
                 type="button"

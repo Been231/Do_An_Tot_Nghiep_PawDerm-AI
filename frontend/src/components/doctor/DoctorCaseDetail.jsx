@@ -36,7 +36,7 @@ export default function DoctorCaseDetail({
       <div className="flex-between pb-3 border-bottom mb-3">
         <div>
           <div className="doc-cd-flex-row-1">
-            <span className="badge-anon-patient">Bệnh Nhân Ẩn Danh: {selectedCase.anonymous_code}</span>
+            <span className="badge-anon-patient">Mã ca ẩn danh: {selectedCase.anonymous_code}</span>
             <span className={`badge-status small ${selectedCase.review_status === 'agreed' ? 'badge-success' : selectedCase.review_status === 'corrected' ? 'badge-warning' : 'badge-pending'}`}>
               {selectedCase.review_status === 'agreed' 
                 ? '✓ Đã khám (Đồng thuận AI)' 
@@ -77,7 +77,7 @@ export default function DoctorCaseDetail({
         <div className="flex-between mb-2">
           <div className="flex-center-gap">
             <Sparkles size={18} className="text-orange" />
-            <strong>Kết Quả AI Dự Đoán Ban Đầu:</strong>
+            <strong>Kết quả AI dự đoán:</strong>
           </div>
           <span className="badge-confidence-large">
             {selectedCase.ai_diagnosis?.confidence}% Độ tin cậy
@@ -127,7 +127,7 @@ export default function DoctorCaseDetail({
             disabled={submittingReview}
           >
             <CheckCircle size={18} />
-            <span>Đồng Ý Với AI (AI Dự Đoán Đúng)</span>
+            <span>Xác nhận kết quả AI đúng</span>
           </button>
 
           <button 
@@ -139,21 +139,21 @@ export default function DoctorCaseDetail({
             disabled={submittingReview}
           >
             <Edit3 size={18} />
-            <span>Sửa Lại Kết Quả (Dán Nhãn Lại)</span>
+            <span>Đính chính nhãn bệnh</span>
           </button>
         </div>
       ) : (
         /* FORM DÁN NHÃN LẠI (RE-LABELING FORM CHO ACTIVE LEARNING) */
         <form onSubmit={handleSaveCorrection} className="relabel-form card animate-fadeIn">
           <div className="relabel-header">
-            <h4>✏️ Dán Nhãn Lại Dữ Liệu Thực Tế (Doctor Re-labeling)</h4>
+            <h4>✏️ Đính chính nhãn bệnh chuẩn</h4>
             <p className="card-subtitle">
               Mô hình AI dự đoán chưa chính xác. Vui lòng chọn bệnh đúng theo chuyên môn y khoa để đưa vào tập dữ liệu Huấn luyện lại (Retrain).
             </p>
           </div>
 
           <div className="form-group mb-3">
-            <label className="input-label">Chẩn Đoán Bệnh Chính Xác Theo Nhận Định Của Bác Sĩ (*):</label>
+            <label className="input-label">Nhãn bệnh chính xác theo bác sĩ (*):</label>
             <select 
               className="custom-select"
               value={correctedDisease}
@@ -167,7 +167,7 @@ export default function DoctorCaseDetail({
           </div>
 
           <div className="form-group mb-3">
-            <label className="input-label">Ghi Chú Nhận Định Lâm Sàng & Phác Đồ Đề Xuất:</label>
+            <label className="input-label">Nhận xét lâm sàng & hướng xử trí:</label>
             <textarea 
               className="custom-textarea" 
               rows="3"
@@ -183,7 +183,7 @@ export default function DoctorCaseDetail({
               Hủy thao tác
             </button>
             <button type="submit" className="btn-primary-gradient" disabled={submittingReview}>
-              {submittingReview ? 'Đang lưu nhãn...' : 'Lưu Nhãn Chuẩn & Cập Nhật Retrain Dataset'}
+              {submittingReview ? 'Đang lưu nhãn...' : 'Lưu nhãn chuẩn'}
             </button>
           </div>
         </form>

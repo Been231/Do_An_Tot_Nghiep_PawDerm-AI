@@ -28,7 +28,7 @@ export default function DiagnosisResult({ diagnosisResult, pet, owner, imageUrl,
       <div className="card diag-result-clean-card animate-fadeIn dg-res-card-box-1">
         <div className="card-header-clean dg-res-flex-between-3">
           <h3 className="card-title-plain dg-res-flex-row-1">
-            <span>⚠️</span> Cảnh Báo Tính Hợp Lệ Của Ảnh
+            <span>⚠️</span> Cảnh báo ảnh không hợp lệ
           </h3>
           <span className="dg-res-card-box-2">
             AI Gatekeeper Guardrail
@@ -81,7 +81,7 @@ export default function DiagnosisResult({ diagnosisResult, pet, owner, imageUrl,
              
               onClick={onOpenGuide}
             >
-              <span>📸 Mở Khung Hướng Dẫn Căn Góc Chụp Chuẩn Y Tế</span>
+              <span>📸 Xem hướng dẫn chụp ảnh</span>
             </button>
           </div>
         )}
@@ -228,7 +228,7 @@ export default function DiagnosisResult({ diagnosisResult, pet, owner, imageUrl,
             })}
           >
             <CalendarCheck size={18} />
-            <span>Đặt Lịch Khám Tại Bệnh Viện PawDerm Cho Bé Ngay</span>
+            <span>Đặt lịch khám ngay</span>
           </button>
         </div>
       )}

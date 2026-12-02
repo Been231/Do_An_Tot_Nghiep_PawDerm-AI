@@ -56,8 +56,8 @@ export default function HomeTab({
           </div>
 
           <h1 className="ht-hero-title">
-            Chăm Sóc Da Liễu<br />
-            Thú Cưng Bằng <span className="ht-title-highlight">AI</span>
+            Chăm sóc da liễu<br />
+            thú cưng bằng <span className="ht-title-highlight">AI</span>
           </h1>
 
           <p className="ht-hero-desc">
@@ -227,7 +227,7 @@ export default function HomeTab({
       <section className="ht-section">
         <div className="ht-section-hd">
           <div>
-            <h3 className="ht-section-title"><span>📋</span> Quy Trình 3 Bước Khám Bệnh AI</h3>
+            <h3 className="ht-section-title"><span>📋</span> Quy trình 3 bước khám bệnh AI</h3>
             <p className="ht-section-sub">Hoàn tất chẩn đoán sơ bộ trong dưới 30 giây</p>
           </div>
         </div>
@@ -267,7 +267,7 @@ export default function HomeTab({
       <section className="ht-section">
         <div className="ht-section-hd">
           <div>
-            <h3 className="ht-section-title"><span>🐾</span> Bé Cưng Của Bạn</h3>
+            <h3 className="ht-section-title"><span>🐾</span> Thú cưng của bạn</h3>
             <p className="ht-section-sub">
               {isGuest ? 'Đăng nhập để theo dõi hồ sơ bệnh án thú cưng' : 'Chọn bé để bắt đầu khám ngay'}
             </p>
@@ -349,7 +349,7 @@ export default function HomeTab({
           <div className="ht-tip-icon-wrap">🍄</div>
           <div>
             <span className="ht-tip-badge danger">⚠️ Lây sang người (Zoonosis)</span>
-            <h4 className="ht-tip-title">Phòng ngừa Bệnh Vi Nấm</h4>
+            <h4 className="ht-tip-title">Phòng ngừa bệnh nấm da</h4>
             <p className="ht-tip-body">
               Nấm da có thể lây sang chủ nuôi. Sấy khô lông sát chân sau tắm, thường xuyên phơi nắng đệm nằm và cách ly thú cưng bị nấm khi bôi thuốc.
             </p>
@@ -361,7 +361,7 @@ export default function HomeTab({
           <div className="ht-tip-icon-wrap">🔬</div>
           <div>
             <span className="ht-tip-badge warning">🔍 Nhận biết sớm</span>
-            <h4 className="ht-tip-title">Dấu hiệu Ghẻ Demodex & Ký sinh trùng</h4>
+            <h4 className="ht-tip-title">Dấu hiệu ghẻ Demodex & ký sinh trùng</h4>
             <p className="ht-tip-body">
               Thú cưng rụng lông hình kính râm quanh mắt, kẽ ngón đỏ hoặc có mùi hôi tanh — hãy dùng PawDerm AI kiểm tra ngay để tránh ghẻ bội nhiễm toàn thân.
             </p>

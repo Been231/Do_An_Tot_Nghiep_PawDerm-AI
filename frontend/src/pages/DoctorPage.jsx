@@ -160,7 +160,7 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
                 {currentUser?.full_name || 'BS. CKII Nguyễn Thị Mai Hương'}
               </h2>
               <span className="badge-expert doc-pg-text-2">
-                ✓ Chuyên Gia Thú Y Đã Xác Thực
+                ✓ Bác sĩ thú y đã xác thực
               </span>
             </div>
             <p className="doc-pg-text-3">

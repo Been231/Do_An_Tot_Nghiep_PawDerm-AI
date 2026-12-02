@@ -117,7 +117,7 @@ export default function DatasetRetrainTab({
               ) : (
                 <>
                   <Zap size={15} />
-                  <span>Kích hoạt Retrain Ngay</span>
+                  <span>Kích hoạt Retrain</span>
                 </>
               )}
             </button>
@@ -207,7 +207,7 @@ export default function DatasetRetrainTab({
               className="adm-rt-flex-row-3"
             >
               <Terminal size={14} />
-              <span>{showConsole ? 'Ẩn Terminal Huấn Luyện' : 'Xem Terminal Huấn Luyện Real-time'}</span>
+              <span>{showConsole ? 'Ẩn nhật ký huấn luyện' : 'Xem nhật ký huấn luyện'}</span>
             </button>
             <span className="adm-rt-text-17">
               Auto-sync Roboflow & YOLOv8 Logs
@@ -223,7 +223,7 @@ export default function DatasetRetrainTab({
                   </div>
                 ))
               ) : (
-                <div className="adm-rt-text-18">[System Ready] Pipeline Active Learning sẵn sàng. Nhấn 'Kích hoạt Retrain Ngay' để bắt đầu.</div>
+                <div className="adm-rt-text-18">[System Ready] Pipeline Active Learning sẵn sàng. Nhấn 'Kích hoạt Retrain' để bắt đầu.</div>
               )}
             </div>
           )}
@@ -235,7 +235,7 @@ export default function DatasetRetrainTab({
         <div className="card-header flex-between flex-wrap gap-2">
           <div>
             <h2 className="adm-rt-text-19">
-              🗂️ Quản Lý Hình Ảnh & Tập Mẫu Huấn Luyện ({dataset.length} mẫu)
+              🗂️ Quản lý ảnh & mẫu huấn luyện ({dataset.length} mẫu)
             </h2>
             <p className="card-subtitle">
               Xem tổng hợp tất cả ảnh người dùng tải lên, lọc các ca Bác sĩ xác nhận SAI để xuất dữ liệu huấn luyện lại
@@ -252,12 +252,12 @@ export default function DatasetRetrainTab({
               }}
             >
               <Filter size={14} />
-              <span>{onlyCorrected ? 'Đang lọc: Chỉ ca Bác sĩ SỬA LẠI' : 'Lọc ca Bác sĩ SỬA LẠI (Retrain Target)'}</span>
+              <span>{onlyCorrected ? 'Đang lọc: Ca bác sĩ đính chính' : 'Lọc ca bác sĩ đính chính'}</span>
             </button>
 
             <button className="btn-primary-gradient" onClick={handleExportDataset}>
               <Download size={16} />
-              <span>Xuất Dataset Huấn Luyện (JSON)</span>
+              <span>Xuất dữ liệu (JSON)</span>
             </button>
           </div>
         </div>
@@ -318,7 +318,7 @@ export default function DatasetRetrainTab({
             <div className="flex-between mb-3">
               <div className="adm-rt-flex-row-4">
                 <History size={18} className="adm-rt-text-20" />
-                <h3 className="adm-rt-text-21">Lịch Sử Các Đợt Retrain Mô Hình</h3>
+                <h3 className="adm-rt-text-21">Lịch sử huấn luyện lại mô hình</h3>
               </div>
               <button
                 type="button"
