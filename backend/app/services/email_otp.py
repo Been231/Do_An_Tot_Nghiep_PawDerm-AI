@@ -61,9 +61,40 @@ def _load_env_if_needed():
         if not os.getenv("SMTP_EMAIL"):
             load_dotenv(env_file, override=True)
 
+def _brevo_configured() -> bool:
+    _load_env_if_needed()
+    return bool(os.getenv("BREVO_API_KEY") and os.getenv("SMTP_EMAIL"))
+
+
+def _send_via_brevo(to_email: str, subject: str, html: str, text: str = "") -> None:
+    """Gửi email qua Brevo HTTPS API (cổng 443) - dùng khi host chặn SMTP (vd: Railway)."""
+    import json as _json
+    import urllib.request
+    payload = {
+        "sender": {"name": "PawDerm AI", "email": os.getenv("SMTP_EMAIL", "").strip()},
+        "to": [{"email": to_email}],
+        "subject": subject,
+        "htmlContent": html,
+    }
+    if text:
+        payload["textContent"] = text
+    req = urllib.request.Request(
+        "https://api.brevo.com/v3/smtp/email",
+        data=_json.dumps(payload).encode("utf-8"),
+        headers={"api-key": os.getenv("BREVO_API_KEY", "").strip(),
+                 "Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            r.read()
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Brevo HTTP {e.code}: {e.read().decode('utf-8', 'ignore')}")
+
+
 def _smtp_configured() -> bool:
     _load_env_if_needed()
-    return bool(os.getenv("SMTP_EMAIL") and os.getenv("SMTP_APP_PASSWORD"))
+    return _brevo_configured() or bool(os.getenv("SMTP_EMAIL") and os.getenv("SMTP_APP_PASSWORD"))
 
 
 def _build_email_html(code: str) -> str:
@@ -82,6 +113,10 @@ def _build_email_html(code: str) -> str:
 
 def _send_via_smtp(to_email: str, code: str) -> None:
     _load_env_if_needed()
+    if _brevo_configured():
+        _send_via_brevo(to_email, f"[PawDerm AI] Mã xác thực đăng ký: {code}", _build_email_html(code),
+                        f"Mã xác thực PawDerm AI của bạn là: {code} (hiệu lực 5 phút)")
+        return
     sender = os.getenv("SMTP_EMAIL", "").strip()
     app_password = os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
 
@@ -144,7 +179,7 @@ def send_otp(email: str) -> Dict[str, Any]:
             err_text = str(e)
             if "550" in err_text or "does not exist" in err_text.lower():
                 return {"success": False, "error": "Google phản hồi: địa chỉ Gmail này không tồn tại trên Google!"}
-            print(f"[SMTP ERROR] Loi gui email OTP: {e}")
+            print(f"[EMAIL ERROR] Loi gui email OTP: {e}")
             return {"success": False, "error": "Không gửi được email xác thực, vui lòng thử lại sau."}
         dev_mode = False
     else:
@@ -233,6 +268,14 @@ def send_custom_email(
     if not _smtp_configured():
         print(f"\n[DEV MODE - CUSTOM EMAIL]: Gửi tới {to_email} | Tiêu đề: {subject}\n{plain_content or html_content}\n")
         return {"success": True, "message": f"Chế độ DEV: Email đã được ghi nhận tới {to_email}", "dev_mode": True}
+
+    if _brevo_configured():
+        try:
+            _send_via_brevo(to_email, subject, html_content, plain_content)
+            return {"success": True, "message": f"Đã gửi email thành công tới {to_email}!", "dev_mode": False}
+        except Exception as e:
+            print(f"[BREVO ERROR] {e}")
+            return {"success": False, "error": f"Lỗi gửi email: {e}"}
 
     sender = os.getenv("SMTP_EMAIL", "").strip()
     app_password = os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
