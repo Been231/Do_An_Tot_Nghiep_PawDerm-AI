@@ -45,6 +45,7 @@ models/*.pt
 !models/best.pt
 models/*.onnx
 !models/best.onnx
+!models/yolov8n.onnx
 runs/
 
 # Tập dữ liệu ảnh lớn (nên lưu trên cloud/drive hoặc nạp qua script)
