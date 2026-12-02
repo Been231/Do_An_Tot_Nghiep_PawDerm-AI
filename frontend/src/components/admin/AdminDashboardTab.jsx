@@ -1,42 +1,131 @@
 import React from 'react';
+import { RefreshCw, CheckCircle2, Calendar, DollarSign, ShieldCheck } from 'lucide-react';
+import '../../styles/adminPortal.css';
 
-export default function AdminDashboardTab({ metrics }) {
+export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
+  const totalUsers = metrics?.total_users ?? 0;
+  const totalCustomers = metrics?.total_customers ?? 0;
+  const totalDoctors = metrics?.total_doctors ?? 0;
+  const totalDiagnoses = metrics?.total_diagnoses ?? 0;
+  const reviewedDiagnoses = metrics?.reviewed_diagnoses ?? 0;
+  const agreedSamples = metrics?.agreed_samples ?? 0;
+  const retrainReady = metrics?.retrain_ready_samples ?? 0;
+
+  const totalAppointments = metrics?.total_appointments ?? 0;
+  const paidAppointments = metrics?.paid_appointments ?? 0;
+  const completedAppointments = metrics?.completed_appointments ?? 0;
+  const totalRevenue = metrics?.total_revenue ?? 0;
+
+  const weeklyTrends = metrics?.weekly_trends || [];
+  const maxScans = Math.max(...weeklyTrends.map(w => w.scans || 0), 10);
+
   return (
     <div className="admin-dashboard-section">
-      <div className="dashboard-metric-grid mb-4">
+      {/* HEADER DASHBOARD & NÚT ĐỒNG BỘ */}
+      <div className="flex-between flex-wrap gap-2 mb-4">
+        <div>
+          <h2 className="adm-db-text-1">
+            📊 Tổng Quan Vận Hành Hệ Thống PawDerm AI
+          </h2>
+          <p className="adm-db-text-2">
+            Số liệu thời gian thực đồng bộ từ cơ sở dữ liệu Supabase, hàng đợi Bác sĩ và cổng thanh toán VietQR.
+          </p>
+        </div>
+
+        {onRefresh && (
+          <button
+            type="button"
+            className="btn-filter-pill adm-db-text-3"
+            onClick={onRefresh}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <span>Đồng bộ dữ liệu</span>
+          </button>
+        )}
+      </div>
+
+      {/* HÀNG 1: CHỈ SỐ CỐT LÕI AI & NGƯỜI DÙNG */}
+      <div className="dashboard-metric-grid mb-3">
         <div className="card metric-box">
           <span className="metric-icon-bg bg-primary-soft">👥</span>
           <div className="metric-info">
-            <span className="metric-title">Tổng Người Dùng</span>
-            <strong className="metric-number">{metrics?.total_users || 48}</strong>
-            <span className="metric-sub text-success">Khách hàng & Bác sĩ</span>
+            <span className="metric-title">Tổng Tài Khoản Hệ Thống</span>
+            <strong className="metric-number">{totalUsers}</strong>
+            <span className="metric-sub text-success">
+              {totalCustomers} Khách hàng · {totalDoctors} Bác sĩ
+            </span>
           </div>
         </div>
 
         <div className="card metric-box">
           <span className="metric-icon-bg bg-orange-soft">📸</span>
           <div className="metric-info">
-            <span className="metric-title">Lượt Chẩn Đoán AI</span>
-            <strong className="metric-number">{metrics?.total_diagnoses || 162}</strong>
-            <span className="metric-sub text-primary">Toàn hệ thống</span>
+            <span className="metric-title">Tổng Ca Chẩn Đoán AI</span>
+            <strong className="metric-number">{totalDiagnoses}</strong>
+            <span className="metric-sub text-primary">
+              Đã thẩm định: {reviewedDiagnoses} ca ({agreedSamples} đồng thuận)
+            </span>
           </div>
         </div>
 
         <div className="card metric-box">
           <span className="metric-icon-bg bg-teal-soft">🩺</span>
           <div className="metric-info">
-            <span className="metric-title">Bác Sĩ Đang Hoạt Động</span>
-            <strong className="metric-number">{metrics?.total_doctors || 6}</strong>
-            <span className="metric-sub text-teal">Chuyên khoa da liễu</span>
+            <span className="metric-title">Bác Sĩ Chuyên Khoa</span>
+            <strong className="metric-number">{totalDoctors}</strong>
+            <span className="metric-sub text-teal">
+              Đang trực hội chẩn da liễu
+            </span>
           </div>
         </div>
 
         <div className="card metric-box">
           <span className="metric-icon-bg bg-warning-soft">🎯</span>
           <div className="metric-info">
-            <span className="metric-title">Mẫu Sẵn Sàng Retrain</span>
-            <strong className="metric-number text-warning">{metrics?.retrain_ready_samples || 18}</strong>
-            <span className="metric-sub">Bác sĩ dán nhãn lại</span>
+            <span className="metric-title">Mẫu Khó Sẵn Sàng Retrain</span>
+            <strong className="metric-number text-warning">{retrainReady}</strong>
+            <span className="metric-sub">
+              Ca Bác sĩ đính chính nhãn (Hard Samples)
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* HÀNG 2: CHỈ SỐ LỊCH HẸN KHÁM VIỆN & DOANH THU VIETQR */}
+      <div className="dashboard-metric-grid mb-4">
+        <div className="card metric-box adm-db-block-1">
+          <span className="metric-icon-bg bg-teal-soft">🏥</span>
+          <div className="metric-info">
+            <span className="metric-title">Tổng Lịch Hẹn Khám Viện</span>
+            <strong className="metric-number text-teal">{totalAppointments}</strong>
+            <span className="metric-sub text-teal">
+              Đã cấp số thứ tự: {paidAppointments} ca
+            </span>
+          </div>
+        </div>
+
+        <div className="card metric-box adm-db-block-2">
+          <span className="metric-icon-bg bg-primary-soft">✅</span>
+          <div className="metric-info">
+            <span className="metric-title">Ca Đã Khám & Kê Đơn</span>
+            <strong className="metric-number adm-db-text-4">{completedAppointments}</strong>
+            <span className="metric-sub adm-db-text-4">
+              Bác sĩ hoàn tất bệnh án
+            </span>
+          </div>
+        </div>
+
+        <div className="card metric-box adm-db-block-3">
+          <span className="metric-icon-bg adm-db-card-box-1">💰</span>
+          <div className="metric-info">
+            <span className="metric-title">Tổng Doanh Thu Thanh Toán VietQR</span>
+            <strong className="metric-number adm-db-text-5">
+              {totalRevenue.toLocaleString('vi-VN')} VNĐ
+            </strong>
+            <span className="metric-sub adm-db-text-5">
+              Thu từ {paidAppointments} giao dịch đặt lịch khám thành công (200.000đ / ca)
+            </span>
           </div>
         </div>
       </div>
@@ -45,8 +134,10 @@ export default function AdminDashboardTab({ metrics }) {
         {/* TOP BỆNH NGOÀI DA NHIỀU NHẤT */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📊 Top Bệnh Da Liễu Xuất Hiện Nhiều Nhất</h3>
-            <p className="card-subtitle">Thống kê tần suất nhận diện từ các ca chẩn đoán thực tế</p>
+            <h3>📊 Phân Bổ Các Nhóm Bệnh Da Liễu Thực Tế</h3>
+            <p className="card-subtitle">
+              Thống kê trực tiếp trên tổng số {totalDiagnoses} ca chẩn đoán trong cơ sở dữ liệu
+            </p>
           </div>
 
           <div className="disease-stats-list mt-3">
@@ -60,8 +151,8 @@ export default function AdminDashboardTab({ metrics }) {
                   <div 
                     className="progress-fill"
                     style={{ 
-                      width: `${d.percent}%`,
-                      backgroundColor: i === 0 ? '#0284c7' : i === 1 ? '#f59e0b' : '#0d9488'
+                      width: `${Math.min(d.percent, 100)}%`,
+                      backgroundColor: i === 0 ? '#0284c7' : i === 1 ? '#f59e0b' : i === 2 ? '#0d9488' : '#8b5cf6'
                     }}
                   ></div>
                 </div>
@@ -73,25 +164,28 @@ export default function AdminDashboardTab({ metrics }) {
         {/* LƯỢT CHẨN ĐOÁN TRONG TUẦN */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📈 Xu Hướng Chẩn Đoán Trong Tuần</h3>
-            <p className="card-subtitle">Số lượng ảnh quét biểu bì mỗi ngày</p>
+            <h3>📈 Phân Bổ Lượt Chẩn Đoán Theo Thứ Trong Tuần</h3>
+            <p className="card-subtitle">Số lượng ảnh quét biểu bì theo các ngày trong tuần</p>
           </div>
 
           <div className="weekly-bars-container mt-4">
-            {metrics?.weekly_trends?.map((item, idx) => (
-              <div key={idx} className="weekly-bar-column">
-                <div className="bar-wrapper">
-                  <div 
-                    className="bar-fill"
-                    style={{ height: `${(item.scans / 45) * 100}%` }}
-                    title={`${item.scans} lượt quét`}
-                  >
-                    <span className="bar-value">{item.scans}</span>
+            {weeklyTrends.map((item, idx) => {
+              const barHeight = item.scans > 0 ? Math.max((item.scans / maxScans) * 100, 12) : 6;
+              return (
+                <div key={idx} className="weekly-bar-column">
+                  <div className="bar-wrapper">
+                    <div 
+                      className="bar-fill"
+                      style={{ height: `${barHeight}%`, opacity: item.scans > 0 ? 1 : 0.35 }}
+                      title={`${item.scans} lượt quét`}
+                    >
+                      <span className="bar-value">{item.scans}</span>
+                    </div>
                   </div>
+                  <span className="bar-label">{item.day}</span>
                 </div>
-                <span className="bar-label">{item.day}</span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

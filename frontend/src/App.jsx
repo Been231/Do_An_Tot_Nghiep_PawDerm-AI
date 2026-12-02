@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import './App.css';
 import AuthPage from './pages/AuthPage';
 import CustomerPage from './pages/CustomerPage';
 import DoctorPage from './pages/DoctorPage';
@@ -6,7 +7,6 @@ import AdminPage from './pages/AdminPage';
 import NotificationBell from './components/common/NotificationBell';
 import ProfileModal from './components/common/ProfileModal';
 import { LogOut, ChevronDown, Eye, LogIn, UserPlus, UserCog, KeyRound } from 'lucide-react';
-import './App.css';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -34,6 +34,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('pawderm_user');
+    localStorage.removeItem('pawderm_token');
     setCurrentUser(null);
     setShowUserMenu(false);
   };

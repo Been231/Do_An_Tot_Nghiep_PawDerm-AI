@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { RefreshCw, Search, CheckCircle2, Clock, AlertCircle, Edit3 } from 'lucide-react';
+import '../../styles/doctorPortal.css';
 
 export default function DoctorReviewQueue({
   queue = [],
@@ -59,7 +60,7 @@ export default function DoctorReviewQueue({
     <div className="card queue-list-card">
       {/* TIÊU ĐỀ & NÚT LÀM MỚI */}
       <div className="flex-between mb-2">
-        <h3 style={{ fontSize: '15px', fontWeight: '700', margin: 0 }}>
+        <h3 className="doc-rv-text-1">
           📋 Hàng Đợi Ca Bệnh ({queue.length})
         </h3>
         <button 
@@ -73,21 +74,20 @@ export default function DoctorReviewQueue({
       </div>
 
       {/* THANH LỌC PHÂN LOẠI TRẠNG THÁI: CHỜ KHÁM / ĐÃ KHÁM */}
-      <div className="doctor-filter-tabs-bar mb-2" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+      <div className="doctor-filter-tabs-bar mb-2 doc-rv-flex-row-1">
         <button
           type="button"
-          className={`btn-filter-pill ${statusFilter === 'all' ? 'active' : ''}`}
+          className={`btn-filter-pill ${statusFilter === 'all' ? 'active' : ''} doc-rv-text-2`}
           onClick={() => handleFilterChange('all')}
-          style={{ fontSize: '11.5px', padding: '5px 10px' }}
         >
           Tất cả ({queue.length})
         </button>
 
         <button
           type="button"
-          className={`btn-filter-pill ${statusFilter === 'pending' ? 'active' : ''}`}
+          className={`btn-filter-pill ${statusFilter === 'pending' ? 'active' : ''} doc-rv-text-2`}
           onClick={() => handleFilterChange('pending')}
-          style={{ fontSize: '11.5px', padding: '5px 10px' }}
+         
           title="Các ca mới nhận từ khách hàng, đang chờ Bác sĩ khám và thẩm định"
         >
           ⏳ Chờ khám ({pendingCount})
@@ -95,9 +95,9 @@ export default function DoctorReviewQueue({
 
         <button
           type="button"
-          className={`btn-filter-pill ${statusFilter === 'reviewed' ? 'active' : ''}`}
+          className={`btn-filter-pill ${statusFilter === 'reviewed' ? 'active' : ''} doc-rv-text-2`}
           onClick={() => handleFilterChange('reviewed')}
-          style={{ fontSize: '11.5px', padding: '5px 10px' }}
+         
           title="Các ca Bác sĩ đã hoàn tất khám sơ bộ hoặc dán nhãn lại"
         >
           ✓ Đã khám ({reviewedCount})
@@ -105,9 +105,9 @@ export default function DoctorReviewQueue({
 
         <button
           type="button"
-          className={`btn-filter-pill ${statusFilter === 'corrected' ? 'active' : ''}`}
+          className={`btn-filter-pill ${statusFilter === 'corrected' ? 'active' : ''} doc-rv-text-2`}
           onClick={() => handleFilterChange('corrected')}
-          style={{ fontSize: '11.5px', padding: '5px 10px' }}
+         
           title="Các ca khó AI đoán nhầm và Bác sĩ đã đính chính phục vụ Retrain"
         >
           ✏️ Đã sửa ({correctedCount})
@@ -115,24 +115,24 @@ export default function DoctorReviewQueue({
       </div>
 
       {/* Ô TÌM KIẾM NHANH */}
-      <div className="search-box-wrap mb-3" style={{ position: 'relative' }}>
+      <div className="search-box-wrap mb-3 doc-rv-block-1">
         <input
           type="text"
-          className="custom-input"
+          className="custom-input doc-rv-card-box-1"
           placeholder="🔍 Tìm mã ca, loài thú cưng, tên bệnh..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          style={{ fontSize: '12px', padding: '6px 10px', borderRadius: '8px', width: '100%' }}
+         
         />
       </div>
 
       {/* DANH SÁCH CA BỆNH */}
       {loading ? (
-        <div className="text-center py-4" style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+        <div className="text-center py-4 doc-rv-text-3">
           Đang tải danh sách ca bệnh...
         </div>
       ) : filteredQueue.length === 0 ? (
-        <div className="text-center py-4 text-muted" style={{ fontSize: '13px', padding: '20px 10px' }}>
+        <div className="text-center py-4 text-muted doc-rv-text-4">
           {statusFilter === 'pending'
             ? '🎉 Tuyệt vời! Hiện không còn ca bệnh nào đang chờ khám.'
             : statusFilter === 'reviewed'
@@ -172,7 +172,7 @@ export default function DoctorReviewQueue({
                 </div>
                 <div className="ai-brief">
                   {item.review_status === 'corrected' ? (
-                    <span style={{ color: '#d97706', fontSize: '11.5px' }}>
+                    <span className="doc-rv-text-5">
                       BS đính chính: <strong>{item.doctor_corrected_disease}</strong>
                     </span>
                   ) : (

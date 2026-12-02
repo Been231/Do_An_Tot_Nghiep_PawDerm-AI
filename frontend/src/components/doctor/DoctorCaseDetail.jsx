@@ -1,15 +1,12 @@
 import React from 'react';
 import { Sparkles, Stethoscope, Edit3, CheckCircle } from 'lucide-react';
+import '../../styles/doctorPortal.css';
 
 export const COMMON_DISEASES_OPTIONS = [
-  "Nhiễm nấm da (Ringworm)",
-  "Bệnh ghẻ Demodex (Demodicosis)",
-  "Viêm da mủ & Dị ứng (Pyoderma & Allergic Dermatitis)",
-  "Nhiễm nấm men Malassezia",
-  "Viêm da tiếp xúc môi trường",
-  "Viêm nang lông do vi khuẩn",
-  "Ghẻ Sarcoptes (Ghẻ ngứa)",
-  "Bệnh da liễu khác (Cần cạo da xét nghiệm)"
+  "Bệnh nấm da",
+  "Bệnh ghẻ da",
+  "Viêm da & Ve rận",
+  "Da khỏe mạnh"
 ];
 
 export default function DoctorCaseDetail({
@@ -38,7 +35,7 @@ export default function DoctorCaseDetail({
     <div className="card case-detail-card">
       <div className="flex-between pb-3 border-bottom mb-3">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <div className="doc-cd-flex-row-1">
             <span className="badge-anon-patient">Bệnh Nhân Ẩn Danh: {selectedCase.anonymous_code}</span>
             <span className={`badge-status small ${selectedCase.review_status === 'agreed' ? 'badge-success' : selectedCase.review_status === 'corrected' ? 'badge-warning' : 'badge-pending'}`}>
               {selectedCase.review_status === 'agreed' 

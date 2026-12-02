@@ -2318,6 +2318,17 @@
   color: #ffffff;
 }
 
+.btn-email-doc {
+  background: #eff6ff;
+  color: #0284c7;
+  border-color: #bae6fd;
+}
+
+.btn-email-doc:hover {
+  background: #0284c7;
+  color: #ffffff;
+}
+
 .code-key {
   font-family: var(--font-mono);
   background: var(--bg-subtle);

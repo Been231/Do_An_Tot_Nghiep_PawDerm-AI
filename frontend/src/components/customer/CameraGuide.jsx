@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, Upload, Sun, ZoomIn, Info, CheckCircle2 } from 'lucide-react';
+import '../../styles/diagnosisPortal.css';
 
 export default function CameraGuide({ imagePreview, onFileSelect, fileInputRef }) {
   return (
@@ -44,7 +45,7 @@ export default function CameraGuide({ imagePreview, onFileSelect, fileInputRef }
         ref={fileInputRef} 
         onChange={onFileSelect} 
         accept="image/*" 
-        style={{ display: 'none' }} 
+        className="cam-gd-block-1" 
       />
 
       {/* CHECKLIST CHUẨN CHỤP ẢNH DA LIỄU */}

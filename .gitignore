@@ -53,6 +53,10 @@ test_*.jpg
 test_*.png
 dataset_scan_report.csv
 
+# Báo cáo Đồ án tốt nghiệp & file Word cá nhân (KHÔNG đẩy lên Git)
+Bao_Cao_DATN_NguyenNguyenTai_2251220174/
+*.docx
+
 # IDE & OS
 .vscode/
 .idea/

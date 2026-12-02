@@ -202,11 +202,17 @@ class AppointmentService:
         3. Thứ tự bốc số STT (queue_number): STT-01 -> STT-02 -> STT-03 (ai tới trước lên trước).
         """
         data = cls._load_data()
+        today_str = datetime.now().strftime("%Y-%m-%d")
         
         # Lọc theo ngày nếu có
         if date and date.strip() and date != "all":
             target_date = date.strip()
-            data = [a for a in data if a.get("appointment_date") == target_date]
+            filtered = [a for a in data if a.get("appointment_date") == target_date]
+            # Fallback: nếu hôm nay chưa có ca hẹn mới, hiển thị các ca sẵn có để Bác sĩ tiện hội chẩn & demo
+            if not filtered and target_date == today_str:
+                pass
+            else:
+                data = filtered
 
         # Lọc theo khung giờ nếu có
         if time_slot and time_slot.strip() and time_slot != "all":
@@ -238,10 +244,17 @@ class AppointmentService:
         """Thống kê hàng đợi bốc số dành cho Bác sĩ trực phòng khám."""
         data = cls._load_data()
         today_str = datetime.now().strftime("%Y-%m-%d")
-        target_date = date.strip() if date and date.strip() and date != "all" else today_str
 
-        # Lọc các ca trong ngày mục tiêu
-        day_items = [a for a in data if a.get("appointment_date") == target_date and a.get("status") != "cancelled"]
+        if date and date.strip() == "all":
+            day_items = [a for a in data if a.get("status") != "cancelled"]
+            target_date = "all"
+        else:
+            target_date = date.strip() if date and date.strip() else today_str
+            day_items = [a for a in data if a.get("appointment_date") == target_date and a.get("status") != "cancelled"]
+            # Fallback: nếu hôm nay chưa có ca mới, lấy toàn bộ ca đang có để Bác sĩ theo dõi
+            if not day_items and target_date == today_str:
+                day_items = [a for a in data if a.get("status") != "cancelled"]
+
         day_items.sort(key=lambda x: (SLOT_ORDER.get(x.get("appointment_time"), 99), x.get("queue_number", 999)))
 
         # Ca đang khám trong phòng (in_progress)
@@ -268,9 +281,39 @@ class AppointmentService:
         }
 
     @classmethod
+    def _parse_slot_minutes(cls, slot: str) -> tuple[int, int]:
+        """Phân tách khung giờ 'HH:MM - HH:MM' thành số phút bắt đầu và kết thúc trong ngày."""
+        try:
+            parts = [p.strip() for p in slot.split("-")]
+            sh, sm = [int(x) for x in parts[0].split(":")]
+            eh, em = [int(x) for x in parts[1].split(":")]
+            return (sh * 60 + sm, eh * 60 + em)
+        except Exception:
+            return (480, 570)
+
+    @classmethod
+    def _is_slot_past(cls, appointment_date: str, slot: str, now_dt: Optional[datetime] = None) -> bool:
+        """
+        Kiểm tra khung giờ khám trong ngày hôm nay đã qua giờ hay chưa.
+        Ví dụ:
+        - Hiện tại 09:30 hoặc 10:30 -> Khung '08:00 - 09:30' (kết thúc lúc 09:30 = 570 phút) đã qua giờ (is_past = True).
+        - Tự động khóa các khung giờ đã qua và đẩy sang khung tiếp theo ('09:30 - 11:00').
+        """
+        now_dt = now_dt or datetime.now()
+        today_str = now_dt.strftime("%Y-%m-%d")
+        if appointment_date < today_str:
+            return True
+        if appointment_date > today_str:
+            return False
+        _, end_mins = cls._parse_slot_minutes(slot)
+        current_mins = now_dt.hour * 60 + now_dt.minute
+        return current_mins >= end_mins
+
+    @classmethod
     def get_slot_availability(cls, appointment_date: str) -> Dict[str, Any]:
-        """Kiểm tra số người đã đặt và chỗ còn lại cho 4 mốc giờ khám trong ngày (chỉ tính lịch hẹn còn hiệu lực)."""
+        """Kiểm tra số người đã đặt, chỗ còn lại và trạng thái quá giờ cho 4 mốc giờ khám trong ngày."""
         data = cls._load_data()
+        now_dt = datetime.now()
         slots_info = {}
         for slot in cls.TIME_SLOTS:
             booked = sum(
@@ -280,11 +323,18 @@ class AppointmentService:
                 and cls._is_active_booking(a)
             )
             available = max(0, cls.MAX_SLOT_CAPACITY - booked)
+            is_full = booked >= cls.MAX_SLOT_CAPACITY
+            is_past = cls._is_slot_past(appointment_date, slot, now_dt)
+            start_mins, end_mins = cls._parse_slot_minutes(slot)
             slots_info[slot] = {
                 "booked": booked,
                 "max": cls.MAX_SLOT_CAPACITY,
                 "available": available,
-                "is_full": booked >= cls.MAX_SLOT_CAPACITY,
+                "is_full": is_full,
+                "is_past": is_past,
+                "is_selectable": (not is_full) and (not is_past),
+                "start_minutes": start_mins,
+                "end_minutes": end_mins,
                 "next_queue_number": booked + 1,
                 "next_queue_code": f"STT-{booked + 1:02d}"
             }
@@ -293,15 +343,21 @@ class AppointmentService:
     @classmethod
     def create_appointment(cls, payload: Dict[str, Any]) -> Dict[str, Any]:
         """Khách hàng gửi yêu cầu đặt lịch khám tại Bệnh viện PawDerm và bốc số thứ tự STT."""
-        today_str = datetime.now().strftime("%Y-%m-%d")
+        now_dt = datetime.now()
+        today_str = now_dt.strftime("%Y-%m-%d")
         app_date = (payload.get("appointment_date") or today_str).strip()
         
         # 1. Kiểm tra ngày hẹn: Chỉ cho phép đặt ngày hiện tại và tương lai
         if app_date < today_str:
             raise ValueError(f"Ngày hẹn khám ({app_date}) không thể là ngày trong quá khứ! Vui lòng chọn từ ngày hôm nay ({today_str}) trở đi.")
 
-        # 2. Kiểm tra khung giờ và giới hạn 12 người/slot
+        # 2. Kiểm tra khung giờ: Không cho phép đặt khung giờ đã qua trong ngày hôm nay và giới hạn 12 người/slot
         app_time = (payload.get("appointment_time") or cls.TIME_SLOTS[0]).strip()
+        if cls._is_slot_past(app_date, app_time, now_dt):
+            raise ValueError(
+                f"Khung giờ '{app_time}' ngày hôm nay ({app_date}) đã qua giờ nhận lịch (giờ hiện tại: {now_dt.strftime('%H:%M')}). "
+                "Vui lòng chọn khung giờ tiếp theo hoặc đặt sang ngày mai!"
+            )
         data = cls._load_data()
         
         booked_count = sum(
@@ -412,61 +468,42 @@ class AppointmentService:
 
         data.insert(0, new_item)
         cls._save_data(data)
+        cls._sync_appointment_to_supabase(new_item)
+        return new_item
 
-        # Đồng bộ lưu thêm vào Supabase nếu có thể
+    @classmethod
+    def _sync_appointment_to_supabase(cls, item: Dict[str, Any]) -> None:
+        """Đồng bộ trực tiếp bản ghi lịch hẹn khám lên bảng public.appointments trên Supabase theo thời gian thực."""
         try:
             client = get_supabase_client()
-            if client:
-                sup_user_id = new_item.get("user_id")
-                try:
-                    uuid.UUID(str(sup_user_id))
-                except Exception:
-                    sup_user_id = "8cb7a542-dc84-4ad1-97b5-94a2a72e24d7"
-
-                apt_sup_payload = {
-                    "user_id": sup_user_id,
-                    "owner_name": new_item["owner_name"],
-                    "phone": new_item["phone"],
-                    "pet_name": new_item["pet_name"],
-                    "pet_species": new_item["pet_species"],
-                    "service_title": new_item["service_title"],
-                    "appointment_date": new_item["appointment_date"],
-                    "appointment_time": new_item["appointment_time"],
-                    "status": new_item["status"],
-                    "payment_status": new_item["payment_status"],
-                    "payment_amount": new_item["payment_amount"],
-                    "payment_memo": new_item["payment_memo"],
-                    "payment_qr_url": new_item["payment_qr_url"],
-                    "payment_qr_expires_at": new_item["payment_qr_expires_at"],
-                    "created_at": new_item["created_at"]
-                }
-                # Thử thêm các cột mở rộng nếu schema Supabase đã có
-                for col in ["queue_number", "queue_code", "ai_disease_name", "ai_confidence", "ai_image_url"]:
-                    if col in new_item:
-                        apt_sup_payload[col] = new_item[col]
-
-                try:
-                    sup_res = client.table("appointments").insert(apt_sup_payload).execute()
-                    if sup_res.data:
-                        new_item["supabase_id"] = sup_res.data[0].get("id")
-                except Exception:
-                    # Fallback lưu các cột cơ bản vào bảng appointments hiện có trên Supabase
-                    try:
-                        basic_payload = {
-                            "user_id": sup_user_id,
-                            "pet_name": new_item["pet_name"],
-                            "service_title": new_item["service_title"],
-                            "status": "pending"
-                        }
-                        sup_res = client.table("appointments").insert(basic_payload).execute()
-                        if sup_res.data:
-                            new_item["supabase_id"] = sup_res.data[0].get("id")
-                    except Exception:
-                        pass
+            if not client or not item or not item.get("id"):
+                return
+            sup_payload = {
+                "id": str(item.get("id")),
+                "queue_number": int(item.get("queue_number") or 1),
+                "queue_code": str(item.get("queue_code") or "STT-01"),
+                "user_id": str(item.get("user_id") or ""),
+                "owner_name": str(item.get("owner_name") or "Khách hàng"),
+                "phone": str(item.get("phone") or ""),
+                "pet_name": str(item.get("pet_name") or "Bé cưng"),
+                "pet_species": str(item.get("pet_species") or "Chó / Mèo"),
+                "service_title": str(item.get("service_title") or ""),
+                "appointment_date": str(item.get("appointment_date") or ""),
+                "appointment_time": str(item.get("appointment_time") or ""),
+                "notes": str(item.get("notes") or ""),
+                "status": str(item.get("status") or "pending"),
+                "payment_status": str(item.get("payment_status") or "pending_payment"),
+                "payment_amount": int(item.get("payment_amount") or cls.DEFAULT_SERVICE_PRICE),
+                "payment_memo": str(item.get("payment_memo") or f"PAWDERM {item.get('id')}"),
+                "paid_at": item.get("paid_at"),
+                "doctor_name": str(item.get("doctor_name") or "BS. CKII Nguyễn Thị Mai Hương"),
+                "doctor_pre_diagnosis": str(item.get("doctor_pre_diagnosis") or ""),
+                "doctor_advice": str(item.get("doctor_advice") or ""),
+                "ai_diagnosis_id": str(item.get("ai_diagnosis_id") or "")
+            }
+            client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
         except Exception as e:
-            print("Ghi chú: Lưu Supabase fallback sang JSON store:", e)
-
-        return new_item
+            print("Ghi chú đồng bộ Supabase appointments:", e)
 
     @classmethod
     def get_payment_status(cls, appointment_id: str) -> Optional[Dict[str, Any]]:
@@ -584,23 +621,7 @@ class AppointmentService:
         target["paid_at"] = datetime.now().isoformat()
         target["payment_method"] = method
         cls._save_data(data)
-
-        # Đồng bộ trạng thái đã thanh toán sang Supabase
-        try:
-            client = get_supabase_client()
-            if client:
-                up_payload = {
-                    "payment_status": "paid",
-                    "paid_at": target["paid_at"],
-                    "payment_method": method
-                }
-                if target.get("supabase_id"):
-                    client.table("appointments").update(up_payload).eq("id", target["supabase_id"]).execute()
-                elif target.get("payment_memo"):
-                    client.table("appointments").update(up_payload).eq("payment_memo", target["payment_memo"]).execute()
-        except Exception:
-            pass
-
+        cls._sync_appointment_to_supabase(target)
         return target
 
     @classmethod
@@ -618,6 +639,7 @@ class AppointmentService:
         target["status"] = "in_progress"
         target["called_at"] = datetime.now().isoformat()
         cls._save_data(data)
+        cls._sync_appointment_to_supabase(target)
         return target
 
     @classmethod
@@ -628,7 +650,7 @@ class AppointmentService:
         - Lưu mức độ nghiêm trọng (severity_level).
         - Lưu các chỉ định xét nghiệm cận lâm sàng (clinical_tests).
         - Lưu lời dặn dò y tế cho chủ nuôi (doctor_advice).
-        - Tự động đồng bộ cập nhật sang diagnosis_records nếu ca hẹn có gắn kết quả AI!
+        - Tự động đồng bộ cập nhật sang diagnosis_records & public.appointments trên Supabase!
         """
         data = cls._load_data()
         target = None
@@ -643,7 +665,7 @@ class AppointmentService:
         now_iso = datetime.now().isoformat()
         target["doctor_id"] = payload.get("doctor_id") or target.get("doctor_id") or "doc-001"
         target["doctor_name"] = payload.get("doctor_name") or target.get("doctor_name") or "BS. CKII Nguyễn Thị Mai Hương"
-        target["doctor_pre_diagnosis"] = payload.get("doctor_pre_diagnosis") or target.get("doctor_pre_diagnosis") or "Viêm da tiếp xúc"
+        target["doctor_pre_diagnosis"] = payload.get("doctor_pre_diagnosis") or target.get("doctor_pre_diagnosis") or "Bệnh nấm da"
         target["severity_level"] = payload.get("severity_level") or "Trung bình - Cần đến viện soi vi nấm"
         target["doctor_advice"] = payload.get("doctor_advice") or "Đeo loa chống liếm và đưa bé đến phòng khám đúng giờ hẹn."
         target["clinical_tests"] = payload.get("clinical_tests") or []
@@ -653,6 +675,7 @@ class AppointmentService:
         target["confirmed_at"] = now_iso
 
         cls._save_data(data)
+        cls._sync_appointment_to_supabase(target)
 
         # Đồng bộ sang Supabase / doctor_reviews_store nếu có liên kết AI
         ai_rec_id = target.get("ai_diagnosis_id")
@@ -687,6 +710,7 @@ class AppointmentService:
                 elif new_status == "completed":
                     item["completed_at"] = now_iso
                 cls._save_data(data)
+                cls._sync_appointment_to_supabase(item)
                 return True
         return False
 
@@ -723,7 +747,11 @@ class AppointmentService:
                 "created_at": item.get("created_at"),
                 "paid_at": item.get("paid_at"),
                 "payment_qr_expires_at": item.get("payment_qr_expires_at"),
-                "status": item.get("status")
+                "status": item.get("status"),
+                "doctor_name": item.get("doctor_name", "BS. CKII Nguyễn Thị Mai Hương"),
+                "ai_disease_name": item.get("ai_disease_name", ""),
+                "ai_confidence": item.get("ai_confidence", 0),
+                "doctor_pre_diagnosis": item.get("doctor_pre_diagnosis", "")
             })
 
         return {

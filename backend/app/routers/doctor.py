@@ -3,10 +3,15 @@ PawDerm AI - Doctor Portal & Active Learning Re-labeling Router
 """
 
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Body
+from fastapi import APIRouter, HTTPException, Body, Depends
 from app.database.supabase_service import SupabaseService
+from app.core.security import require_roles
 
-router = APIRouter(prefix="/api/doctor", tags=["Doctor"])
+router = APIRouter(
+    prefix="/api/doctor",
+    tags=["Doctor"],
+    dependencies=[Depends(require_roles("doctor", "admin"))]
+)
 
 
 @router.get("/queue")

@@ -3,16 +3,16 @@
     "record_id": "20e225b8-3a1e-4449-bb68-799f2d3da53e",
     "review_status": "corrected",
     "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
-    "doctor_name": "BS. CKII Nguyen Thi Mai Huong",
-    "doctor_corrected_disease": "Bệnh ghẻ Demodex (Demodicosis)",
-    "doctor_notes": "van khoe manh",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
+    "doctor_corrected_disease": "Bệnh ghẻ da",
+    "doctor_notes": "Đã kiểm tra biểu bì và đính chính nhãn bệnh.",
     "reviewed_at": "2026-10-22T09:53:02.915962"
   },
   "42afe72c-8b6e-4a57-9664-168828957eb6": {
     "record_id": "42afe72c-8b6e-4a57-9664-168828957eb6",
     "review_status": "agreed",
     "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
-    "doctor_name": "BS. CKII Nguyen Thi Mai Huong",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
     "doctor_corrected_disease": "",
     "doctor_notes": "Bác sĩ đã kiểm tra ảnh và đồng ý với nhận định của mô hình AI.",
     "reviewed_at": "2026-10-22T10:31:10.647236"
@@ -24,6 +24,42 @@
     "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
     "doctor_corrected_disease": "",
     "doctor_notes": "Hội chẩn trực tiếp tại viện qua lịch hẹn #APT-20261102-002: Đã soi biểu bì thấy mật độ ve Demodex dày đặc. Cần tắm Amitraz pha loãng theo chỉ định, tuyệt đối không dùng Corticoid.",
-    "reviewed_at": "2026-11-02T21:37:19.408053"
+    "reviewed_at": "2026-11-02T21:44:21.802797"
+  },
+  "1645ff67-b323-4c55-a74d-46ae7be690f0": {
+    "record_id": "1645ff67-b323-4c55-a74d-46ae7be690f0",
+    "review_status": "corrected",
+    "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
+    "doctor_corrected_disease": "Bệnh nấm da",
+    "doctor_notes": "Hội chẩn trực tiếp tại viện qua lịch hẹn #APT-20261102-001: Đeo loa chống liếm liên tục, tránh tắm xà phòng thảo dược lạ. Chuẩn bị cạo vảy soi tươi dưới kính hiển vi.",
+    "reviewed_at": "2026-11-02T22:11:35.610493"
+  },
+  "1c513c72-3a50-4661-bc03-d0a6ecb80023": {
+    "record_id": "1c513c72-3a50-4661-bc03-d0a6ecb80023",
+    "review_status": "agreed",
+    "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
+    "doctor_corrected_disease": "",
+    "doctor_notes": "Hội chẩn trực tiếp tại viện qua lịch hẹn #APT-20261102-006: Không tắm xà phòng hoặc bôi thuốc lạ trong 24h trước khi đến viện để soi vi nấm chuẩn xác. Đeo loa chống liếm liên tục tránh làm loét sâu hơn.",
+    "reviewed_at": "2026-11-02T22:20:56.283886"
+  },
+  "cac8e08f-8d0a-41de-abb7-7337c4b1adf9": {
+    "record_id": "cac8e08f-8d0a-41de-abb7-7337c4b1adf9",
+    "review_status": "corrected",
+    "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
+    "doctor_corrected_disease": "Bệnh ghẻ da",
+    "doctor_notes": "aaaa",
+    "reviewed_at": "2026-11-05T09:20:42.423308"
+  },
+  "bd49ae3f-7b8e-4404-8cd8-3b523ddac6ae": {
+    "record_id": "bd49ae3f-7b8e-4404-8cd8-3b523ddac6ae",
+    "review_status": "agreed",
+    "reviewed_by": "450f4a18-97c6-401b-968e-bc76fe460e1e",
+    "doctor_name": "BS. CKII Nguyễn Thị Mai Hương",
+    "doctor_corrected_disease": "",
+    "doctor_notes": "Bác sĩ đã kiểm tra ảnh và đồng ý với nhận định của mô hình AI.",
+    "reviewed_at": "2026-11-05T09:53:10.090913"
   }
 }

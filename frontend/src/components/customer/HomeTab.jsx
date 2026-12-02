@@ -4,6 +4,7 @@ import {
   ShieldCheck, AlertTriangle, ArrowRight, ChevronRight,
   Zap, Bell, LogIn, UserPlus, CalendarCheck
 } from 'lucide-react';
+import '../../styles/diagnosisPortal.css';
 
 export default function HomeTab({
   currentUser,
@@ -108,9 +109,9 @@ export default function HomeTab({
             </div>
           </div>
           <div className="ht-float-card ht-float-card-3">
-            <Sparkles size={14} style={{ color: '#f97316' }} />
+            <Sparkles size={14} className="hm-tb-text-1" />
             <div>
-              <div className="ht-float-label" style={{ color: '#ea580c' }}>⚡ AI YOLOv8</div>
+              <div className="ht-float-label hm-tb-text-2">⚡ AI YOLOv8</div>
               <div className="ht-float-sub">Độ chính xác cao</div>
             </div>
           </div>

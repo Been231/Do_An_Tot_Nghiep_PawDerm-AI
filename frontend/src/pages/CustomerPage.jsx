@@ -59,6 +59,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
 
   // Dữ liệu đặt lịch chuyển tiếp từ kết quả chẩn đoán AI
   const [bookingInitialData, setBookingInitialData] = useState(null);
+  const [historyInitialView, setHistoryInitialView] = useState('appointments');
 
   const handleBookFromDiagnosis = (data) => {
     setBookingInitialData(data);
@@ -278,7 +279,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
           onClick={() => setActiveSubTab('history')}
         >
           <Clock size={16} />
-          <span>Lịch sử</span>
+          <span>Lịch sử khám & AI</span>
         </button>
       </div>
 
@@ -338,6 +339,10 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
             onRequireAuth={onRequireAuth}
             recentDiagnosis={diagnosisResult}
             historyRecords={historyRecords}
+            onGoToHistory={(mode) => {
+              setHistoryInitialView(mode || 'appointments');
+              setActiveSubTab('history');
+            }}
           />
         )
       )}
@@ -373,8 +378,11 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
           />
         ) : (
           <HistoryTab
+            currentUser={currentUser}
             historyRecords={historyRecords}
             loadHistory={loadHistory}
+            initialView={historyInitialView}
+            onGoToBooking={() => setActiveSubTab('appointments')}
           />
         )
       )}

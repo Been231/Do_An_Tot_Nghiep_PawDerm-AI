@@ -1,19 +1,28 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar, Clock, MapPin, Phone, Stethoscope, Sparkles, CheckCircle2,
-  AlertCircle, ChevronRight, User, Heart, ShieldCheck, Plus, CalendarCheck,
-  Check, Info, Tag, FileText, CreditCard, QrCode, RefreshCw
+  AlertCircle, ChevronRight, Heart, ShieldCheck, Plus, CalendarCheck,
+  CreditCard, QrCode, RefreshCw, Zap, History, Lock, ArrowRight
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
+import { authService } from '../../services/authService';
 import PaymentQrModal from './PaymentQrModal';
+import '../../styles/appointmentPortal.css';
 
-// 4 mốc khung giờ khám bệnh viện chuẩn
+// 4 mốc khung giờ khám bệnh viện chuẩn kèm số phút bắt đầu & kết thúc trong ngày
 const TIME_SLOTS = [
   '08:00 - 09:30',
   '09:30 - 11:00',
   '14:00 - 15:30',
   '15:30 - 17:00'
 ];
+
+const SLOT_META = {
+  '08:00 - 09:30': { label: 'Ca Sáng 1 (8h00 - 9h30)', startMins: 8 * 60, endMins: 9 * 60 + 30 },
+  '09:30 - 11:00': { label: 'Ca Sáng 2 (9h30 - 11h00)', startMins: 9 * 60 + 30, endMins: 11 * 60 },
+  '14:00 - 15:30': { label: 'Ca Chiều 1 (14h00 - 15h30)', startMins: 14 * 60, endMins: 15 * 60 + 30 },
+  '15:30 - 17:00': { label: 'Ca Chiều 2 (15h30 - 17h00)', startMins: 15 * 60 + 30, endMins: 17 * 60 }
+};
 
 const MAX_SLOT_CAPACITY = 12;
 
@@ -31,41 +40,104 @@ export default function AppointmentBookingTab({
   recentDiagnosis = null,
   historyRecords = [],
   onOpenAddPetModal,
-  onRequireAuth
+  onRequireAuth,
+  onGoToHistory
 }) {
   const [appointments, setAppointments] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [simulatingQr, setSimulatingQr] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState({ type: '', text: '' });
   const [activePaymentAppointment, setActivePaymentAppointment] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-  // Ngày hôm nay (YYYY-MM-DD)
-  const getTodayStr = () => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
+  // Đồng hồ thời gian thực để tự động khóa khung giờ đã qua & tự động nhảy sang ca kế tiếp
+  const [nowTick, setNowTick] = useState(() => new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setNowTick(new Date());
+    }, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formatDateYMD = (d) => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
   };
 
-  const todayStr = getTodayStr();
+  const todayStr = useMemo(() => formatDateYMD(nowTick), [nowTick]);
+  const tomorrowStr = useMemo(() => {
+    const t = new Date(nowTick);
+    t.setDate(t.getDate() + 1);
+    return formatDateYMD(t);
+  }, [nowTick]);
 
-  // Form State: Khách tự điền, không điền mẫu
+  const currentTimeStr = useMemo(() => {
+    return `${String(nowTick.getHours()).padStart(2, '0')}:${String(nowTick.getMinutes()).padStart(2, '0')}`;
+  }, [nowTick]);
+
+  // Kiểm tra 1 khung giờ đã qua giờ hay chưa (nếu đặt trong ngày hôm nay)
+  const isSlotPast = (slot, targetDateStr, nowObj = nowTick) => {
+    if (!targetDateStr) return false;
+    const today = formatDateYMD(nowObj);
+    if (targetDateStr < today) return true;
+    if (targetDateStr > today) return false;
+    const meta = SLOT_META[slot];
+    if (!meta) return false;
+    const currentMins = nowObj.getHours() * 60 + nowObj.getMinutes();
+    // Ví dụ: 09:30 hoặc 10:30 -> currentMins >= 570 -> Khung '08:00 - 09:30' đã qua giờ, tự nhảy sang '09:30 - 11:00'
+    return currentMins >= meta.endMins;
+  };
+
+  // Tìm khung giờ hợp lệ đầu tiên theo ngày & giờ hiện tại
+  const getRecommendedSlot = (targetDateStr, slotsMap = {}, nowObj = nowTick) => {
+    for (const slot of TIME_SLOTS) {
+      const info = slotsMap[slot];
+      const past = info?.is_past ?? isSlotPast(slot, targetDateStr, nowObj);
+      const full = info?.is_full ?? false;
+      if (!past && !full) {
+        return slot;
+      }
+    }
+    return '';
+  };
+
+  // Form State
   const [selectedPetId, setSelectedPetId] = useState(pets.length > 0 ? pets[0].id : 'custom');
   const [customPetName, setCustomPetName] = useState('');
   const [customPetSpecies, setCustomPetSpecies] = useState('Chó 🐶');
   const [phone, setPhone] = useState(currentUser?.phone || '');
-  const [appointmentDate, setAppointmentDate] = useState(todayStr);
-  const [appointmentTime, setAppointmentTime] = useState(TIME_SLOTS[0]);
+  const [appointmentDate, setAppointmentDate] = useState(() => formatDateYMD(new Date()));
+  const [appointmentTime, setAppointmentTime] = useState(() => {
+    const initialToday = formatDateYMD(new Date());
+    return getRecommendedSlot(initialToday, {}, new Date()) || TIME_SLOTS[0];
+  });
   const [serviceTitle, setServiceTitle] = useState('Khám da liễu chuyên sâu & Soi tươi vi nấm');
   const [doctorName, setDoctorName] = useState('BS. CKII Nguyễn Thị Mai Hương');
   const [notes, setNotes] = useState('');
   const [attachedAIDiagnosis, setAttachedAIDiagnosis] = useState(null);
 
-  // Tình trạng 4 khung giờ trong ngày (đã đặt / còn trống)
+  // Tình trạng 4 khung giờ trong ngày (đã đặt / còn trống / đã qua giờ)
   const [slotAvailability, setSlotAvailability] = useState({});
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const [activeDoctors, setActiveDoctors] = useState([
+    {
+      id: '450f4a18-97c6-401b-968e-bc76fe460e1e',
+      full_name: 'BS. CKII Nguyễn Thị Mai Hương',
+      specialty: 'Chuyên khoa Da liễu & Ký sinh trùng thú y'
+    }
+  ]);
+
+  useEffect(() => {
+    authService.getActiveDoctors().then((docs) => {
+      if (docs && docs.length > 0) {
+        setActiveDoctors(docs);
+        setDoctorName(docs[0].full_name);
+      }
+    }).catch(() => {});
+  }, []);
 
   const SERVICES = [
     { title: 'Khám da liễu chuyên sâu & Soi tươi vi nấm', price: '350.000đ', desc: 'Cạo vảy soi tươi dưới kính hiển vi, phát hiện nấm sợi & ký sinh trùng' },
@@ -74,7 +146,7 @@ export default function AppointmentBookingTab({
     { title: 'Tái khám & Đánh giá tiến độ hồi phục', price: '150.000đ', desc: 'Đo lường sự mọc lông lại và điều chỉnh đơn thuốc' }
   ];
 
-  // Tự động đính kèm kết quả AI bệnh lý gần nhất nếu có (từ phiên hiện tại hoặc lịch sử quét AI)
+  // Tự động đính kèm kết quả AI bệnh lý gần nhất nếu có
   useEffect(() => {
     const diseasedRecord = historyRecords && historyRecords.length > 0
       ? historyRecords.find(r => r.disease_key !== 'healthy' && !String(r.disease_name_vi || '').toLowerCase().includes('khỏe mạnh')) || historyRecords[0]
@@ -92,7 +164,7 @@ export default function AppointmentBookingTab({
     }
   }, [recentDiagnosis, historyRecords]);
 
-  // 1. Tải danh sách lịch hẹn của khách hàng
+  // 1. Tải danh sách lịch hẹn của khách hàng (để lấy ca đang chờ quét QR gần nhất)
   useEffect(() => {
     loadAppointments();
   }, [currentUser]);
@@ -104,14 +176,29 @@ export default function AppointmentBookingTab({
     }
   }, [appointmentDate]);
 
-  // 3. Đồng bộ thú cưng khi danh sách pets thay đổi
+  // 3. Tự động nhảy khung giờ (Auto-Jump) khi khung đang chọn bị quá giờ hoặc đầy chỗ
+  useEffect(() => {
+    if (!appointmentDate) return;
+    const curInfo = slotAvailability[appointmentTime];
+    const curPast = curInfo?.is_past ?? isSlotPast(appointmentTime, appointmentDate, nowTick);
+    const curFull = curInfo?.is_full ?? false;
+
+    if (!appointmentTime || curPast || curFull) {
+      const nextValid = getRecommendedSlot(appointmentDate, slotAvailability, nowTick);
+      if (nextValid && nextValid !== appointmentTime) {
+        setAppointmentTime(nextValid);
+      }
+    }
+  }, [appointmentDate, slotAvailability, nowTick]);
+
+  // 4. Đồng bộ thú cưng khi danh sách pets thay đổi
   useEffect(() => {
     if (pets.length > 0 && selectedPetId === 'custom' && !customPetName) {
       setSelectedPetId(pets[0].id);
     }
   }, [pets]);
 
-  // 4. Khởi tạo dữ liệu khi được chuyển tiếp từ màn hình khác
+  // 5. Khởi tạo dữ liệu khi được chuyển tiếp từ màn hình Chẩn đoán AI
   useEffect(() => {
     if (initialBookingData) {
       if (initialBookingData.pet?.id) {
@@ -142,15 +229,23 @@ export default function AppointmentBookingTab({
       setAppointments([]);
       return;
     }
-    setLoading(true);
     try {
       const data = await appointmentService.getMyAppointments(currentUser.id);
-      setAppointments(data || []);
+      const list = data || [];
+      setAppointments(list);
+      // Nếu đang có activePaymentAppointment, đồng bộ trạng thái mới nhất của nó
+      if (activePaymentAppointment?.id) {
+        const updated = list.find(a => a.id === activePaymentAppointment.id);
+        if (updated) setActivePaymentAppointment(updated);
+      } else {
+        // Nếu có lịch vừa đặt đang chờ thanh toán QR, hiển thị sẵn ở cột phải
+        const pendingQr = list.find(a => a.status !== 'cancelled' && a.payment_status === 'pending_payment');
+        if (pendingQr) {
+          setActivePaymentAppointment(pendingQr);
+        }
+      }
     } catch (e) {
       console.warn('Lỗi tải danh sách lịch hẹn:', e);
-      setAppointments([]);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -160,14 +255,11 @@ export default function AppointmentBookingTab({
       const res = await appointmentService.getSlotAvailability(dateStr);
       if (res?.slots) {
         setSlotAvailability(res.slots);
-
-        // Nếu khung giờ đang chọn đã hết chỗ, tự chuyển sang khung giờ còn chỗ đầu tiên
-        const currentSlotInfo = res.slots[appointmentTime];
-        if (currentSlotInfo?.is_full) {
-          const firstAvailable = TIME_SLOTS.find(slot => !res.slots[slot]?.is_full);
-          if (firstAvailable) {
-            setAppointmentTime(firstAvailable);
-          }
+        const nextValid = getRecommendedSlot(dateStr, res.slots, new Date());
+        const currentInfo = res.slots[appointmentTime];
+        const currentInvalid = !appointmentTime || currentInfo?.is_full || currentInfo?.is_past || isSlotPast(appointmentTime, dateStr, new Date());
+        if (currentInvalid && nextValid) {
+          setAppointmentTime(nextValid);
         }
       }
     } catch (e) {
@@ -177,7 +269,14 @@ export default function AppointmentBookingTab({
     }
   };
 
-
+  // Kiểm tra xem tất cả 4 ca của ngày đang chọn đã qua giờ hết chưa
+  const allSlotsPastToday = useMemo(() => {
+    if (appointmentDate !== todayStr) return false;
+    return TIME_SLOTS.every(slot => {
+      const info = slotAvailability[slot];
+      return (info?.is_past ?? isSlotPast(slot, appointmentDate, nowTick));
+    });
+  }, [appointmentDate, todayStr, slotAvailability, nowTick]);
 
   const handleBookingSubmit = async (e) => {
     e.preventDefault();
@@ -188,7 +287,6 @@ export default function AppointmentBookingTab({
       return;
     }
 
-    // 1. Kiểm tra ngày hẹn: Chỉ cho phép đặt ngày hiện tại và tương lai
     if (!appointmentDate || appointmentDate < todayStr) {
       setFeedbackMsg({
         type: 'error',
@@ -197,7 +295,34 @@ export default function AppointmentBookingTab({
       return;
     }
 
-    // 2. Xác định tên và loài thú cưng (tự điền hoặc chọn từ hồ sơ)
+    // Kiểm tra khung giờ đã qua giờ hay chưa
+    const slotInfo = slotAvailability[appointmentTime];
+    const slotPast = slotInfo?.is_past ?? isSlotPast(appointmentTime, appointmentDate, new Date());
+    if (slotPast) {
+      const nextSlot = getRecommendedSlot(appointmentDate, slotAvailability, new Date());
+      if (nextSlot) {
+        setAppointmentTime(nextSlot);
+        setFeedbackMsg({
+          type: 'error',
+          text: `⏰ Khung giờ "${appointmentTime}" đã qua giờ nhận lịch! Hệ thống đã tự động chuyển sang khung giờ "${nextSlot}". Vui lòng kiểm tra và bấm xác nhận lại.`
+        });
+      } else {
+        setFeedbackMsg({
+          type: 'error',
+          text: `⏰ Tất cả các khung giờ khám hôm nay (${todayStr}) đã qua giờ! Vui lòng chuyển sang đặt lịch cho ngày mai (${tomorrowStr}).`
+        });
+      }
+      return;
+    }
+
+    if (slotInfo && slotInfo.is_full) {
+      setFeedbackMsg({
+        type: 'error',
+        text: `Khung giờ "${appointmentTime}" ngày ${appointmentDate} đã đủ 12 lượt đặt khám. Vui lòng chọn khung giờ khác!`
+      });
+      return;
+    }
+
     let petName = '';
     let petSpecies = 'Chó / Mèo';
 
@@ -217,19 +342,11 @@ export default function AppointmentBookingTab({
       return;
     }
 
-    // 3. Kiểm tra số điện thoại
-    const cleanedPhone = phone.trim();
-    if (!cleanedPhone || cleanedPhone.length < 10) {
-      setFeedbackMsg({ type: 'error', text: 'Vui lòng nhập số điện thoại hợp lệ (10 chữ số) để Bệnh viện và Bác sĩ liên hệ!' });
-      return;
-    }
-
-    // 4. Kiểm tra giới hạn 12 người của khung giờ đã chọn
-    const slotInfo = slotAvailability[appointmentTime];
-    if (slotInfo && slotInfo.is_full) {
+    const cleanedPhone = phone.trim().replace(/[\s.-]/g, '');
+    if (!cleanedPhone || !/^(0[35789][0-9]{8}|(\+84)[35789][0-9]{8})$/.test(cleanedPhone)) {
       setFeedbackMsg({
         type: 'error',
-        text: `Khung giờ "${appointmentTime}" ngày ${appointmentDate} đã đủ 12 lượt đặt khám. Vui lòng chọn khung giờ khác!`
+        text: '⚠️ Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 chữ số chuẩn di động Việt Nam (đầu 03, 05, 07, 08, 09).'
       });
       return;
     }
@@ -263,16 +380,14 @@ export default function AppointmentBookingTab({
       }
       setFeedbackMsg({
         type: 'success',
-        text: `🎉 Đặt lịch khám cho bé "${petName}" tại Bệnh viện Thú Y PawDerm (${HOSPITAL_INFO.address}) thành công! Khung giờ: ${appointmentTime} ngày ${appointmentDate}. Vui lòng quét mã VietQR để hoàn tất giữ chỗ.`
+        text: `🎉 Đã tạo phiếu khám thành công cho bé "${petName}" (${res?.appointment?.queue_code || 'STT'})! Vui lòng quét mã VietQR bên phải hoặc trên cửa sổ QR để hoàn tất giữ chỗ.`
       });
 
-      // Reset form sau khi gửi
       setNotes('');
       if (selectedPetId === 'custom') {
         setCustomPetName('');
       }
 
-      // Tải lại danh sách lịch hẹn và cập nhật số chỗ trống
       loadAppointments();
       loadSlotAvailability(appointmentDate);
     } catch (err) {
@@ -282,86 +397,90 @@ export default function AppointmentBookingTab({
     }
   };
 
+  // Xử lý mô phỏng thanh toán nhanh ngay trên thẻ QR bên phải
+  const handleQuickSimulatePayment = async (aptId) => {
+    if (!aptId) return;
+    setSimulatingQr(true);
+    try {
+      const res = await appointmentService.simulatePayment(aptId);
+      if (res?.appointment) {
+        setActivePaymentAppointment(res.appointment);
+      }
+      await loadAppointments();
+      loadSlotAvailability(appointmentDate);
+    } catch (err) {
+      alert('Lỗi xác nhận thanh toán: ' + err.message);
+    } finally {
+      setSimulatingQr(false);
+    }
+  };
+
   return (
     <div className="appointment-portal-section">
       {/* 1. HERO BANNER: THÔNG TIN BỆNH VIỆN PAWDERM ĐÀ NẴNG */}
       <div
-        className="card hospital-hero-banner mb-4"
-        style={{
-          background: 'linear-gradient(135deg, rgba(42, 157, 143, 0.12) 0%, rgba(217, 119, 6, 0.1) 100%)',
-          border: '1px solid var(--primary-teal-border)',
-          borderRadius: 'var(--radius-lg)',
-          padding: '24px 22px'
-        }}
+        className="card hospital-hero-banner mb-4 apt-bk-card-box-1"
       >
         <div className="flex-between flex-wrap gap-3">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '26px' }}>🏥</span>
-              <h2 style={{ fontSize: '19px', fontWeight: '800', margin: 0, color: 'var(--text-main)' }}>
+            <div className="apt-bk-flex-row-1">
+              <span className="apt-bk-text-1">🏥</span>
+              <h2 className="apt-bk-text-2">
                 Bệnh Viện Thú Y PawDerm — Trung Tâm Khám & Da Liễu Thú Cưng
               </h2>
             </div>
-            <p style={{ fontSize: '13.5px', color: 'var(--text-body)', maxWidth: '640px', lineHeight: '1.6', margin: 0 }}>
-              Đặt lịch khám trực tiếp để được <strong>Bác sĩ chuyên khoa khám lâm sàng, soi tươi vi nấm</strong> và tiếp nhận điều trị chuyên sâu sau khi quét bệnh qua AI.
+            <p className="apt-bk-text-3">
+              Đặt lịch khám trực tiếp để được <strong>Bác sĩ chuyên khoa khám lâm sàng, soi tươi vi nấm</strong> và nhận mã số thứ tự (STT) tự động qua cổng VietQR.
             </p>
           </div>
 
           <div
-            className="hospital-info-pills"
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '6px',
-              fontSize: '13px',
-              background: '#ffffff',
-              padding: '12px 16px',
-              borderRadius: '12px',
-              border: '1px solid var(--border-subtle)',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
-            }}
+            className="hospital-info-pills apt-bk-flex-row-2"
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: 'var(--primary-teal-dark)' }}>
-              <MapPin size={16} style={{ color: 'var(--primary-teal)', flexShrink: 0 }} />
+            <div className="apt-bk-flex-row-3">
+              <MapPin size={16} className="apt-bk-text-4" />
               <span><strong>{HOSPITAL_INFO.address}</strong></span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: 'var(--primary-orange)' }}>
-              <Phone size={16} style={{ flexShrink: 0 }} />
+            <div className="apt-bk-flex-row-4">
+              <Phone size={16} className="apt-bk-block-1" />
               <span>Hotline liên hệ / Đặt hẹn: <strong>{HOSPITAL_INFO.phone}</strong></span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: 'var(--text-muted)' }}>
-              <Clock size={16} style={{ flexShrink: 0 }} />
+            <div className="apt-bk-flex-row-5">
+              <Clock size={16} className="apt-bk-block-1" />
               <span>Giờ mở cửa: <strong>{HOSPITAL_INFO.hours}</strong></span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* 2. BỐ CỤC 2 CỘT: FORM ĐẶT LỊCH (TRÁI) & LỊCH HẸN CỦA BẠN (PHẢI) */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1.15fr 1fr', gap: '24px', alignItems: 'start' }}>
+      {/* 2. BỐ CỤC 2 CỘT: FORM ĐẶT LỊCH (TRÁI) & PHIẾU THANH TOÁN VIETQR TRỰC TIẾP (PHẢI) */}
+      <div className="apt-bk-grid-1">
 
-        {/* CỘT TRÁI: FORM ĐĂNG KÝ (KHÁCH TỰ ĐIỀN) */}
-        <div className="card booking-form-card" style={{ padding: '24px', borderRadius: 'var(--radius-lg)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '18px', paddingBottom: '12px', borderBottom: '1px solid var(--border-subtle)' }}>
-            <CalendarCheck size={20} style={{ color: 'var(--primary-teal)' }} />
-            <div>
-              <h3 style={{ fontSize: '17px', fontWeight: '700', margin: 0 }}>Phiếu Đăng Ký Khám Tại Bệnh Viện</h3>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Vui lòng điền thông tin bên dưới để đặt khung giờ khám</span>
+        {/* CỘT TRÁI: FORM ĐĂNG KÝ KHÁM BỆNH VIỆN */}
+        <div className="card booking-form-card apt-bk-card-box-2">
+          <div className="apt-bk-flex-between-1">
+            <div className="apt-bk-flex-row-6">
+              <CalendarCheck size={20} className="apt-bk-text-5" />
+              <div>
+                <h3 className="apt-bk-text-6">Phiếu Đăng Ký Khám Tại Bệnh Viện</h3>
+                <span className="apt-bk-text-7">Hệ thống tự động khóa ca đã qua giờ và chọn ca khám gần nhất</span>
+              </div>
             </div>
+
+            {onGoToHistory && (
+              <button
+                type="button"
+                onClick={() => onGoToHistory('appointments')}
+                className="apt-bk-flex-row-7"
+              >
+                <History size={14} />
+                <span>Lịch sử đặt khám ({appointments.length})</span>
+              </button>
+            )}
           </div>
 
           {feedbackMsg.text && (
-            <div className={`auth-alert-message ${feedbackMsg.type} mb-3`} style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '10px 14px',
-              borderRadius: '8px',
-              fontSize: '13.5px',
-              background: feedbackMsg.type === 'success' ? 'var(--success-light)' : 'var(--danger-light)',
-              color: feedbackMsg.type === 'success' ? 'var(--success)' : 'var(--danger)',
-              border: `1px solid ${feedbackMsg.type === 'success' ? 'var(--success-border)' : 'var(--danger-border)'}`
-            }}>
+            <div className={`auth-alert-message ${feedbackMsg.type} mb-3 apt-bk-flex-row-8 ${feedbackMsg.type === 'success' ? 'apt-alert-success' : 'apt-alert-error'}`}>
               {feedbackMsg.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
               <span>{feedbackMsg.text}</span>
             </div>
@@ -370,18 +489,17 @@ export default function AppointmentBookingTab({
           <form onSubmit={handleBookingSubmit}>
             {/* THÔNG TIN BÉ CƯNG */}
             <div className="mb-3">
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+              <label className="apt-bk-text-8">
                 Bé cưng cần khám *
               </label>
 
               {pets.length > 0 ? (
                 <div>
-                  <div style={{ display: 'flex', gap: '8px' }}>
+                  <div className="apt-bk-flex-row-9">
                     <select
-                      className="clean-input-pill"
+                      className="clean-input-pill apt-bk-card-box-3"
                       value={selectedPetId}
                       onChange={(e) => setSelectedPetId(e.target.value)}
-                      style={{ flex: 1, padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
                     >
                       {pets.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -392,31 +510,29 @@ export default function AppointmentBookingTab({
                     </select>
                     <button
                       type="button"
-                      className="btn-filter-pill"
+                      className="btn-filter-pill apt-bk-block-2"
                       onClick={onOpenAddPetModal}
                       title="Thêm bé cưng mới vào hồ sơ"
-                      style={{ padding: '0 12px' }}
                     >
                       <Plus size={16} />
                     </button>
                   </div>
 
                   {selectedPetId === 'custom' && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '8px', marginTop: '8px' }}>
+                    <div className="apt-bk-grid-2">
                       <input
                         type="text"
-                        className="clean-input-pill"
+                        className="clean-input-pill apt-bk-card-box-4"
                         placeholder="Nhập tên bé cưng..."
                         value={customPetName}
                         onChange={(e) => setCustomPetName(e.target.value)}
-                        style={{ padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
+                       
                         required
                       />
                       <select
-                        className="clean-input-pill"
+                        className="clean-input-pill apt-bk-card-box-5"
                         value={customPetSpecies}
                         onChange={(e) => setCustomPetSpecies(e.target.value)}
-                        style={{ padding: '10px 12px', borderRadius: 'var(--radius-md)' }}
                       >
                         <option value="Chó 🐶">Chó 🐶</option>
                         <option value="Mèo 🐱">Mèo 🐱</option>
@@ -426,21 +542,20 @@ export default function AppointmentBookingTab({
                   )}
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '8px' }}>
+                <div className="apt-bk-grid-3">
                   <input
                     type="text"
-                    className="clean-input-pill"
+                    className="clean-input-pill apt-bk-card-box-4"
                     placeholder="Nhập tên bé cưng (ví dụ: Mochi, LuLu...)"
                     value={customPetName}
                     onChange={(e) => setCustomPetName(e.target.value)}
-                    style={{ padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
+                   
                     required
                   />
                   <select
-                    className="clean-input-pill"
+                    className="clean-input-pill apt-bk-card-box-5"
                     value={customPetSpecies}
                     onChange={(e) => setCustomPetSpecies(e.target.value)}
-                    style={{ padding: '10px 12px', borderRadius: 'var(--radius-md)' }}
                   >
                     <option value="Chó 🐶">Chó 🐶</option>
                     <option value="Mèo 🐱">Mèo 🐱</option>
@@ -450,16 +565,16 @@ export default function AppointmentBookingTab({
               )}
             </div>
 
-            {/* SỐ ĐIỆN THOẠI & NGÀY KHÁM (CHỈ ĐẶT HÔM NAY VÀ TƯƠNG LAI) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+            {/* SỐ ĐIỆN THOẠI & NGÀY KHÁM */}
+            <div className="apt-bk-grid-4">
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+                <label className="apt-bk-text-8">
                   Ngày hẹn khám (Từ hôm nay) *
                 </label>
                 <input
                   type="date"
                   min={todayStr}
-                  className="clean-input-pill"
+                  className="clean-input-pill apt-bk-card-box-6"
                   value={appointmentDate}
                   onChange={(e) => {
                     const val = e.target.value;
@@ -470,46 +585,46 @@ export default function AppointmentBookingTab({
                       });
                       return;
                     }
+                    setFeedbackMsg({ type: '', text: '' });
                     setAppointmentDate(val);
                   }}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
+                 
                   required
                 />
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>
-                  Được chọn ngày hiện tại hoặc các ngày tới
+                <span className="apt-bk-text-9">
+                  {appointmentDate === todayStr ? `Hôm nay (${todayStr}) — Khóa tự động các ca đã qua` : `Ngày hẹn: ${appointmentDate}`}
                 </span>
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+                <label className="apt-bk-text-8">
                   Số điện thoại người đưa khám *
                 </label>
                 <input
                   type="tel"
-                  className="clean-input-pill"
+                  className="clean-input-pill apt-bk-card-box-6"
                   placeholder="Nhập SĐT (10 số)..."
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
+                 
                   required
                 />
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>
+                <span className="apt-bk-text-9">
                   Để Bác sĩ gọi điện xác nhận & tư vấn
                 </span>
               </div>
             </div>
 
             {/* DỊCH VỤ KHÁM & BÁC SĨ */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1fr', gap: '12px', marginBottom: '14px' }}>
+            <div className="apt-bk-grid-5">
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+                <label className="apt-bk-text-8">
                   Dịch vụ khám da liễu *
                 </label>
                 <select
-                  className="clean-input-pill"
+                  className="clean-input-pill apt-bk-card-box-6"
                   value={serviceTitle}
                   onChange={(e) => setServiceTitle(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
                 >
                   {SERVICES.map((s, idx) => (
                     <option key={idx} value={s.title}>
@@ -520,135 +635,137 @@ export default function AppointmentBookingTab({
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+                <label className="apt-bk-text-8">
                   Bác sĩ chuyên khoa phụ trách *
                 </label>
                 <select
-                  className="clean-input-pill"
+                  className="clean-input-pill apt-bk-card-box-6"
                   value={doctorName}
                   onChange={(e) => setDoctorName(e.target.value)}
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: 'var(--radius-md)' }}
                 >
-                  <option value="BS. CKII Nguyễn Thị Mai Hương">🩺 BS. CKII Nguyễn Thị Mai Hương (Trưởng khoa)</option>
-                  <option value="BS. ThS Lê Hoàng Nam">🩺 BS. ThS Lê Hoàng Nam (Chuyên gia Ký sinh trùng)</option>
-                  <option value="Hội đồng Bác sĩ Da Liễu PawCare">🛡️ Hội đồng Bác sĩ Da Liễu Bệnh viện</option>
+                  {activeDoctors.map((doc) => (
+                    <option key={doc.id || doc.username || doc.full_name} value={doc.full_name}>
+                      🩺 {doc.full_name} ({doc.specialty || 'Chuyên khoa Da liễu'})
+                    </option>
+                  ))}
+                  <option value="Hội đồng Bác sĩ Da Liễu PawDerm">🛡️ Hội đồng Bác sĩ Da Liễu Bệnh viện PawDerm</option>
                 </select>
               </div>
             </div>
 
-            {/* 4 MỐC KHUNG GIỜ KHÁM (ĐẶT DƯỚI DỊCH VỤ VÀ BÁC SĨ) */}
+            {/* 4 MỐC KHUNG GIỜ KHÁM THÔNG MINH (KHÓA CA QUÁ GIỜ & TỰ ĐỘNG NHẢY CA KẾ TIẾP) */}
             <div className="mb-3">
-              <div className="flex-between mb-2">
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-main)', margin: 0 }}>
+              <div className="flex-between mb-2 flex-wrap gap-2">
+                <label className="apt-bk-text-10">
                   Khung giờ khám bệnh viện *
                 </label>
-                {loadingSlots && (
-                  <span style={{ fontSize: '11.5px', color: 'var(--primary-teal)' }}>
-                    Đang kiểm tra chỗ trống...
-                  </span>
-                )}
+                <span className={`apt-bk-flex-row-10 ${loadingSlots ? 'is-loading' : 'is-ready'}`}>
+                  <Clock size={12} />
+                  {loadingSlots
+                    ? 'Đang đồng bộ chỗ trống...'
+                    : appointmentDate === todayStr
+                      ? `Giờ hiện tại: ${currentTimeStr} • Tự động chọn ca gần nhất`
+                      : `Đặt trước cho ngày ${appointmentDate}`}
+                </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+              <div className="apt-bk-grid-6">
                 {TIME_SLOTS.map((slot) => {
                   const info = slotAvailability[slot];
                   const booked = info?.booked ?? 0;
                   const available = info?.available ?? MAX_SLOT_CAPACITY;
                   const isFull = info?.is_full ?? (booked >= MAX_SLOT_CAPACITY);
-                  const isSelected = appointmentTime === slot;
+                  const isPast = info?.is_past ?? isSlotPast(slot, appointmentDate, nowTick);
+                  const isDisabled = isFull || isPast;
+                  const isSelected = appointmentTime === slot && !isDisabled;
 
                   return (
                     <button
                       key={slot}
                       type="button"
-                      disabled={isFull}
-                      onClick={() => setAppointmentTime(slot)}
-                      style={{
-                        padding: '14px 16px',
-                        textAlign: 'center',
-                        borderRadius: '12px',
-                        border: isSelected ? '2.5px solid var(--primary-teal)' : '1.5px solid var(--border-subtle)',
-                        background: isFull
-                          ? '#f3f4f6'
-                          : isSelected
-                            ? 'var(--primary-teal-light)'
-                            : '#ffffff',
-                        color: isFull
-                          ? '#9ca3af'
-                          : isSelected
-                            ? 'var(--primary-teal-dark)'
-                            : 'var(--text-body)',
-                        cursor: isFull ? 'not-allowed' : 'pointer',
-                        opacity: isFull ? 0.55 : 1,
-                        transition: 'all 0.15s ease',
-                        boxShadow: isSelected ? '0 4px 12px rgba(42, 157, 143, 0.2)' : '0 1px 4px rgba(0,0,0,0.04)'
+                      disabled={isDisabled}
+                      onClick={() => {
+                        if (!isDisabled) {
+                          setAppointmentTime(slot);
+                          setFeedbackMsg({ type: '', text: '' });
+                        }
                       }}
+                      title={
+                        isPast
+                          ? `Khung giờ ${slot} đã qua giờ thực tế (${currentTimeStr}) nên không thể chọn`
+                          : isFull
+                            ? `Khung giờ ${slot} đã kín 12/12 chỗ`
+                            : `Chọn khung giờ khám ${slot}`
+                      }
+                      className={`apt-bk-card-box-7 ${isDisabled ? 'is-disabled' : ''} ${isPast ? 'is-past' : ''} ${isSelected ? 'is-selected' : ''}`}
                     >
-                      <div style={{
-                        fontSize: '16.5px',
-                        fontWeight: '800',
-                        marginBottom: '6px',
-                        letterSpacing: '0.3px',
-                        color: isFull ? '#9ca3af' : isSelected ? 'var(--primary-teal-dark)' : 'var(--text-main)'
-                      }}>
+                      <div className={`apt-bk-text-11 ${isPast ? 'is-past' : ''} ${isDisabled ? 'is-disabled' : isSelected ? 'is-selected' : ''}`}>
                         {slot}
                       </div>
 
-                      <div style={{
-                        fontSize: '13px',
-                        fontWeight: '700',
-                        color: isFull
-                          ? '#dc2626'
-                          : isSelected
-                            ? 'var(--primary-teal-dark)'
-                            : available <= 3
-                              ? '#d97706'
-                              : '#059669'
-                      }}>
-                        Còn {available}/12
+                      <div className={`apt-bk-flex-between-2 ${isPast ? 'sub-past' : isFull ? 'sub-full' : isSelected ? 'sub-selected' : available <= 3 ? 'sub-low' : 'sub-ok'}`}>
+                        {isPast ? (
+                          <>
+                            <Lock size={12} />
+                            <span>Đã qua giờ</span>
+                          </>
+                        ) : isFull ? (
+                          <span>🚫 Hết chỗ (12/12)</span>
+                        ) : isSelected ? (
+                          <span>✓ Đang chọn • Còn {available}/12 chỗ</span>
+                        ) : (
+                          <span>Còn {available}/12 chỗ</span>
+                        )}
                       </div>
                     </button>
                   );
                 })}
               </div>
+
+              {/* BANNER KHI TẤT CẢ 4 KHUNG GIỜ HÔM NAY ĐÃ QUA GIỜ (> 17:00) */}
+              {allSlotsPastToday && (
+                <div
+                  className="apt-bk-flex-between-3"
+                >
+                  <div className="apt-bk-text-12">
+                    ⏰ Hiện tại là <strong>{currentTimeStr}</strong> — Tất cả 4 khung giờ khám ngày hôm nay đã kết thúc.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppointmentDate(tomorrowStr);
+                      setAppointmentTime(TIME_SLOTS[0]);
+                      setFeedbackMsg({ type: '', text: '' });
+                    }}
+                    className="apt-bk-flex-row-11"
+                  >
+                    <Calendar size={13} />
+                    <span>Chuyển sang đặt Ngày mai ({tomorrowStr})</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* HỒ SƠ CHẨN ĐOÁN AI ĐÍNH KÈM GỬI BÁC SĨ */}
             {attachedAIDiagnosis && attachedAIDiagnosis.ai_disease_name && (
               <div
-                style={{
-                  background: 'linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%)',
-                  border: '1.5px solid #7dd3fc',
-                  borderRadius: '12px',
-                  padding: '12px 14px',
-                  marginBottom: '14px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '12px'
-                }}
+                className="apt-bk-flex-row-12"
               >
                 {attachedAIDiagnosis.ai_image_url && (
                   <img
                     src={attachedAIDiagnosis.ai_image_url}
                     alt="Ảnh bệnh tích AI đính kèm"
-                    style={{
-                      width: '54px',
-                      height: '54px',
-                      borderRadius: '10px',
-                      objectFit: 'cover',
-                      border: '2px solid #38bdf8',
-                      flexShrink: 0
-                    }}
+                    className="apt-bk-card-box-8"
                   />
                 )}
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '11.5px', fontWeight: '800', color: '#0369a1', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                <div className="apt-bk-block-3">
+                  <div className="apt-bk-flex-row-13">
                     <Sparkles size={13} />
                     <span>ĐÃ ĐÍNH KÈM HỒ SƠ QUÉT AI GỬI BÁC SĨ</span>
                   </div>
-                  <div style={{ fontSize: '13.5px', fontWeight: '800', color: '#0f172a', marginTop: '2px' }}>
+                  <div className="apt-bk-text-13">
                     {attachedAIDiagnosis.ai_disease_name}{' '}
-                    <span style={{ fontSize: '12px', color: '#0284c7' }}>
+                    <span className="apt-bk-text-14">
                       ({Math.round((attachedAIDiagnosis.ai_confidence <= 1 ? attachedAIDiagnosis.ai_confidence * 100 : attachedAIDiagnosis.ai_confidence) * 10) / 10}% tin cậy)
                     </span>
                   </div>
@@ -658,318 +775,183 @@ export default function AppointmentBookingTab({
 
             {/* Ô NHẬP MÔ TẢ & GHI CHÚ */}
             <div className="mb-4">
-              <label style={{ display: 'block', fontSize: '13px', fontWeight: '600', marginBottom: '6px', color: 'var(--text-main)' }}>
+              <label className="apt-bk-text-8">
                 Nội dung mô tả & Ghi chú gửi Bác sĩ khám sơ bộ
               </label>
               <textarea
                 rows={3}
-                className="clean-input-pill"
+                className="clean-input-pill apt-bk-card-box-9"
                 placeholder="Mô tả thêm tình trạng bé cưng (vị trí tổn thương, thời gian phát hiện, biểu hiện lạ...)"
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                style={{ width: '100%', padding: '12px 14px', borderRadius: 'var(--radius-md)', resize: 'vertical' }}
+               
               />
             </div>
 
             <button
               type="submit"
               id="btn-confirm-booking"
-              className="btn-primary-gradient"
-              disabled={submitting || (slotAvailability[appointmentTime]?.is_full)}
-              style={{
-                width: '100%',
-                padding: '13px 20px',
-                fontSize: '15px',
-                fontWeight: '700',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                gap: '8px',
-                cursor: (slotAvailability[appointmentTime]?.is_full) ? 'not-allowed' : 'pointer'
-              }}
+              className="btn-primary-gradient apt-bk-flex-between-4"
+              disabled={submitting || allSlotsPastToday || (slotAvailability[appointmentTime]?.is_full)}
+
             >
-              <CalendarCheck size={18} />
-              <span>{submitting ? 'Đang gửi yêu cầu đặt lịch...' : 'Xác Nhận Đặt Lịch Khám'}</span>
+              <QrCode size={18} />
+              <span>{submitting ? 'Đang khởi tạo mã VietQR & số STT...' : 'Đặt Lịch Khám & Nhận Mã VietQR'}</span>
             </button>
           </form>
         </div>
 
-        {/* CỘT PHẢI: LỊCH HẸN THỰC TẾ CỦA KHÁCH & KẾT QUẢ KHÁM SƠ BỘ TỪ BÁC SĨ */}
-        <div className="appointments-list-column">
-          <div className="flex-between mb-3">
-            <h3 style={{ fontSize: '17px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span>📋</span> Lịch Hẹn Khám Của Bạn ({appointments.length})
-            </h3>
-            <button
-              type="button"
-              className="btn-filter-pill"
-              onClick={loadAppointments}
-              style={{ fontSize: '12.5px', padding: '6px 12px' }}
+        {/* CỘT PHẢI: KHUNG QUÉT MÃ VIETQR GIỮ CHỖ & PHIẾU SỐ THỨ TỰ (STT) */}
+        <div className="qr-ticket-column">
+          {activePaymentAppointment ? (
+            <div
+              className={`card animate-fadeIn apt-bk-card-box-10 ${activePaymentAppointment.payment_status === 'paid' ? 'is-paid' : 'is-unpaid'}`}
             >
-              Làm mới
-            </button>
-          </div>
+              {/* HEADER PHIẾU QR */}
+              <div className="flex-between mb-3 flex-wrap gap-2 apt-bk-block-4">
+                <div className="apt-bk-flex-row-14">
+                  <QrCode size={20} className="apt-bk-text-5" />
+                  <div>
+                    <h3 className="apt-bk-text-15">
+                      Phiếu Bốc Số & Thanh Toán VietQR
+                    </h3>
+                    <span className="apt-bk-text-7">
+                      Mã lịch hẹn: <strong>#{activePaymentAppointment.id}</strong>
+                    </span>
+                  </div>
+                </div>
 
-          {loading ? (
-            <div className="card text-center p-4">
-              <div className="donut-spinner mx-auto mb-2" />
-              <p style={{ color: 'var(--text-muted)', fontSize: '13.5px' }}>Đang tải danh sách lịch khám...</p>
-            </div>
-          ) : appointments.length === 0 ? (
-            <div className="card text-center p-4" style={{ borderRadius: 'var(--radius-lg)' }}>
-              <div style={{ fontSize: '38px', marginBottom: '8px' }}>🐾🗓️</div>
-              <h4 style={{ fontSize: '15px', fontWeight: '700', marginBottom: '4px' }}>Chưa có lịch hẹn nào</h4>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
-                Bạn chưa đặt lịch hẹn khám nào. Hãy điền phiếu bên trái để đặt khám trực tiếp tại Bệnh viện Thú Y PawDerm ({HOSPITAL_INFO.address}).
-              </p>
+                <span className="apt-bk-card-box-11">
+                  🎟️ {activePaymentAppointment.queue_code || `STT-${String(activePaymentAppointment.queue_number || 1).padStart(2, '0')}`}
+                </span>
+              </div>
+
+              {/* THÔNG TIN TÓM TẮT CA ĐẶT */}
+              <div className="apt-bk-card-box-12">
+                <div className="apt-bk-flex-between-5">
+                  <span className="apt-bk-text-16">Bé thú cưng:</span>
+                  <strong>{activePaymentAppointment.pet_name} ({activePaymentAppointment.pet_species})</strong>
+                </div>
+                <div className="apt-bk-flex-between-5">
+                  <span className="apt-bk-text-16">Bác sĩ phụ trách:</span>
+                  <strong>{activePaymentAppointment.doctor_name || doctorName}</strong>
+                </div>
+                <div className="apt-bk-flex-between-5">
+                  <span className="apt-bk-text-16">Ngày & Ca khám:</span>
+                  <strong className="apt-bk-text-17">
+                    {activePaymentAppointment.appointment_date} ({activePaymentAppointment.appointment_time})
+                  </strong>
+                </div>
+                <div className="apt-bk-flex-between-6">
+                  <span className="apt-bk-text-16">Phí giữ chỗ khám:</span>
+                  <strong className="apt-bk-text-18">
+                    {(activePaymentAppointment.payment_amount || 200000).toLocaleString('vi-VN')} VNĐ
+                  </strong>
+                </div>
+              </div>
+
+              {/* HIỂN THỊ MÃ VIETQR HOẶC XÁC NHẬN ĐÃ THANH TOÁN */}
+              {activePaymentAppointment.payment_status === 'paid' ? (
+                <div className="apt-bk-card-box-13">
+                  <CheckCircle2 size={42} className="apt-bk-text-19" />
+                  <h4 className="apt-bk-text-20">
+                    Đã Thanh Toán & Giữ Chỗ Thành Công!
+                  </h4>
+                  <p className="apt-bk-text-21">
+                    Số thứ tự <strong>{activePaymentAppointment.queue_code}</strong> đã được chuyển thẳng vào màn hình trực của Bác sĩ. Bạn có thể theo dõi trạng thái gọi khám và kết quả Bác sĩ tại mục <strong>Lịch sử</strong>.
+                  </p>
+                </div>
+              ) : (
+                <div className="apt-bk-block-5">
+                  <div className="apt-bk-card-box-14">
+                    {activePaymentAppointment.payment_qr_url ? (
+                      <img
+                        src={activePaymentAppointment.payment_qr_url}
+                        alt="Mã thanh toán VietQR Bệnh viện PawDerm"
+                        className="apt-bk-size-box-1"
+                      />
+                    ) : (
+                      <div className="apt-bk-flex-between-7">
+                        <QrCode size={64} className="apt-bk-text-5" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="apt-bk-text-22">
+                    Nội dung CK tự động: <strong className="apt-bk-text-23">{activePaymentAppointment.payment_memo || `PAWDERM ${activePaymentAppointment.id}`}</strong>
+                  </div>
+
+                  <div className="apt-bk-flex-row-15">
+                    <button
+                      type="button"
+                      onClick={() => setShowPaymentModal(true)}
+                      className="btn-primary-gradient apt-bk-flex-between-8"
+                    >
+                      <QrCode size={16} />
+                      <span>Mở Cửa Sổ Quét QR Lớn & Đếm Ngược 10 Phút</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={simulatingQr}
+                      onClick={() => handleQuickSimulatePayment(activePaymentAppointment.id)}
+                      className="apt-bk-flex-between-9"
+                    >
+                      <Zap size={15} />
+                      <span>{simulatingQr ? 'Đang xác nhận thanh toán...' : '⚡ Xác Nhận Đã Quét QR (Mô Phỏng Nhanh)'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* NÚT CHUYỂN QUA TRANG LỊCH SỬ KHÁM */}
+              {onGoToHistory && (
+                <button
+                  type="button"
+                  onClick={() => onGoToHistory('appointments')}
+                  className="apt-bk-flex-between-10"
+                >
+                  <History size={16} />
+                  <span>Xem Lịch Sử Đặt Khám & Kết Quả Bác Sĩ</span>
+                  <ArrowRight size={15} />
+                </button>
+              )}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {appointments.map((apt) => (
-                <div
-                  key={apt.id}
-                  className="card appointment-item-card animate-fadeIn"
-                  style={{
-                    padding: '20px',
-                    borderRadius: 'var(--radius-lg)',
-                    border: apt.status === 'confirmed' ? '1.5px solid var(--primary-teal)' : '1px solid var(--border-subtle)',
-                    boxShadow: 'var(--shadow-sm)'
-                  }}
-                >
-                  {/* HEADER THẺ LỊCH HẸN & THANH TOÁN VIETQR */}
-                  <div className="flex-between mb-2 flex-wrap gap-2">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{
-                        padding: '4px 10px',
-                        borderRadius: '8px',
-                        fontSize: '12.5px',
-                        fontWeight: '900',
-                        background: '#eff6ff',
-                        color: '#1d4ed8',
-                        border: '1.5px solid #bfdbfe',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px'
-                      }}>
-                        🎟️ {apt.queue_code || `STT-${String(apt.queue_number || 1).padStart(2, '0')}`}
-                      </span>
-                      <span style={{ fontSize: '18px' }}>🐶</span>
-                      <strong>{apt.pet_name}</strong>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>({apt.pet_species})</span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                      {/* TRẠNG THÁI THANH TOÁN VIETQR */}
-                      {apt.payment_status === 'paid' ? (
-                        <span
-                          style={{
-                            padding: '3px 10px',
-                            borderRadius: '999px',
-                            fontSize: '11px',
-                            fontWeight: '700',
-                            background: '#ecfdf5',
-                            color: '#059669',
-                            border: '1px solid #a7f3d0',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                        >
-                          <CreditCard size={12} />
-                          <span>Đã thanh toán ({(apt.payment_amount || 200000).toLocaleString('vi-VN')}đ)</span>
-                        </span>
-                      ) : apt.payment_status === 'expired' ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivePaymentAppointment(apt);
-                            setShowPaymentModal(true);
-                          }}
-                          style={{
-                            padding: '3px 10px',
-                            borderRadius: '999px',
-                            fontSize: '11px',
-                            fontWeight: '700',
-                            background: '#fef2f2',
-                            color: '#dc2626',
-                            border: '1px solid #fecaca',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title="Bấm để tạo lại mã QR và gia hạn 10 phút"
-                        >
-                          <RefreshCw size={12} />
-                          <span>QR hết hạn (Tạo lại)</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivePaymentAppointment(apt);
-                            setShowPaymentModal(true);
-                          }}
-                          style={{
-                            padding: '3px 10px',
-                            borderRadius: '999px',
-                            fontSize: '11px',
-                            fontWeight: '700',
-                            background: '#fffbeb',
-                            color: '#d97706',
-                            border: '1px solid #fde68a',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title="Bấm để mở mã VietQR thanh toán 10 phút"
-                        >
-                          <QrCode size={12} />
-                          <span>Quét QR ({(apt.payment_amount || 200000).toLocaleString('vi-VN')}đ)</span>
-                        </button>
-                      )}
-
-                      {/* TRẠNG THÁI KHÁM BỆNH */}
-                      <span
-                        style={{
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          fontSize: '11px',
-                          fontWeight: '700',
-                          background: apt.status === 'confirmed' ? 'var(--primary-teal-light)' : apt.status === 'completed' ? 'var(--success-light)' : 'var(--warning-light)',
-                          color: apt.status === 'confirmed' ? 'var(--primary-teal-dark)' : apt.status === 'completed' ? 'var(--success)' : 'var(--warning)'
-                        }}
-                      >
-                        {apt.status === 'confirmed' ? '🩺 Đã khám sơ bộ' : apt.status === 'completed' ? '✅ Đã hoàn thành' : '⏳ Chờ Bác sĩ'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ fontSize: '13.5px', fontWeight: '600', color: 'var(--primary-orange-dark)', marginBottom: '6px' }}>
-                    {apt.service_title}
-                  </div>
-
-                  {apt.ai_disease_name && (
-                    <div style={{
-                      background: 'linear-gradient(135deg, rgba(2, 132, 199, 0.06) 0%, rgba(234, 88, 12, 0.05) 100%)',
-                      border: '1px solid #bae6fd',
-                      borderRadius: '8px',
-                      padding: '8px 10px',
-                      fontSize: '12px',
-                      marginBottom: '8px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}>
-                      {apt.ai_image_url ? (
-                        <img src={apt.ai_image_url} alt="Ảnh AI" style={{ width: '36px', height: '36px', borderRadius: '6px', objectFit: 'cover' }} />
-                      ) : (
-                        <span style={{ fontSize: '16px' }}>🔬</span>
-                      )}
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ color: '#0284c7', fontWeight: '800' }}>✓ Đã đính kèm kết quả quét AI: </span>
-                        <strong>{apt.ai_disease_name}</strong> {apt.ai_confidence > 0 ? `(${apt.ai_confidence}%)` : ''}
-                      </div>
-                    </div>
-                  )}
-
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '10px' }}>
-                    <div>📅 Ngày khám: <strong style={{ color: 'var(--text-main)' }}>{apt.appointment_date}</strong></div>
-                    <div>⏰ Khung giờ: <strong style={{ color: 'var(--text-main)' }}>{apt.appointment_time}</strong></div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      📍 Địa điểm: <span>{apt.hospital_address || HOSPITAL_INFO.address}</span>
-                    </div>
-                  </div>
-
-                  {apt.notes && (
-                    <div style={{
-                      background: 'var(--bg-subtle)',
-                      padding: '8px 12px',
-                      borderRadius: '8px',
-                      fontSize: '12.5px',
-                      color: 'var(--text-body)',
-                      marginBottom: '12px'
-                    }}>
-                      <strong>Mô tả của bạn:</strong> {apt.notes}
-                    </div>
-                  )}
-
-                  {/* KẾT QUẢ KHÁM SƠ BỘ CỦA BÁC SĨ (KHI BÁC SĨ ĐÃ TIẾP NHẬN) */}
-                  {apt.doctor_pre_diagnosis ? (
-                    <div
-                      className="doctor-pre-diagnosis-box animate-fadeIn"
-                      style={{
-                        background: 'linear-gradient(135deg, rgba(42, 157, 143, 0.12) 0%, rgba(14, 165, 233, 0.08) 100%)',
-                        border: '1.5px solid var(--primary-teal-border)',
-                        borderRadius: '12px',
-                        padding: '14px 16px',
-                        marginTop: '10px'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--primary-teal-dark)', fontWeight: '800', fontSize: '13px', marginBottom: '8px' }}>
-                        <Stethoscope size={16} />
-                        <span>KẾT QUẢ KHÁM SƠ BỘ & DỰ ĐOÁN TỪ BÁC SĨ</span>
-                      </div>
-
-                      <div style={{ marginBottom: '6px', fontSize: '13px' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>Chuyên gia phụ trách:</span>{' '}
-                        <strong>{apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</strong>
-                      </div>
-
-                      <div style={{ marginBottom: '6px', fontSize: '13px' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>Dự đoán bệnh sơ bộ:</span>{' '}
-                        <strong style={{ color: 'var(--primary-orange-dark)', fontSize: '14px' }}>
-                          🎯 {apt.doctor_pre_diagnosis}
-                        </strong>
-                      </div>
-
-                      <div style={{ marginBottom: '8px', fontSize: '12.5px' }}>
-                        <span style={{ color: 'var(--text-muted)' }}>Mức độ đánh giá:</span>{' '}
-                        <span className="badge-pill" style={{
-                          background: 'var(--warning-light)',
-                          color: 'var(--warning)',
-                          fontWeight: '700',
-                          padding: '2px 8px',
-                          borderRadius: '6px',
-                          fontSize: '11.5px'
-                        }}>
-                          {apt.severity_level || 'Cần theo dõi'}
-                        </span>
-                      </div>
-
-                      {apt.doctor_advice && (
-                        <div style={{
-                          background: '#ffffff',
-                          border: '1px dashed var(--primary-teal-border)',
-                          borderRadius: '8px',
-                          padding: '8px 12px',
-                          fontSize: '12.5px',
-                          color: 'var(--text-body)',
-                          lineHeight: '1.5'
-                        }}>
-                          <strong style={{ color: 'var(--primary-teal-dark)' }}>💡 Lời dặn trước khi đến viện:</strong>{' '}
-                          {apt.doctor_advice}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div style={{
-                      background: 'var(--bg-subtle)',
-                      borderRadius: '8px',
-                      padding: '10px 12px',
-                      fontSize: '12px',
-                      color: 'var(--text-muted)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px'
-                    }}>
-                      <Clock size={14} />
-                      <span>Bác sĩ đang tiếp nhận phiếu hẹn và sẽ gửi kết quả khám sơ bộ cho bạn...</span>
-                    </div>
-                  )}
+            <div className="card apt-bk-card-box-15">
+              <div className="apt-bk-flex-row-16">
+                <div className="apt-bk-flex-between-11">
+                  <QrCode size={22} />
                 </div>
-              ))}
+                <div>
+                  <h3 className="apt-bk-text-24">Cổng Cấp Số STT & VietQR Tự Động</h3>
+                  <span className="apt-bk-text-7">Mã QR giữ chỗ sẽ hiển thị tại đây ngay sau khi đặt lịch</span>
+                </div>
+              </div>
+
+              <div className="apt-bk-card-box-16">
+                <div className="apt-bk-block-6">
+                  <strong>1. Chọn ca khám khả dụng:</strong> Các khung giờ đã qua trong ngày sẽ tự động khóa và tự nhảy sang khung giờ gần nhất.
+                </div>
+                <div className="apt-bk-block-6">
+                  <strong>2. Quét mã VietQR trong 10 phút:</strong> Hệ thống tạo mã QR tự động kèm số tiền & nội dung chuyển khoản chuẩn.
+                </div>
+                <div>
+                  <strong>3. Theo dõi tại mục Lịch sử:</strong> Toàn bộ lịch sử đặt khám, trạng thái gọi số STT và kết quả Bác sĩ được lưu trữ tập trung tại trang <strong>Lịch sử</strong>.
+                </div>
+              </div>
+
+              {onGoToHistory && (
+                <button
+                  type="button"
+                  onClick={() => onGoToHistory('appointments')}
+                  className="apt-bk-flex-between-12"
+                >
+                  <History size={16} />
+                  <span>Mở Lịch Sử Đặt Khám Của Bạn ({appointments.length})</span>
+                  <ArrowRight size={15} />
+                </button>
+              )}
             </div>
           )}
         </div>

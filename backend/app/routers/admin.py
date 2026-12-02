@@ -4,10 +4,22 @@ PawDerm AI - Admin Management & Retrain Dataset Router
 
 from datetime import datetime
 from typing import Dict, Any
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, HTTPException, Query, Body, Depends
 from app.database.supabase_service import SupabaseService
+from app.services.active_learning_service import ActiveLearningService
+from app.services.email_otp import (
+    send_doctor_welcome_email,
+    send_doctor_notice_email,
+    send_custom_email,
+    is_valid_email
+)
+from app.core.security import require_roles
 
-router = APIRouter(prefix="/api/admin", tags=["Admin"])
+router = APIRouter(
+    prefix="/api/admin",
+    tags=["Admin"],
+    dependencies=[Depends(require_roles("admin"))]
+)
 
 
 @router.get("/users")
@@ -15,6 +27,108 @@ def get_admin_users():
     """Quản lý danh sách người dùng (Khách hàng & Bác sĩ)."""
     users = SupabaseService.get_admin_users()
     return {"success": True, "users": users}
+
+
+@router.post("/users")
+def create_admin_user(payload: Dict[str, Any] = Body(...)):
+    """
+    Cấp tài khoản mới do Quản trị viên thực hiện (Đặc biệt là cấp tài khoản Bác sĩ thú y).
+    Tùy chọn send_email=True: Tự động gửi thông tin tài khoản qua email cho Bác sĩ.
+    """
+    res = SupabaseService.create_admin_user(payload)
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Không thể tạo tài khoản"))
+    
+    created_user = res.get("user") or {}
+    email_result = None
+    email_target = (payload.get("email") or created_user.get("email") or "").strip()
+    
+    # Nếu Admin chọn gửi thông báo qua email
+    if payload.get("send_email") and email_target and is_valid_email(email_target):
+        try:
+            email_result = send_doctor_welcome_email(
+                to_email=email_target,
+                doctor_name=payload.get("full_name") or created_user.get("full_name") or payload.get("username"),
+                username=payload.get("username"),
+                password=payload.get("password") or "",
+                specialty=payload.get("specialty") or "",
+                clinic_name=payload.get("clinic_name") or ""
+            )
+        except Exception as e_mail:
+            email_result = {"success": False, "error": str(e_mail)}
+
+    email_note = ""
+    if email_result:
+        if email_result.get("success"):
+            email_note = f" (đã gửi thông tin tới {email_target})"
+        else:
+            email_note = f" (tuy nhiên chưa gửi email được: {email_result.get('error')})"
+
+    return {
+        "success": True,
+        "user": created_user,
+        "email_result": email_result,
+        "message": f"Đã cấp tài khoản '{payload.get('username')}' thành công{email_note}!"
+    }
+
+
+@router.post("/send-email-to-doctor")
+def send_email_to_doctor(payload: Dict[str, Any] = Body(...)):
+    """
+    Quản trị viên gửi email trực tiếp tới Bác sĩ thú y:
+    - Cấp lại / gửi thông tin đăng nhập
+    - Thông báo duyệt tài khoản / lịch trực / ca bệnh
+    - Soạn thư thông báo tùy chỉnh
+    """
+    to_email = (payload.get("email") or "").strip()
+    if not to_email or not is_valid_email(to_email):
+        raise HTTPException(status_code=400, detail="Địa chỉ email bác sĩ không hợp lệ hoặc bị để trống!")
+
+    doctor_name = (payload.get("doctor_name") or payload.get("full_name") or "Bác sĩ").strip()
+    subject = (payload.get("subject") or "Thông báo từ Ban Quản Trị PawDerm AI").strip()
+    message = (payload.get("message") or "").strip()
+    template_type = payload.get("template_type", "custom")
+
+    if template_type in ("welcome", "credentials"):
+        res = send_doctor_welcome_email(
+            to_email=to_email,
+            doctor_name=doctor_name,
+            username=payload.get("username") or "",
+            password=payload.get("password") or "",
+            specialty=payload.get("specialty") or "",
+            clinic_name=payload.get("clinic_name") or ""
+        )
+    else:
+        if not message:
+            raise HTTPException(status_code=400, detail="Vui lòng nhập nội dung thư gửi bác sĩ!")
+        res = send_doctor_notice_email(
+            to_email=to_email,
+            doctor_name=doctor_name,
+            subject=subject,
+            message_content=message
+        )
+
+    if not res.get("success"):
+        raise HTTPException(status_code=500, detail=res.get("error", "Lỗi gửi email tới bác sĩ"))
+
+    return {
+        "success": True,
+        "message": f"Đã gửi email thành công tới Bác sĩ ({to_email})!",
+        "details": res
+    }
+
+
+@router.put("/users/{user_id}")
+def update_admin_user(user_id: str, payload: Dict[str, Any] = Body(...)):
+    """Cập nhật vai trò (role), chuyên khoa, nơi công tác hoặc thông tin người dùng."""
+    res = SupabaseService.update_admin_user(user_id, payload)
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error", "Không thể cập nhật thông tin tài khoản"))
+    return {
+        "success": True,
+        "user": res.get("user"),
+        "message": "Đã cập nhật thông tin và phân quyền tài khoản thành công!"
+    }
 
 
 @router.put("/users/{user_id}/status")
@@ -96,8 +210,6 @@ def get_dashboard_metrics():
 # Active Learning & Auto-Retrain Pipeline Endpoints
 # ============================================================
 
-from app.services.active_learning_service import ActiveLearningService
-
 @router.get("/retrain/status")
 def get_retrain_status():
     """Lấy thông tin tiến độ, số mẫu hard samples và trạng thái huấn luyện hiện tại."""
@@ -118,4 +230,3 @@ def get_retrain_history():
     """Lấy lịch sử các phiên bản mô hình đã Retrain (mAP50, Precision, Recall)."""
     history = ActiveLearningService.get_history()
     return {"success": True, "history": history}
-

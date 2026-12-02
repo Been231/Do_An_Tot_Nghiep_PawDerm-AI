@@ -3,6 +3,7 @@ import { Camera, Upload, HelpCircle, X } from 'lucide-react';
 import DiagnosisResult from './DiagnosisResult';
 import LiveCameraModal from './LiveCameraModal';
 import CameraGuide from './CameraGuide';
+import '../../styles/diagnosisPortal.css';
 
 export default function DiagnosisTab({
   currentUser = null,
@@ -25,6 +26,8 @@ export default function DiagnosisTab({
   const [selectedSpecies, setSelectedSpecies] = useState('dog');
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showAiBoxes, setShowAiBoxes] = useState(true);
+  const aiBoxes = Array.isArray(diagnosisResult?.bounding_boxes) ? diagnosisResult.bounding_boxes : [];
 
   // Lọc danh sách thú cưng theo loài
   const filteredPets = pets.filter(p => {
@@ -122,26 +125,13 @@ export default function DiagnosisTab({
 
         {/* THẺ 2: PHÂN TÍCH HÌNH ẢNH AI */}
         <div className="card diag-image-card mt-3">
-          <div className="card-header-clean flex-between" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="card-header-clean flex-between dg-tab-flex-between-1">
             <h3 className="card-title-plain">Phân tích hình ảnh AI</h3>
             <button
               type="button"
-              className="btn-camera-guide-trigger"
+              className="btn-camera-guide-trigger dg-tab-flex-row-1"
               onClick={() => setShowGuideModal(true)}
               title="Xem hướng dẫn chụp ảnh đạt chuẩn y tế"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                fontSize: '12.5px',
-                fontWeight: '600',
-                color: 'var(--primary-teal)',
-                background: 'rgba(42, 157, 143, 0.08)',
-                border: '1px solid rgba(42, 157, 143, 0.25)',
-                padding: '4px 10px',
-                borderRadius: '9999px',
-                cursor: 'pointer'
-              }}
             >
               <HelpCircle size={14} />
               <span>Chuẩn chụp ảnh y tế</span>
@@ -154,7 +144,33 @@ export default function DiagnosisTab({
             onClick={() => fileInputRef.current?.click()}
           >
             {imagePreview ? (
-              <img src={imagePreview} alt="Tổn thương da" className="viewfinder-img" />
+              <div className="dg-tab-size-box-1">
+                <img src={imagePreview} alt="Tổn thương da" className="viewfinder-img" />
+                {showAiBoxes && aiBoxes.map((box, bIdx) => (
+                  <div
+                    key={bIdx}
+                    className="dg-tab-pos-layer-1" style={{ left: `${box.x_pct}%`, top: `${box.y_pct}%`, width: `${box.w_pct}%`, height: `${box.h_pct}%` }}
+                  >
+                    <span
+                      className="dg-tab-pos-layer-2"
+                    >
+                      🎯 YOLOv8: {box.label} ({box.confidence}%)
+                    </span>
+                  </div>
+                ))}
+                {aiBoxes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setShowAiBoxes(prev => !prev);
+                    }}
+                    className="dg-tab-pos-layer-3" style={{ background: showAiBoxes ? 'rgba(220, 38, 38, 0.92)' : 'rgba(15, 23, 42, 0.78)' }}
+                  >
+                    {showAiBoxes ? '🎯 Ẩn vùng AI khoanh' : '🎯 Hiện vùng AI khoanh'}
+                  </button>
+                )}
+              </div>
             ) : (
               <div className="viewfinder-demo-bg">
                 <div className="sample-lesion-sim"></div>
@@ -211,7 +227,7 @@ export default function DiagnosisTab({
             ref={fileInputRef} 
             onChange={handleImageChange} 
             accept="image/*" 
-            style={{ display: 'none' }} 
+            className="dg-tab-block-1" 
           />
 
           {/* MODAL CAMERA LIVE STREAMING */}
@@ -281,16 +297,16 @@ export default function DiagnosisTab({
       {/* MODAL HƯỚNG DẪN CĂN GÓC CHỤP ẢNH Y TẾ */}
       {showGuideModal && (
         <div className="auth-modal-overlay" onClick={() => setShowGuideModal(false)}>
-          <div className="card modal-dialog-box animate-fadeIn" style={{ maxWidth: '620px', width: '92%', padding: '24px', borderRadius: 'var(--radius-lg)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex-between mb-3" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div className="card modal-dialog-box animate-fadeIn dg-tab-card-box-1" onClick={(e) => e.stopPropagation()}>
+            <div className="flex-between mb-3 dg-tab-flex-between-1">
+              <h3 className="dg-tab-flex-row-2">
                 📸 Hướng Dẫn Căn Khung Chụp Chuẩn Y Tế
               </h3>
               <button
                 type="button"
                 onClick={() => setShowGuideModal(false)}
                 title="Đóng"
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}
+                className="dg-tab-card-box-2"
               >
                 <X size={20} />
               </button>
@@ -305,12 +321,11 @@ export default function DiagnosisTab({
               fileInputRef={fileInputRef}
             />
 
-            <div style={{ textAlign: 'right', marginTop: '16px' }}>
+            <div className="dg-tab-block-2">
               <button
                 type="button"
-                className="btn-terracotta-full"
+                className="btn-terracotta-full dg-tab-block-3"
                 onClick={() => setShowGuideModal(false)}
-                style={{ padding: '8px 20px', width: 'auto', display: 'inline-block' }}
               >
                 Đã hiểu & Quay lại chụp ảnh
               </button>

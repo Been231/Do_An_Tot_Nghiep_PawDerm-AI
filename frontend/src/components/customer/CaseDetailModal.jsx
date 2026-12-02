@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { X, Calendar, Stethoscope, Activity, ClipboardList, PawPrint, Sparkles } from 'lucide-react';
 import ExportPdfButton from '../common/ExportPdfButton';
 import '../../styles/profileHistory.css';
+import '../../styles/diagnosisPortal.css';
 
 const fmtDateTime = (iso) =>
   iso
@@ -73,8 +74,8 @@ export default function CaseDetailModal({ record, onClose }) {
             <h2 className="cd-title">{record.disease_name_vi || 'Chưa xác định'}</h2>
             {record.disease_name_en && <div className="cd-subtitle">{record.disease_name_en}</div>}
 
-            <div className="cd-badges" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <div className="cd-badges cs-md-flex-between-1">
+              <div className="cs-md-flex-row-1">
                 <ReviewBadge rec={record} />
                 {record.severity && <span className={`cd-severity ${record.severity_badge || ''}`}>Mức độ: {record.severity}</span>}
               </div>

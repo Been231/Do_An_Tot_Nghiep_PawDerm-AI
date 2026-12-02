@@ -7,9 +7,11 @@ Quản lý lịch hẹn khám bệnh tại Bệnh viện Thú Y PawDerm:
 - Quản trị viên (Admin) theo dõi giao dịch & doanh thu viện
 """
 
+import re
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Query, Body
+from fastapi import APIRouter, HTTPException, Query, Body, Depends
 from app.services.appointment_service import AppointmentService
+from app.core.security import require_roles
 
 router = APIRouter(prefix="/api/appointments", tags=["Appointments"])
 
@@ -21,7 +23,7 @@ def get_my_appointments(user_id: Optional[str] = Query(None)):
     return {"success": True, "appointments": appointments}
 
 
-@router.get("/doctor")
+@router.get("/doctor", dependencies=[Depends(require_roles("doctor", "admin"))])
 def get_doctor_appointments(
     date: Optional[str] = Query(None),
     time_slot: Optional[str] = Query(None),
@@ -36,7 +38,7 @@ def get_doctor_appointments(
     return {"success": True, "appointments": appointments, "summary": summary}
 
 
-@router.post("/{appointment_id}/call-patient")
+@router.post("/{appointment_id}/call-patient", dependencies=[Depends(require_roles("doctor", "admin"))])
 def call_patient(appointment_id: str):
     """Bác sĩ gọi bệnh nhân vào phòng khám (chuyển sang trạng thái in_progress)."""
     updated = AppointmentService.call_patient(appointment_id)
@@ -49,7 +51,7 @@ def call_patient(appointment_id: str):
     }
 
 
-@router.get("/admin/transactions")
+@router.get("/admin/transactions", dependencies=[Depends(require_roles("admin"))])
 def get_admin_transactions():
     """Quản trị viên (Admin) xem danh sách giao dịch VietQR và thống kê doanh thu viện."""
     summary = AppointmentService.get_admin_transactions()
@@ -80,8 +82,15 @@ def create_appointment(payload: Dict[str, Any] = Body(...)):
     """Khách hàng gửi yêu cầu đặt lịch khám tại Bệnh viện PawDerm và nhận mã thanh toán VietQR."""
     if not payload.get("pet_name"):
         raise HTTPException(status_code=400, detail="Vui lòng cung cấp tên thú cưng cần khám!")
-    if not payload.get("phone"):
+    phone_raw = str(payload.get("phone") or "").strip().replace(" ", "").replace(".", "").replace("-", "")
+    if not phone_raw:
         raise HTTPException(status_code=400, detail="Vui lòng cung cấp số điện thoại liên hệ!")
+    if not re.match(r"^(0[35789][0-9]{8}|(\+84)[35789][0-9]{8})$", phone_raw):
+        raise HTTPException(
+            status_code=400,
+            detail="Số điện thoại không hợp lệ! Vui lòng nhập đúng 10 chữ số chuẩn di động Việt Nam (đầu 03, 05, 07, 08, 09)."
+        )
+    payload["phone"] = phone_raw
 
     try:
         created = AppointmentService.create_appointment(payload)
@@ -135,7 +144,7 @@ def simulate_payment(appointment_id: str):
     }
 
 
-@router.post("/{appointment_id}/confirm-payment")
+@router.post("/{appointment_id}/confirm-payment", dependencies=[Depends(require_roles("admin", "doctor"))])
 def confirm_payment(appointment_id: str, payload: Dict[str, Any] = Body(default={})):
     """Xác nhận thanh toán tự động (Webhook từ ngân hàng hoặc xác nhận từ Admin)."""
     method = payload.get("payment_method", "VietQR Online")
@@ -149,7 +158,7 @@ def confirm_payment(appointment_id: str, payload: Dict[str, Any] = Body(default=
     }
 
 
-@router.put("/{appointment_id}/pre-diagnose")
+@router.put("/{appointment_id}/pre-diagnose", dependencies=[Depends(require_roles("doctor", "admin"))])
 def submit_pre_diagnosis(appointment_id: str, payload: Dict[str, Any] = Body(...)):
     """
     Bác sĩ thực hiện khám sơ bộ, đưa ra dự đoán bệnh và hướng dẫn cho khách hàng.
@@ -165,9 +174,18 @@ def submit_pre_diagnosis(appointment_id: str, payload: Dict[str, Any] = Body(...
 
 
 @router.put("/{appointment_id}/status")
-def update_appointment_status(appointment_id: str, payload: Dict[str, Any] = Body(...)):
+def update_appointment_status(
+    appointment_id: str,
+    payload: Dict[str, Any] = Body(...),
+    caller: Dict[str, Any] = Depends(require_roles("customer", "doctor", "admin"))
+):
     """Cập nhật trạng thái lịch hẹn (confirmed | completed | cancelled)."""
     new_status = payload.get("status", "completed")
+    if caller.get("role") == "customer" and new_status != "cancelled":
+        raise HTTPException(
+            status_code=403,
+            detail="Khách hàng chỉ có quyền hủy lịch hẹn ('cancelled'), không được tự ý duyệt hoàn tất ca khám!"
+        )
     success = AppointmentService.update_status(appointment_id, new_status)
     if not success:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")

@@ -26,8 +26,8 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Any
 
-# Quy tắc tên Gmail: 6-30 ký tự gồm chữ, số, dấu chấm (cho phép thêm alias "+...")
-GMAIL_REGEX = re.compile(r"^[a-z0-9][a-z0-9.]{5,29}(\+[a-z0-9._-]+)?@gmail\.com$")
+# Quy tắc kiểm tra email hợp lệ (chấp nhận mọi tên miền: @dau.edu.vn, @gmail.com, @outlook.com, v.v.)
+EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 
 OTP_TTL_SECONDS = 5 * 60          # Mã OTP hết hạn sau 5 phút
 RESEND_COOLDOWN_SECONDS = 60      # Phải chờ 60 giây mới được gửi lại
@@ -44,7 +44,11 @@ def normalize_email(email: str) -> str:
 
 
 def is_valid_gmail(email: str) -> bool:
-    return bool(GMAIL_REGEX.match(normalize_email(email)))
+    return bool(EMAIL_REGEX.match(normalize_email(email)))
+
+
+def is_valid_email(email: str) -> bool:
+    return bool(EMAIL_REGEX.match(normalize_email(email)))
 
 
 from pathlib import Path
@@ -108,10 +112,10 @@ def _send_via_smtp(to_email: str, code: str) -> None:
 
 
 def send_otp(email: str) -> Dict[str, Any]:
-    """Sinh và gửi mã OTP tới Gmail. Trả về dict {success, message|error, ...}."""
+    """Sinh và gửi mã OTP tới Email. Trả về dict {success, message|error, ...}."""
     email = normalize_email(email)
-    if not is_valid_gmail(email):
-        return {"success": False, "error": "Địa chỉ Gmail không hợp lệ! (ví dụ: tenban@gmail.com)"}
+    if not is_valid_email(email):
+        return {"success": False, "error": "Địa chỉ Email không hợp lệ! (ví dụ: tenban@dau.edu.vn hoặc tenban@gmail.com)"}
 
     now = time.time()
     with _lock:
@@ -126,13 +130,13 @@ def send_otp(email: str) -> Dict[str, Any]:
         try:
             _send_via_smtp(email, code)
         except smtplib.SMTPRecipientsRefused:
-            return {"success": False, "error": "Google phản hồi: địa chỉ Gmail này không tồn tại trên Google!"}
+            return {"success": False, "error": "Máy chủ thư phản hồi: địa chỉ email này không tồn tại!"}
         except smtplib.SMTPResponseException as e_resp:
             err_msg = str(e_resp)
             if e_resp.smtp_code == 550 or "5.1.1" in err_msg or "does not exist" in err_msg.lower():
-                return {"success": False, "error": "Google phản hồi: địa chỉ Gmail này không tồn tại trên Google!"}
+                return {"success": False, "error": "Máy chủ thư phản hồi: địa chỉ email này không tồn tại!"}
             print(f"[SMTP ERROR] Code {e_resp.smtp_code}: {err_msg}")
-            return {"success": False, "error": "Lỗi từ máy chủ Google khi gửi email."}
+            return {"success": False, "error": "Lỗi từ máy chủ gửi email."}
         except smtplib.SMTPAuthenticationError:
             print("[SMTP ERROR] Sai SMTP_EMAIL hoac SMTP_APP_PASSWORD trong .env")
             return {"success": False, "error": "Máy chủ email chưa được cấu hình đúng. Vui lòng liên hệ quản trị viên."}
@@ -212,3 +216,143 @@ def peek_verification_token(email: str, token: str) -> bool:
     with _lock:
         entry = _token_store.get(token or "")
         return bool(entry and entry["email"] == email and time.time() <= entry["expires"])
+
+
+def send_custom_email(
+    to_email: str,
+    subject: str,
+    html_content: str,
+    plain_content: str = ""
+) -> Dict[str, Any]:
+    """Gửi email tùy biến (HTML & Plain text) qua SMTP Google tới bất kỳ địa chỉ email nào."""
+    to_email = normalize_email(to_email)
+    if not is_valid_email(to_email):
+        return {"success": False, "error": f"Địa chỉ email '{to_email}' không hợp lệ!"}
+
+    _load_env_if_needed()
+    if not _smtp_configured():
+        print(f"\n[DEV MODE - CUSTOM EMAIL]: Gửi tới {to_email} | Tiêu đề: {subject}\n{plain_content or html_content}\n")
+        return {"success": True, "message": f"Chế độ DEV: Email đã được ghi nhận tới {to_email}", "dev_mode": True}
+
+    sender = os.getenv("SMTP_EMAIL", "").strip()
+    app_password = os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = f"PawDerm AI <{sender}>"
+    msg["To"] = to_email
+
+    if plain_content:
+        msg.attach(MIMEText(plain_content, "plain", "utf-8"))
+    msg.attach(MIMEText(html_content, "html", "utf-8"))
+
+    context = ssl.create_default_context()
+    try:
+        server = smtplib.SMTP("smtp.gmail.com", 587, timeout=15)
+        server.ehlo()
+        server.starttls(context=context)
+        server.ehlo()
+        server.login(sender, app_password)
+        server.sendmail(sender, [to_email], msg.as_string())
+        server.quit()
+        return {"success": True, "message": f"Đã gửi email thành công tới {to_email}!", "dev_mode": False}
+    except Exception as e1:
+        try:
+            with smtplib.SMTP_SSL("smtp.gmail.com", 465, context=context, timeout=15) as server:
+                server.login(sender, app_password)
+                server.sendmail(sender, [to_email], msg.as_string())
+            return {"success": True, "message": f"Đã gửi email thành công tới {to_email}!", "dev_mode": False}
+        except Exception as e2:
+            print(f"[SMTP ERROR] Không thể gửi email: {e2}")
+            return {"success": False, "error": f"Lỗi gửi email: {str(e2)}"}
+
+
+def send_doctor_welcome_email(
+    to_email: str,
+    doctor_name: str,
+    username: str,
+    password: str = "",
+    specialty: str = "Da liễu & Ký sinh trùng thú y",
+    clinic_name: str = "Bệnh viện Thú Y PawDerm Đà Nẵng",
+    login_url: str = "http://localhost:5173"
+) -> Dict[str, Any]:
+    """Gửi thư chào mừng & thông tin tài khoản khi Quản trị viên cấp quyền cho Bác sĩ."""
+    subject = f"🩺 [PawDerm AI] Thông báo cấp tài khoản Bác sĩ Thú Y: {doctor_name}"
+    
+    pw_html = f"""
+      <div style="background:#fff;border-radius:10px;padding:14px 18px;margin:16px 0;border-left:4px solid #ea580c;box-shadow:0 1px 3px rgba(0,0,0,0.05)">
+        <p style="margin:6px 0"><strong>Tên đăng nhập:</strong> <code style="color:#ea580c;font-size:15px;background:#fef3c7;padding:2px 8px;border-radius:4px">@{username}</code></p>
+        <p style="margin:6px 0"><strong>Mật khẩu khởi tạo:</strong> <code style="background:#f1f5f9;padding:2px 8px;border-radius:4px;font-size:15px;font-weight:bold">{password if password else '(Giữ nguyên mật khẩu hiện tại)'}</code></p>
+        <p style="margin:6px 0"><strong>Chuyên khoa:</strong> {specialty or 'Da liễu & Ký sinh trùng thú y'}</p>
+        <p style="margin:6px 0"><strong>Đơn vị công tác:</strong> {clinic_name or 'Bệnh viện Thú Y PawDerm Đà Nẵng'}</p>
+      </div>
+    """
+    
+    html = f"""
+    <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:auto;padding:28px;
+                border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;color:#1e293b">
+      <div style="text-align:center;margin-bottom:20px">
+        <h2 style="color:#ea580c;margin:0">🐾 PAWDERM AI CLINICAL PORTAL</h2>
+        <p style="color:#64748b;font-size:14px;margin:4px 0">Hệ Thống Chẩn Đoán & Quản Lý Bệnh Ngoài Da Thú Cưng</p>
+      </div>
+      
+      <p>Kính gửi <strong>{doctor_name}</strong>,</p>
+      <p>Ban Quản Trị hệ thống <strong>PawDerm AI</strong> trân trọng thông báo tài khoản Bác sĩ chuyên khoa của Quý Bác sĩ đã được cấp và kích hoạt thành công trên cổng hội chẩn y khoa.</p>
+      
+      {pw_html}
+      
+      <div style="text-align:center;margin:24px 0">
+        <a href="{login_url}" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 28px;border-radius:30px;font-size:15px;box-shadow:0 4px 6px -1px rgba(234,88,12,0.3)">
+          Truy Cập Cổng Hội Chẩn Bác Sĩ ➔
+        </a>
+      </div>
+      
+      <p style="font-size:13px;color:#64748b;line-height:1.5">
+        * Vì lý do an toàn bảo mật, Quý Bác sĩ vui lòng đăng nhập và có thể đổi lại mật khẩu tại giao diện hệ thống.
+      </p>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0" />
+      <p style="font-size:12px;color:#94a3b8;text-align:center">
+        Email tự động từ Hệ thống PawDerm AI - Đại học Kiến trúc Đà Nẵng (DAU).
+      </p>
+    </div>
+    """
+    plain = f"Tài khoản Bác sĩ PawDerm AI:\nTên đăng nhập: @{username}\nMật khẩu: {password}\nTruy cập: {login_url}"
+    return send_custom_email(to_email, subject, html, plain)
+
+
+def send_doctor_notice_email(
+    to_email: str,
+    doctor_name: str,
+    subject: str,
+    message_content: str
+) -> Dict[str, Any]:
+    """Gửi thông báo / thông điệp tùy chỉnh từ Admin tới Bác sĩ."""
+    full_subject = f"[PawDerm AI] {subject}"
+    html = f"""
+    <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:560px;margin:auto;padding:28px;
+                border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;color:#1e293b">
+      <div style="text-align:center;margin-bottom:20px">
+        <h2 style="color:#ea580c;margin:0">🐾 PAWDERM AI CLINICAL PORTAL</h2>
+        <p style="color:#64748b;font-size:14px;margin:4px 0">Thông Báo Từ Ban Quản Trị Hệ Thống</p>
+      </div>
+      
+      <p>Kính gửi <strong>{doctor_name}</strong>,</p>
+      
+      <div style="background:#ffffff;border-radius:12px;padding:20px;margin:16px 0;border:1px solid #e2e8f0;line-height:1.6;font-size:14px">
+        {message_content.replace(chr(10), '<br />')}
+      </div>
+      
+      <div style="text-align:center;margin:20px 0">
+        <a href="http://localhost:5173" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:bold;padding:10px 24px;border-radius:24px;font-size:14px">
+          Mở Cổng Quản Lý PawDerm AI
+        </a>
+      </div>
+      
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0" />
+      <p style="font-size:12px;color:#94a3b8;text-align:center">
+        Email từ Ban Quản Trị PawDerm AI - Mọi ý kiến phản hồi xin gửi về email này.
+      </p>
+    </div>
+    """
+    return send_custom_email(to_email, full_subject, html, message_content)
+
