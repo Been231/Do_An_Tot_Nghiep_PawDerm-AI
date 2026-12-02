@@ -83,12 +83,13 @@ async def run_diagnosis(
         }
         saved = SupabaseService.save_diagnosis_record(record_payload)
 
-        return {
+        response_payload = {
             "success": True,
             "pet": pet_data,
             "diagnosis": ai_result,
-            "record": saved.get("record", {})
+            "record": saved.get("record", {}) if isinstance(saved, dict) else {}
         }
+        return json.loads(json.dumps(response_payload, default=str))
 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Lỗi phân tích AI: {str(e)}")

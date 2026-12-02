@@ -38,7 +38,7 @@ def get_onnx_session():
         return None
     if _onnx_session is None:
         try:
-            import onnxruntime as ort
+            import onnxruntime as ort  # type: ignore
             opts = ort.SessionOptions()
             opts.intra_op_num_threads = 2
             opts.inter_op_num_threads = 1
