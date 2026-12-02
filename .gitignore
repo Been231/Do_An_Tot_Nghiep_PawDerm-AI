@@ -38,10 +38,11 @@ venv/
 env/
 .venv/
 
-# Trọng số mô hình AI & Checkpoint lớn (KHÔNG commit!)
+# Trọng số mô hình AI & Checkpoint lớn (chỉ giữ lại models/best.pt để deploy)
 *.pt
 *.onnx
 models/*.pt
+!models/best.pt
 models/*.onnx
 runs/
 
