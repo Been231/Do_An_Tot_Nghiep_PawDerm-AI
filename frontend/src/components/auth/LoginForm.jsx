@@ -25,26 +25,6 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
     }
   }, [registrationNotice]);
 
-  // Đăng nhập nhanh 1 chạm cho Hội đồng chấm đồ án
-  const handleQuickLogin = async (targetUsername) => {
-    setUsername(targetUsername);
-    setPassword('123');
-    setLoading(true);
-    setError('');
-    setNotice('');
-    try {
-      const res = await authService.login(targetUsername, '123');
-      if (res.user) {
-        localStorage.setItem('pawderm_user', JSON.stringify(res.user));
-        if (onLoginSuccess) onLoginSuccess(res.user);
-      }
-    } catch (err) {
-      setError(err.message || 'Lỗi đăng nhập');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Đăng nhập chuẩn form
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -101,7 +81,7 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
           <input
             type="text"
             className="clean-input-pill"
-            placeholder="Tên đăng nhập hoặc Gmail"
+            placeholder="Tên đăng nhập hoặc Email"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             required
@@ -168,36 +148,6 @@ export default function LoginForm({ onLoginSuccess, onSwitchToRegister, onSwitch
             Đăng ký ngay
           </button>
         </div>
-
-        {/* NÚT THỬ NGHIỆM NHANH CHO HỘI ĐỒNG (ADMIN, BÁC SĨ, CHỦ NUÔI) */}
-        {!window.__HIDE_QUICK_LOGIN__ && (
-        <div className="quick-roles-tray">
-          <button 
-            type="button" 
-            className="btn-tray-pill admin" 
-            onClick={() => handleQuickLogin('admin')}
-            title="Đăng nhập tài khoản Quản trị viên"
-          >
-            Admin
-          </button>
-          <button 
-            type="button" 
-            className="btn-tray-pill doctor" 
-            onClick={() => handleQuickLogin('bacsi')}
-            title="Đăng nhập tài khoản Bác sĩ thú y"
-          >
-            Bác sĩ thú y
-          </button>
-          <button 
-            type="button" 
-            className="btn-tray-pill customer" 
-            onClick={() => handleQuickLogin('khachhang')}
-            title="Đăng nhập tài khoản Chủ nuôi thú cưng"
-          >
-            Chủ nuôi
-          </button>
-        </div>
-        )}
       </form>
     </div>
   );
