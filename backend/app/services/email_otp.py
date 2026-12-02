@@ -62,35 +62,53 @@ def _load_env_if_needed():
             load_dotenv(env_file, override=True)
 
 def _brevo_configured() -> bool:
+    """True nếu đã cấu hình Gmail API (OAuth2) - gửi qua HTTPS 443, không bị Railway chặn."""
     _load_env_if_needed()
-    return bool(os.getenv("BREVO_API_KEY") and os.getenv("SMTP_EMAIL"))
+    return bool(os.getenv("GMAIL_CLIENT_ID") and os.getenv("GMAIL_CLIENT_SECRET")
+                and os.getenv("GMAIL_REFRESH_TOKEN") and os.getenv("SMTP_EMAIL"))
 
 
 def _send_via_brevo(to_email: str, subject: str, html: str, text: str = "") -> None:
-    """Gửi email qua Brevo HTTPS API (cổng 443) - dùng khi host chặn SMTP (vd: Railway)."""
+    """Gửi email qua Gmail API chính chủ Google (HTTPS) bằng refresh token OAuth2."""
+    import base64
     import json as _json
+    import urllib.parse
     import urllib.request
-    payload = {
-        "sender": {"name": "PawDerm AI", "email": os.getenv("SMTP_EMAIL", "").strip()},
-        "to": [{"email": to_email}],
-        "subject": subject,
-        "htmlContent": html,
-    }
-    if text:
-        payload["textContent"] = text
-    req = urllib.request.Request(
-        "https://api.brevo.com/v3/smtp/email",
-        data=_json.dumps(payload).encode("utf-8"),
-        headers={"api-key": os.getenv("BREVO_API_KEY", "").strip(),
-                 "Content-Type": "application/json", "Accept": "application/json"},
-        method="POST",
-    )
+    import urllib.error
+    # 1) Đổi refresh token lấy access token
+    tok_req = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=urllib.parse.urlencode({
+            "client_id": os.getenv("GMAIL_CLIENT_ID", "").strip(),
+            "client_secret": os.getenv("GMAIL_CLIENT_SECRET", "").strip(),
+            "refresh_token": os.getenv("GMAIL_REFRESH_TOKEN", "").strip(),
+            "grant_type": "refresh_token",
+        }).encode(), method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(tok_req, timeout=20) as r:
+            access_token = _json.loads(r.read())["access_token"]
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"Gmail OAuth HTTP {e.code}: {e.read().decode('utf-8', 'ignore')}")
+    # 2) Tạo MIME và gửi
+    sender = os.getenv("SMTP_EMAIL", "").strip()
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = subject
+    msg["From"] = f"PawDerm AI <{sender}>"
+    msg["To"] = to_email
+    if text:
+        msg.attach(MIMEText(text, "plain", "utf-8"))
+    msg.attach(MIMEText(html, "html", "utf-8"))
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    send_req = urllib.request.Request(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+        data=_json.dumps({"raw": raw}).encode(),
+        headers={"Authorization": f"Bearer {access_token}", "Content-Type": "application/json"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(send_req, timeout=20) as r:
             r.read()
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"Brevo HTTP {e.code}: {e.read().decode('utf-8', 'ignore')}")
-
+        raise RuntimeError(f"Gmail API HTTP {e.code}: {e.read().decode('utf-8', 'ignore')}")
 
 def _smtp_configured() -> bool:
     _load_env_if_needed()
@@ -274,7 +292,7 @@ def send_custom_email(
             _send_via_brevo(to_email, subject, html_content, plain_content)
             return {"success": True, "message": f"Đã gửi email thành công tới {to_email}!", "dev_mode": False}
         except Exception as e:
-            print(f"[BREVO ERROR] {e}")
+            print(f"[GMAIL API ERROR] {e}")
             return {"success": False, "error": f"Lỗi gửi email: {e}"}
 
     sender = os.getenv("SMTP_EMAIL", "").strip()
