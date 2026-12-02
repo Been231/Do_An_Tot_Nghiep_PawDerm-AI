@@ -128,14 +128,14 @@ def run_onnx_yolov8(img: Image.Image, conf_thresh: float = 0.40):
 
     results = []
     for idx in keep[:5]:
-        bx1, by1, bx2, by2 = boxes_xyxy[idx]
+        bx1, by1, bx2, by2 = [float(v) for v in boxes_xyxy[idx]]
         results.append({
             "cls_name": ONNX_CLASS_NAMES.get(int(cls_ids[idx]), "khoe_manh"),
             "conf": float(confs[idx]),
-            "x_pct": round(max(2.0, (bx1 / orig_w) * 100.0), 1),
-            "y_pct": round(max(2.0, (by1 / orig_h) * 100.0), 1),
-            "w_pct": round(min(96.0, ((bx2 - bx1) / orig_w) * 100.0), 1),
-            "h_pct": round(min(96.0, ((by2 - by1) / orig_h) * 100.0), 1),
+            "x_pct": float(round(max(2.0, (bx1 / orig_w) * 100.0), 1)),
+            "y_pct": float(round(max(2.0, (by1 / orig_h) * 100.0), 1)),
+            "w_pct": float(round(min(96.0, ((bx2 - bx1) / orig_w) * 100.0), 1)),
+            "h_pct": float(round(min(96.0, ((by2 - by1) / orig_h) * 100.0), 1)),
         })
     return results
 
