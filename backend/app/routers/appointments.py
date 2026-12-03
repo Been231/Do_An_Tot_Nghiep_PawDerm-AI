@@ -58,6 +58,15 @@ def get_admin_transactions():
     return {"success": True, **summary}
 
 
+@router.delete("/admin/transactions/{appointment_id}", dependencies=[Depends(require_roles("admin"))])
+def delete_admin_transaction(appointment_id: str):
+    """Quản trị viên xóa một bản ghi giao dịch / lịch hẹn VietQR."""
+    deleted = AppointmentService.delete_appointment(appointment_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Không tìm thấy giao dịch lịch hẹn để xóa!")
+    return {"success": True, "message": f"Đã xóa giao dịch lịch hẹn #{appointment_id} thành công."}
+
+
 @router.get("/slot-availability")
 def get_slot_availability(date: Optional[str] = Query(None)):
     """Kiểm tra tình trạng số người đã đặt và chỗ còn lại cho 4 khung giờ khám trong ngày."""

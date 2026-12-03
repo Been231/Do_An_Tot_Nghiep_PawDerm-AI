@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
-  CreditCard, TrendingUp, CheckCircle2, Clock, AlertTriangle,
-  RefreshCw, Search, ShieldCheck, Zap, ArrowUpRight, DollarSign,
-  Calendar, Eye, FileText, Printer, X, Download
+  CreditCard, CheckCircle2, Clock, AlertTriangle,
+  RefreshCw, Search, ShieldCheck, Building2, Wallet,
+  Calendar, Eye, Printer, X, Download, Trash2, Check
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/adminPortal.css';
@@ -11,6 +11,7 @@ export default function AdminPaymentsTab() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'paid' | 'pending_payment' | 'expired'
+  const [dateFilter, setDateFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoading, setActionLoading] = useState(null);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
@@ -32,16 +33,51 @@ export default function AdminPaymentsTab() {
   };
 
   const handleSimulatePayment = async (aptId) => {
+    if (!window.confirm(`Xác nhận đã nhận chuyển khoản VietQR cho lịch hẹn #${aptId}?`)) return;
     setActionLoading(aptId);
     try {
       await appointmentService.simulatePayment(aptId);
       await loadTransactions();
-      alert(`⚡ Đã xác nhận thanh toán thành công cho lịch hẹn #${aptId}!`);
+      alert(`Đã xác nhận đối soát thanh toán cho lịch hẹn #${aptId}.`);
     } catch (e) {
       alert('Lỗi: ' + e.message);
     } finally {
       setActionLoading(null);
     }
+  };
+
+  const handleDeleteTransaction = async (aptId) => {
+    if (!window.confirm(`Bạn có chắc muốn xóa vĩnh viễn giao dịch lịch hẹn #${aptId}? Thao tác này không thể hoàn tác.`)) return;
+    setActionLoading(`del-${aptId}`);
+    try {
+      await appointmentService.deleteAdminTransaction(aptId);
+      await loadTransactions();
+    } catch (e) {
+      alert('Lỗi xóa giao dịch: ' + e.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const headers = ['Mã lịch hẹn', 'STT', 'Khách hàng', 'SĐT', 'Thú cưng', 'Ngày khám', 'Ca khám', 'Số tiền (VNĐ)', 'Nội dung CK', 'Trạng thái TT'];
+    const csvRows = [headers.join(',')];
+    filteredTransactions.forEach((tx) => {
+      const statusLabel = tx.payment_status === 'paid' ? 'Đã thanh toán' : tx.payment_status === 'expired' ? 'Hết hạn QR' : 'Chờ đối soát';
+      const vals = [
+        tx.appointment_id, tx.queue_code || '', tx.owner_name || '', tx.phone || '',
+        tx.pet_name || '', tx.appointment_date || '', tx.appointment_time || '',
+        tx.payment_amount || 200000, tx.payment_memo || '', statusLabel
+      ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
+      csvRows.push(vals.join(','));
+    });
+    const blob = new Blob(['\uFEFF' + csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pawderm_vietqr_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handlePrintReceipt = () => {
@@ -55,7 +91,11 @@ export default function AdminPaymentsTab() {
     if (statusFilter !== 'all' && tx.payment_status !== statusFilter) {
       return false;
     }
-    // 2. Lọc theo từ khóa tìm kiếm
+    // 2. Lọc theo ngày khám
+    if (dateFilter && tx.appointment_date !== dateFilter) {
+      return false;
+    }
+    // 3. Lọc theo từ khóa tìm kiếm
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase().trim();
       const matchId = tx.appointment_id?.toLowerCase().includes(q);
@@ -83,56 +123,63 @@ export default function AdminPaymentsTab() {
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn-filter-pill adm-pay-text-3"
-          onClick={loadTransactions}
-          disabled={loading}
-        >
-          <RefreshCw size={14} className={loading ? 'spin' : ''} />
-          <span>Làm mới danh sách</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn-admin-primary"
+            onClick={handleExportCsv}
+            disabled={filteredTransactions.length === 0}
+          >
+            <Download size={14} />
+            <span>Xuất báo cáo CSV</span>
+          </button>
+          <button
+            type="button"
+            className="btn-filter-pill adm-pay-text-3"
+            onClick={loadTransactions}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className={loading ? 'spin' : ''} />
+            <span>Làm mới</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. THẺ TỔNG HỢP CHỈ SỐ DOANH THU & SỐ LƯỢNG */}
       <div className="dashboard-metric-grid mb-4">
-        {/* DOANH THU THỰC NHẬN */}
         <div className="card metric-box adm-pay-block-1">
-          <span className="metric-icon-bg adm-pay-card-box-1">💰</span>
+          <span className="metric-icon-bg adm-pay-card-box-1"><Wallet size={20} color="#0F766E" /></span>
           <div className="metric-info">
-            <span className="metric-title">Tổng doanh thu đã thu</span>
+            <span className="metric-title">Tổng doanh thu đã đối soát</span>
             <strong className="metric-number adm-pay-text-4">
               {(data?.total_revenue || 0).toLocaleString('vi-VN')} VNĐ
             </strong>
             <span className="metric-sub adm-pay-flex-row-2">
-              <CheckCircle2 size={12} /> Đã vào tài khoản viện
+              <CheckCircle2 size={12} /> Đã xác nhận thanh toán
             </span>
           </div>
         </div>
 
-        {/* SỐ LƯỢT GIAO DỊCH THÀNH CÔNG */}
         <div className="card metric-box adm-pay-block-2">
-          <span className="metric-icon-bg bg-teal-soft">✅</span>
+          <span className="metric-icon-bg bg-teal-soft"><CheckCircle2 size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Giao dịch đã thanh toán</span>
             <strong className="metric-number text-teal">{data?.paid_count || 0}</strong>
-            <span className="metric-sub text-teal">Khách đã chuyển khoản</span>
+            <span className="metric-sub text-teal">Khớp sao kê ngân hàng</span>
           </div>
         </div>
 
-        {/* ĐANG CHỜ THANH TOÁN (TRONG 10 PHÚT) */}
         <div className="card metric-box adm-pay-block-3">
-          <span className="metric-icon-bg bg-warning-soft">⏳</span>
+          <span className="metric-icon-bg bg-warning-soft"><Clock size={20} color="#B45309" /></span>
           <div className="metric-info">
-            <span className="metric-title">Đang chờ thanh toán</span>
+            <span className="metric-title">Chờ đối soát thủ công</span>
             <strong className="metric-number text-warning">{data?.pending_count || 0}</strong>
-            <span className="metric-sub">Hạn 10 phút / phiên</span>
+            <span className="metric-sub">Giữ chỗ 10 phút / phiên</span>
           </div>
         </div>
 
-        {/* HẾT HẠN PHIÊN QR */}
         <div className="card metric-box adm-pay-block-4">
-          <span className="metric-icon-bg adm-pay-card-box-2">⚠️</span>
+          <span className="metric-icon-bg adm-pay-card-box-2"><AlertTriangle size={20} color="#B91C1C" /></span>
           <div className="metric-info">
             <span className="metric-title">Phiên QR hết hạn</span>
             <strong className="metric-number adm-pay-text-5">{data?.expired_count || 0}</strong>
@@ -147,14 +194,12 @@ export default function AdminPaymentsTab() {
       >
         <div className="adm-pay-flex-between-1">
           <div className="adm-pay-flex-row-3">
-            <div
-              className="adm-pay-flex-between-2"
-            >
-              🏦
+            <div className="adm-pay-flex-between-2">
+              <Building2 size={18} color="#0F172A" />
             </div>
             <div>
               <div className="adm-pay-text-6">
-                Tài khoản thụ hưởng Bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân hàng Quân đội)</strong>
+                Tài khoản thụ hưởng bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân hàng Quân đội)</strong>
               </div>
               <div className="adm-pay-text-7">
                 Số tài khoản: <strong className="adm-pay-text-8">{data?.bank_info?.account_no || '0795477302'}</strong> · Chủ tài khoản: <strong>{data?.bank_info?.account_name || 'BENH VIEN THU Y PAWDERM'}</strong>
@@ -171,7 +216,6 @@ export default function AdminPaymentsTab() {
 
       {/* 4. THANH TÌM KIẾM VÀ LỌC GIAO DỊCH */}
       <div className="flex-between flex-wrap gap-2 mb-3">
-        {/* BỘ LỌC TRẠNG THÁI */}
         <div className="adm-pay-flex-row-5">
           <button
             type="button"
@@ -184,37 +228,53 @@ export default function AdminPaymentsTab() {
             type="button"
             className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''} adm-pay-text-9`}
             onClick={() => setStatusFilter('paid')}
-            
           >
-            ✅ Đã thanh toán ({transactions.filter(t => t.payment_status === 'paid').length})
+            Đã thanh toán ({transactions.filter(t => t.payment_status === 'paid').length})
           </button>
           <button
             type="button"
             className={`btn-filter-pill ${statusFilter === 'pending_payment' ? 'active' : ''}`}
             onClick={() => setStatusFilter('pending_payment')}
           >
-            ⏳ Chờ thanh toán ({transactions.filter(t => t.payment_status === 'pending_payment').length})
+            Chờ đối soát ({transactions.filter(t => t.payment_status === 'pending_payment').length})
           </button>
           <button
             type="button"
             className={`btn-filter-pill ${statusFilter === 'expired' ? 'active' : ''}`}
             onClick={() => setStatusFilter('expired')}
           >
-            ⚠️ Hết hạn QR ({transactions.filter(t => t.payment_status === 'expired').length})
+            Hết hạn QR ({transactions.filter(t => t.payment_status === 'expired').length})
           </button>
         </div>
 
-        {/* Ô TÌM KIẾM */}
-        <div className="adm-pay-block-5">
-          <Search size={14} className="adm-pay-pos-layer-1" />
-          <input
-            type="text"
-            className="clean-input-pill adm-pay-text-10"
-            placeholder="Tìm theo mã APT, SĐT, tên..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-           
-          />
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Calendar size={14} color="#64748B" />
+            <input
+              type="date"
+              className="clean-input-pill"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              title="Lọc theo ngày hẹn khám"
+              style={{ padding: '6px 10px', fontSize: '12.5px' }}
+            />
+            {dateFilter && (
+              <button type="button" className="btn-filter-pill" onClick={() => setDateFilter('')} style={{ padding: '5px 8px' }}>
+                <X size={12} />
+              </button>
+            )}
+          </div>
+
+          <div className="adm-pay-block-5">
+            <Search size={14} className="adm-pay-pos-layer-1" />
+            <input
+              type="text"
+              className="clean-input-pill adm-pay-text-10"
+              placeholder="Tìm mã lịch, SĐT, tên..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
         </div>
       </div>
 
@@ -310,32 +370,39 @@ export default function AdminPaymentsTab() {
                     </td>
                     <td className="adm-pay-block-7">
                       <div className="adm-pay-flex-between-3">
-                        {/* NÚT XEM CHI TIẾT BIÊN LAI */}
                         <button
                           type="button"
                           onClick={() => setSelectedReceipt(tx)}
                           className="btn-filter-pill adm-pay-flex-row-7"
-                         
                           title="Xem chi tiết biên lai hóa đơn"
                         >
                           <Eye size={12} />
                           <span>Biên lai</span>
                         </button>
 
-                        {/* NÚT DUYỆT DEMO NẾU CHƯA THANH TOÁN */}
                         {tx.payment_status !== 'paid' && (
                           <button
                             type="button"
                             onClick={() => handleSimulatePayment(tx.appointment_id)}
                             disabled={actionLoading === tx.appointment_id}
-                            className="btn-filter-pill adm-pay-card-box-10"
-                           
-                            title="Kích hoạt demo thanh toán ngay dành cho buổi bảo vệ đồ án"
+                            className="btn-admin-confirm"
+                            title="Xác nhận đối soát thủ công đã nhận chuyển khoản VietQR"
                           >
-                            <Zap size={11} className={actionLoading === tx.appointment_id ? 'spin' : ''} />
-                            <span>{actionLoading === tx.appointment_id ? '...' : '⚡ Duyệt'}</span>
+                            <Check size={12} />
+                            <span>{actionLoading === tx.appointment_id ? '...' : 'Xác nhận'}</span>
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTransaction(tx.appointment_id)}
+                          disabled={actionLoading === `del-${tx.appointment_id}`}
+                          className="btn-admin-delete"
+                          title="Xóa bản ghi giao dịch / lịch hẹn này"
+                        >
+                          <Trash2 size={12} />
+                          <span>{actionLoading === `del-${tx.appointment_id}` ? '...' : 'Xóa'}</span>
+                        </button>
                       </div>
                     </td>
                   </tr>
