@@ -94,15 +94,18 @@ export default function App() {
   }, [activeRole]);
 
   return (
-    <div className={`pawderm-app-root ${activeRole === 'admin' ? 'admin-mode-root' : ''}`}>
+    <div className={`pawderm-app-root ${activeRole === 'admin' || activeRole === 'doctor' ? 'admin-mode-root' : ''}`}>
       {/* HEADER ĐIỀU HÀNH CHÍNH */}
-      <header className={`app-main-header ${activeRole === 'admin' ? 'admin-mode-header' : ''}`}>
+      <header className={`app-main-header ${activeRole === 'admin' || activeRole === 'doctor' ? 'admin-mode-header' : ''}`}>
         <div className="header-left">
           <div className="logo-brand-pill">
             <span className="logo-paw-icon">🐾</span>
             <h1 className="brand-logo-text">PawDerm <span>AI</span></h1>
             {activeRole === 'admin' && (
               <span className="admin-header-badge">Quản trị hệ thống</span>
+            )}
+            {activeRole === 'doctor' && (
+              <span className="admin-header-badge">Cổng bác sĩ thú y</span>
             )}
           </div>
         </div>
