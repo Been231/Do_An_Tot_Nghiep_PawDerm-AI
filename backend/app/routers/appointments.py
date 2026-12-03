@@ -7,9 +7,10 @@ Quản lý lịch hẹn khám bệnh tại Bệnh viện Thú Y PawDerm:
 - Quản trị viên (Admin) theo dõi giao dịch & doanh thu viện
 """
 
+import os
 import re
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Query, Body, Depends
+from fastapi import APIRouter, HTTPException, Query, Body, Depends, Header
 from app.services.appointment_service import AppointmentService
 from app.core.security import require_roles
 
@@ -48,6 +49,62 @@ def call_patient(appointment_id: str):
         "success": True,
         "appointment": updated,
         "message": f"📢 Đã gọi bệnh nhân số {updated.get('queue_code', 'STT')} ({updated.get('pet_name')}) vào phòng khám!"
+    }
+
+
+@router.post("/sepay-webhook")
+def sepay_payment_webhook(
+    payload: Dict[str, Any] = Body(...),
+    authorization: Optional[str] = Header(default=None)
+):
+    """
+    Webhook tự động nhận thông báo biến động số dư từ SePay (MB Bank / VietQR).
+    Khi khách chuyển khoản đúng mã nội dung PAWDERM <mã lịch>, hệ thống tự động
+    đối soát, xác nhận thanh toán và cấp số thứ tự khám (STT) theo thời gian thực.
+    """
+    expected_key = os.getenv("SEPAY_API_KEY", "").strip()
+    if expected_key:
+        auth_val = (authorization or "").strip()
+        if auth_val not in (f"Apikey {expected_key}", f"Bearer {expected_key}", expected_key):
+            raise HTTPException(status_code=401, detail="Sai khóa xác thực SePay Webhook!")
+
+    if str(payload.get("transferType", "")).lower() != "in":
+        return {"success": True, "ignored": True, "reason": "Không phải giao dịch tiền vào"}
+
+    amount = int(payload.get("transferAmount") or 0)
+    content = str(payload.get("content") or payload.get("description") or "").upper()
+    gateway = str(payload.get("gateway") or "MBBank")
+    norm_content = re.sub(r"[^A-Z0-9]", "", content)
+    allow_demo_amt = os.getenv("SEPAY_ALLOW_DEMO_AMOUNT", "false").lower() == "true"
+
+    data = AppointmentService._load_data()
+    matched = None
+    for item in reversed(data):
+        if item.get("payment_status") == "paid":
+            continue
+        apt_id = str(item.get("id") or "")
+        memo = str(item.get("payment_memo") or f"PAWDERM {apt_id}")
+        norm_id = re.sub(r"[^A-Z0-9]", "", apt_id.upper())
+        norm_memo = re.sub(r"[^A-Z0-9]", "", memo.upper())
+        if (norm_id and norm_id in norm_content) or (norm_memo and norm_memo in norm_content):
+            expected_amt = int(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE)
+            if amount >= expected_amt or (allow_demo_amt and amount >= 2000):
+                matched = item
+                break
+
+    if not matched:
+        return {"success": True, "matched": False, "message": "Không tìm thấy lịch hẹn khớp nội dung hoặc số tiền."}
+
+    updated = AppointmentService.confirm_payment(
+        matched["id"],
+        method=f"VietQR Tự động (SePay {gateway})"
+    )
+    return {
+        "success": True,
+        "matched": True,
+        "appointment_id": matched["id"],
+        "queue_code": updated.get("queue_code") if updated else None,
+        "message": f"Đã tự động đối soát thanh toán {amount:,}đ cho lịch hẹn #{matched['id']}."
     }
 
 
