@@ -107,6 +107,21 @@ export const appointmentService = {
   },
 
   /**
+   * Quản trị viên xóa một giao dịch / lịch hẹn VietQR
+   */
+  async deleteAdminTransaction(appointmentId) {
+    const res = await fetch(`${API_BASE_URL}/appointments/admin/transactions/${encodeURIComponent(appointmentId)}`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không thể xóa giao dịch');
+    }
+    return await res.json();
+  },
+
+  /**
    * Kích hoạt mô phỏng thanh toán thành công (dành cho Demo Thuyết minh Hội đồng)
    */
   async simulatePayment(appointmentId) {

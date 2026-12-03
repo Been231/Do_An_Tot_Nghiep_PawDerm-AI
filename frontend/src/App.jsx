@@ -6,7 +6,7 @@ import DoctorPage from './pages/DoctorPage';
 import AdminPage from './pages/AdminPage';
 import NotificationBell from './components/common/NotificationBell';
 import ProfileModal from './components/common/ProfileModal';
-import { LogOut, ChevronDown, Eye, LogIn, UserPlus, UserCog, KeyRound } from 'lucide-react';
+import { LogOut, ChevronDown, LogIn, UserPlus, UserCog, KeyRound } from 'lucide-react';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -39,17 +39,9 @@ export default function App() {
     setShowUserMenu(false);
   };
 
-  // Admin xem trước giao diện các vai trò khác (chỉ đổi giao diện hiển thị, không đổi quyền thật)
-  const handlePreviewRole = (newRole) => {
-    if (!currentUser) return;
-    const updated = { ...currentUser, view_role: newRole };
-    setCurrentUser(updated);
-    localStorage.setItem('pawderm_user', JSON.stringify(updated));
-  };
-
   const handleLoginSuccess = (user) => {
-    // eslint-disable-next-line no-unused-vars
-    const { view_role, ...clean } = user || {};
+    const clean = { ...(user || {}) };
+    delete clean.view_role;
     setCurrentUser(clean);
     localStorage.setItem('pawderm_user', JSON.stringify(clean));
     setAuthModal({ open: false, initialTab: 'login' });
@@ -64,7 +56,6 @@ export default function App() {
     setProfileModal({ open: true, tab });
   };
 
-  // Cập nhật hồ sơ xong -> đồng bộ lại header và session (giữ view_role của admin nếu có)
   const handleProfileUpdated = (updatedUser) => {
     const merged = { ...currentUser, ...updatedUser };
     setCurrentUser(merged);
@@ -72,9 +63,7 @@ export default function App() {
   };
 
   const realRole = currentUser?.role || 'guest';
-  const isAdmin = realRole === 'admin';
-  // Nếu là admin và có chọn view_role thì áp dụng, còn lại giữ đúng role thật (hoặc mặc định customer cho guest)
-  const activeRole = isAdmin && currentUser?.view_role ? currentUser.view_role : (currentUser ? realRole : 'customer');
+  const activeRole = currentUser ? realRole : 'customer';
 
   return (
     <div className="pawderm-app-root">
@@ -86,37 +75,6 @@ export default function App() {
             <h1 className="brand-logo-text">PawDerm <span>AI</span></h1>
           </div>
         </div>
-
-        {/* BỘ XEM TRƯỚC GIAO DIỆN — CHỈ HIỆN VỚI QUẢN TRỊ VIÊN THỰC TẾ */}
-        {isAdmin && (
-          <div className="header-center role-quick-switcher" title="Quản trị viên xem trước giao diện các vai trò">
-            <span className="switcher-preview-label"><Eye size={13} /> Xem với vai trò</span>
-            <button
-              type="button"
-              id="preview-role-customer"
-              className={`switcher-pill ${activeRole === 'customer' ? 'active customer' : ''}`}
-              onClick={() => handlePreviewRole('customer')}
-            >
-              Chủ nuôi
-            </button>
-            <button
-              type="button"
-              id="preview-role-doctor"
-              className={`switcher-pill ${activeRole === 'doctor' ? 'active doctor' : ''}`}
-              onClick={() => handlePreviewRole('doctor')}
-            >
-              Bác sĩ thú y
-            </button>
-            <button
-              type="button"
-              id="preview-role-admin"
-              className={`switcher-pill ${activeRole === 'admin' ? 'active admin' : ''}`}
-              onClick={() => handlePreviewRole('admin')}
-            >
-              Quản trị viên
-            </button>
-          </div>
-        )}
 
         {/* THÔNG TIN TÀI KHOẢN HOẶC NÚT ĐĂNG NHẬP / ĐĂNG KÝ */}
         <div className="header-right">

@@ -228,93 +228,113 @@ export default function AdminPage({ currentUser }) {
   });
 
   return (
-    <div className="portal-container admin-portal">
-      {/* Sub Navigation Admin */}
-      <div className="sub-nav-tabs">
-        <button 
-          className={`sub-tab-btn ${adminTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => setAdminTab('dashboard')}
-        >
-          <BarChart3 size={16} />
-          <span>Bảng điều khiển</span>
-        </button>
-        <button 
-          className={`sub-tab-btn ${adminTab === 'users' ? 'active' : ''}`}
-          onClick={() => setAdminTab('users')}
-        >
-          <Users size={16} />
-          <span>Quản lý người dùng</span>
-        </button>
-        <button 
-          className={`sub-tab-btn ${adminTab === 'dictionary' ? 'active' : ''}`}
-          onClick={() => setAdminTab('dictionary')}
-        >
-          <BookOpen size={16} />
-          <span>Từ điển bệnh</span>
-        </button>
-        <button 
-          className={`sub-tab-btn ${adminTab === 'dataset' ? 'active' : ''}`}
-          onClick={() => setAdminTab('dataset')}
-        >
-          <Database size={16} />
-          <span>Quản lý data</span>
-        </button>
-        <button 
-          className={`sub-tab-btn ${adminTab === 'payments' ? 'active' : ''}`}
-          onClick={() => setAdminTab('payments')}
-        >
-          <CreditCard size={16} />
-          <span>Giao dịch & Doanh thu</span>
-        </button>
+    <div className="portal-container admin-portal admin-saas-shell">
+      {/* Executive Clinical-SaaS Left Sidebar */}
+      <aside className="admin-saas-sidebar">
+        <div className="admin-sidebar-brand">
+          <div className="admin-sidebar-title">Cổng quản trị</div>
+          <div className="admin-sidebar-sub">Hệ thống PawDerm AI</div>
+        </div>
+
+        <nav className="admin-sidebar-nav" aria-label="Điều hướng quản trị">
+          <button
+            type="button"
+            className={`admin-nav-item ${adminTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setAdminTab('dashboard')}
+          >
+            <BarChart3 size={17} />
+            <span>Tổng quan thống kê</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminTab === 'users' ? 'active' : ''}`}
+            onClick={() => setAdminTab('users')}
+          >
+            <Users size={17} />
+            <span>Quản lý tài khoản</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminTab === 'dictionary' ? 'active' : ''}`}
+            onClick={() => setAdminTab('dictionary')}
+          >
+            <BookOpen size={17} />
+            <span>Từ điển bệnh da liễu</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminTab === 'dataset' ? 'active' : ''}`}
+            onClick={() => setAdminTab('dataset')}
+          >
+            <Database size={17} />
+            <span>Kho ảnh & huấn luyện AI</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${adminTab === 'payments' ? 'active' : ''}`}
+            onClick={() => setAdminTab('payments')}
+          >
+            <CreditCard size={17} />
+            <span>Giao dịch & đối soát VietQR</span>
+          </button>
+        </nav>
+
+        <div className="admin-sidebar-footer">
+          <div className="admin-sidebar-role">Quản trị viên hệ thống</div>
+          <div className="admin-sidebar-user">{currentUser?.full_name || currentUser?.username || 'Admin'}</div>
+        </div>
+      </aside>
+
+      {/* Main Executive Workspace */}
+      <div className="admin-saas-main">
+        {/* TAB 1: DASHBOARD */}
+        {adminTab === 'dashboard' && (
+          <AdminDashboardTab
+            metrics={metrics}
+            onRefresh={loadDashboard}
+            loading={loadingMetrics}
+          />
+        )}
+
+        {/* TAB 2: QUẢN LÝ NGƯỜI DÙNG */}
+        {adminTab === 'users' && (
+          <UserManagementTab
+            usersList={usersList}
+            filteredUsers={filteredUsers}
+            userRoleFilter={userRoleFilter}
+            setUserRoleFilter={setUserRoleFilter}
+            handleApproveDoctor={handleApproveDoctor}
+            handleToggleUserStatus={handleToggleUserStatus}
+            handleCreateUser={handleCreateUser}
+            handleUpdateUser={handleUpdateUser}
+          />
+        )}
+
+        {/* TAB 3: TỪ ĐIỂN BỆNH HỌC */}
+        {adminTab === 'dictionary' && (
+          <DiseaseDictionaryTab
+            diseases={diseases}
+            onOpenDiseaseModal={handleOpenDiseaseModal}
+            handleDeleteDisease={handleDeleteDisease}
+          />
+        )}
+
+        {/* TAB 4: DATASET RETRAIN */}
+        {adminTab === 'dataset' && (
+          <DatasetRetrainTab
+            dataset={dataset}
+            onlyCorrected={onlyCorrected}
+            setOnlyCorrected={setOnlyCorrected}
+            loadDataset={loadDataset}
+            handleExportDataset={handleExportDataset}
+          />
+        )}
+
+        {/* TAB 5: GIAO DỊCH & DOANH THU VIETQR */}
+        {adminTab === 'payments' && (
+          <AdminPaymentsTab />
+        )}
       </div>
-
-      {/* TAB 1: DASHBOARD */}
-      {adminTab === 'dashboard' && (
-        <AdminDashboardTab
-          metrics={metrics}
-          onRefresh={loadDashboard}
-          loading={loadingMetrics}
-        />
-      )}
-
-      {/* TAB 2: QUẢN LÝ NGƯỜI DÙNG */}
-      {adminTab === 'users' && (
-        <UserManagementTab
-          usersList={usersList}
-          filteredUsers={filteredUsers}
-          userRoleFilter={userRoleFilter}
-          setUserRoleFilter={setUserRoleFilter}
-          handleApproveDoctor={handleApproveDoctor}
-          handleToggleUserStatus={handleToggleUserStatus}
-          handleCreateUser={handleCreateUser}
-          handleUpdateUser={handleUpdateUser}
-        />
-      )}
-
-      {/* TAB 3: TỪ ĐIỂN BỆNH HỌC */}
-      {adminTab === 'dictionary' && (
-        <DiseaseDictionaryTab
-          diseases={diseases}
-          onOpenDiseaseModal={handleOpenDiseaseModal}
-          handleDeleteDisease={handleDeleteDisease}
-        />
-      )}
-
-      {/* TAB 4: DATASET RETRAIN */}
-      {adminTab === 'dataset' && (
-        <DatasetRetrainTab
-          dataset={dataset}
-          onlyCorrected={onlyCorrected}
-          setOnlyCorrected={setOnlyCorrected}
-          loadDataset={loadDataset}
-          handleExportDataset={handleExportDataset}
-        />
-      )}
-
-      {/* TAB 5: GIAO DỊCH & DOANH THU VIETQR */}
-      {adminTab === 'payments' && (
-        <AdminPaymentsTab />
-      )}
 
       {/* MODAL THÊM / SỬA TỪ ĐIỂN BỆNH */}
       <DiseaseModal

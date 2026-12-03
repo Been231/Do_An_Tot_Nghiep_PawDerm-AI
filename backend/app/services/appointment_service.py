@@ -715,6 +715,22 @@ class AppointmentService:
         return False
 
     @classmethod
+    def delete_appointment(cls, appointment_id: str) -> bool:
+        """Quản trị viên xóa một lịch hẹn / giao dịch VietQR khỏi hệ thống và Supabase."""
+        data = cls._load_data()
+        new_data = [item for item in data if item.get("id") != appointment_id]
+        if len(new_data) == len(data):
+            return False
+        cls._save_data(new_data)
+        try:
+            client = get_supabase_client()
+            if client:
+                client.table("appointments").delete().eq("id", appointment_id).execute()
+        except Exception as e:
+            print("Ghi chú xóa Supabase appointments:", e)
+        return True
+
+    @classmethod
     def get_admin_transactions(cls) -> Dict[str, Any]:
         """Lấy danh sách toàn bộ các giao dịch chuyển khoản VietQR và thống kê dòng tiền cho Quản trị viên (Admin)."""
         data = cls._load_data()
