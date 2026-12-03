@@ -28,14 +28,15 @@ export default function PaymentQrModal({
   const amount = appointment.payment_amount || 200000;
   const memo = appointment.payment_memo || `PAWDERM ${appointment.id}`;
   const bankInfo = appointment.bank_info || {
-    bank_id: 'MB',
+    bank_id: 'OCB',
     account_no: '0795477302',
     account_name: 'BENH VIEN THU Y PAWDERM'
   };
+  const fallbackQrUrl = `https://img.vietqr.io/image/${bankInfo.bank_id}-${bankInfo.account_no}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankInfo.account_name)}`;
 
-  // 1. Tính toán thời gian còn lại ban đầu và khởi chạy bộ đếm ngược 10 phút
+  // 1. Tính toán thời gian còn lại ban đầu (xử lý chuẩn múi giờ UTC từ Railway vs UTC+7 Việt Nam)
   useEffect(() => {
-    setQrUrl(appointment.payment_qr_url || '');
+    setQrUrl(appointment.payment_qr_url || fallbackQrUrl);
     if (appointment.payment_status === 'paid') {
       setIsPaid(true);
       setIsExpired(false);
@@ -43,11 +44,21 @@ export default function PaymentQrModal({
     }
 
     const calculateRemaining = () => {
+      if (typeof appointment.remaining_seconds === 'number') {
+        return Math.max(0, appointment.remaining_seconds);
+      }
       if (!appointment.payment_qr_expires_at) return 600;
-      const expTime = new Date(appointment.payment_qr_expires_at).getTime();
+      const raw = String(appointment.payment_qr_expires_at).trim();
+      const hasTz = /[zZ]|[+-]\d{2}:?\d{2}$/.test(raw);
+      const expUtc = new Date(hasTz ? raw : `${raw}Z`).getTime();
+      const expLocal = new Date(raw).getTime();
       const nowTime = Date.now();
-      const diff = Math.max(0, Math.floor((expTime - nowTime) / 1000));
-      return diff;
+      const diffUtc = Math.floor((expUtc - nowTime) / 1000);
+      const diffLocal = Math.floor((expLocal - nowTime) / 1000);
+      // Chọn giá trị nằm trong khung hợp lệ [1..660s] (phòng trường hợp server chạy UTC hoặc local VN)
+      if (diffUtc > 0 && diffUtc <= 660) return diffUtc;
+      if (diffLocal > 0 && diffLocal <= 660) return diffLocal;
+      return Math.max(0, Math.max(diffUtc, diffLocal));
     };
 
     const initialDiff = calculateRemaining();
@@ -96,6 +107,10 @@ export default function PaymentQrModal({
           setIsExpired(true);
           if (pollingRef.current) clearInterval(pollingRef.current);
           if (timerRef.current) clearInterval(timerRef.current);
+        } else if (typeof res?.remaining_seconds === 'number' && res.remaining_seconds > 0) {
+          setRemainingSeconds(res.remaining_seconds);
+          setIsExpired(false);
+          if (res.payment_qr_url) setQrUrl(res.payment_qr_url);
         }
       } catch (err) {
         console.warn('Polling payment status error:', err);
