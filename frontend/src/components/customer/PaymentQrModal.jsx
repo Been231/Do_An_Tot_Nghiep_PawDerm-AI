@@ -371,7 +371,7 @@ export default function PaymentQrModal({
               {/* Ngân hàng */}
               <div className="qr-md-flex-between-10">
                 <span className="qr-md-text-3">Ngân hàng thụ hưởng:</span>
-                <strong className="qr-md-text-13">{bankInfo.bank_id} (Ngân hàng Quân đội MB)</strong>
+                <strong className="qr-md-text-13">{bankInfo.bank_id} ({bankInfo.bank_id === 'OCB' ? 'Ngân hàng Phương Đông' : 'Ngân hàng Quân đội MB'})</strong>
               </div>
 
               {/* Tên chủ tài khoản */}
@@ -432,27 +432,6 @@ export default function PaymentQrModal({
             <div
               className="qr-md-card-box-8"
             >
-              <div className="qr-md-flex-between-12">
-                <div>
-                  <div className="qr-md-flex-row-7">
-                    <Zap size={15} />
-                    <span>Tính năng Thuyết minh Đồ án:</span>
-                  </div>
-                  <div className="qr-md-text-16">
-                    Mô phỏng ngân hàng gửi webhook xác nhận tiền về ngay lập tức
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleSimulatePayment}
-                  disabled={loadingSimulate || isPaid}
-                  className="qr-md-flex-row-8"
-                >
-                  <Zap size={14} className={loadingSimulate ? 'spin' : ''} />
-                  <span>{loadingSimulate ? 'Đang kích hoạt...' : '⚡ Kích hoạt thanh toán ngay (Demo Test)'}</span>
-                </button>
-              </div>
             </div>
 
             {/* NÚT ĐÓNG */}
