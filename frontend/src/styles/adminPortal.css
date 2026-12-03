@@ -1160,3 +1160,68 @@
 .admin-saas-main table.admin-table tbody tr:hover {
   background: #F8FAFC;
 }
+
+
+/* =====================================================================
+   CRISP SINGLE-ROW ALIGNMENT FOR ACTION BUTTONS (USERS & VIETQR TABLES)
+   ===================================================================== */
+.admin-saas-main .table-responsive,
+.admin-saas-main .table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.admin-saas-main table.custom-table th,
+.admin-saas-main table.admin-table th,
+.admin-saas-main table.data-table th {
+  padding: 10px 10px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.admin-saas-main table.custom-table td,
+.admin-saas-main table.admin-table td,
+.admin-saas-main table.data-table td {
+  padding: 10px 10px;
+  vertical-align: middle;
+}
+
+.admin-saas-main table th:last-child,
+.admin-saas-main table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.admin-saas-main .table-actions,
+.admin-saas-main .adm-pay-flex-between-3 {
+  display: inline-flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+}
+
+.admin-saas-main .table-actions button,
+.admin-saas-main .adm-pay-flex-between-3 button {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 9px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border-radius: 7px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  margin: 0 !important;
+}
+
+.admin-saas-main .adm-pay-block-6,
+.admin-saas-main .adm-pay-block-7 {
+  padding: 10px 9px !important;
+}
