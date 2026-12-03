@@ -54,6 +54,11 @@ class AppointmentService:
 
     # Bảng giá dịch vụ khám bệnh viện PawDerm
     SERVICE_PRICING = {
+        "Khám da liễu chuyên sâu & soi tươi vi nấm": 350000,
+        "Khám sơ bộ & tư vấn sau chẩn đoán AI": 200000,
+        "Xử lý viêm da cấp tính & dị ứng ngoài da": 300000,
+        "Tái khám & điều chỉnh phác đồ da liễu": 150000,
+        # Tương thích ngược các lịch cũ
         "Khám da liễu chuyên sâu & Soi tươi vi nấm": 350000,
         "Khám sơ bộ & Hội chẩn sau kết quả AI": 200000,
         "Cấp cứu viêm da lở loét & Dị ứng cấp": 300000,
