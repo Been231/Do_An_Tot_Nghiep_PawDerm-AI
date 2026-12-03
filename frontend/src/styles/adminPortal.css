@@ -911,9 +911,9 @@
 
 .admin-saas-shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: 218px minmax(0, 1fr);
   gap: 0;
-  max-width: 1440px;
+  max-width: 1480px;
   margin: 16px auto 28px;
   min-height: calc(100vh - 104px);
   background: #F8FAFC;
@@ -1014,7 +1014,7 @@
 }
 
 .admin-saas-main {
-  padding: 24px 28px;
+  padding: 20px 20px;
   background: #F8FAFC;
   min-width: 0;
 }
@@ -1223,7 +1223,8 @@
 
 .admin-saas-main .adm-pay-block-6,
 .admin-saas-main .adm-pay-block-7 {
-  padding: 10px 9px !important;
+  padding: 9px 7px !important;
+  font-size: 12.5px !important;
 }
 
 
