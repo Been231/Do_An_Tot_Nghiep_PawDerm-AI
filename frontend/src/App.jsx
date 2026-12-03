@@ -66,19 +66,26 @@ export default function App() {
   const realRole = currentUser?.role || 'guest';
   const activeRole = currentUser ? realRole : 'customer';
 
-  // Đồng bộ URL sạch (/home, /doctor, /admin) & Bảo vệ phân quyền đường dẫn (RBAC Route Guard)
+  // Đồng bộ URL sạch (/home, /diagnose, /booking, /pets, /history, /doctor/..., /admin/...) & RBAC Route Guard
   useEffect(() => {
-    const rolePath = activeRole === 'admin' ? '/admin' : activeRole === 'doctor' ? '/doctor' : '/home';
+    const defaultPath = activeRole === 'admin' ? '/admin/dashboard' : activeRole === 'doctor' ? '/doctor/appointments' : '/home';
+    const customerPaths = ['/home', '/diagnose', '/booking', '/pets', '/history'];
     const enforceRoute = () => {
       const p = window.location.pathname.replace(/\/+$/, '') || '/';
-      if ((p === '/admin' && activeRole !== 'admin') || (p === '/doctor' && activeRole !== 'doctor')) {
+      const isAdminPath = p === '/admin' || p.startsWith('/admin/');
+      const isDoctorPath = p === '/doctor' || p.startsWith('/doctor/');
+      if ((isAdminPath && activeRole !== 'admin') || (isDoctorPath && activeRole !== 'doctor')) {
         setRouteNotice(`Truy cập bị từ chối: tài khoản hiện tại không có quyền mở đường dẫn ${p}.`);
-        window.history.replaceState(null, '', rolePath);
+        window.history.replaceState(null, '', defaultPath);
         setTimeout(() => setRouteNotice(''), 4500);
         return;
       }
-      if (p !== rolePath) {
-        window.history.replaceState(null, '', rolePath);
+      if (activeRole === 'admin' && !isAdminPath) {
+        window.history.replaceState(null, '', defaultPath);
+      } else if (activeRole === 'doctor' && !isDoctorPath) {
+        window.history.replaceState(null, '', defaultPath);
+      } else if (activeRole === 'customer' && !customerPaths.includes(p)) {
+        window.history.replaceState(null, '', defaultPath);
       }
     };
     enforceRoute();

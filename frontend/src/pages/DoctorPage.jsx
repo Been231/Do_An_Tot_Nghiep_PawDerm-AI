@@ -11,7 +11,21 @@ import DoctorAppointmentQueue from '../components/doctor/DoctorAppointmentQueue'
 import '../styles/doctorPortal.css';
 
 export default function DoctorPage({ currentUser, onProfileUpdated }) {
-  const [doctorActiveTab, setDoctorActiveTab] = useState('appointments'); // 'appointments' | 'review_queue'
+  const DOCTOR_TAB_URLS = {
+    appointments: '/doctor/appointments',
+    review_queue: '/doctor/reviews'
+  };
+  const [doctorActiveTab, setDoctorActiveTab] = useState(() => {
+    const p = window.location.pathname.replace(/\/+$/, '');
+    return p === '/doctor/reviews' ? 'review_queue' : 'appointments';
+  }); // 'appointments' | 'review_queue'
+
+  useEffect(() => {
+    const targetUrl = DOCTOR_TAB_URLS[doctorActiveTab] || '/doctor/appointments';
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState(null, '', targetUrl);
+    }
+  }, [doctorActiveTab]);
   const [queue, setQueue] = useState([]);
   const [stats, setStats] = useState({ total_reviewed: 0, agreed_count: 0, corrected_count: 0, agreement_rate: 100 });
   const [loading, setLoading] = useState(false);
