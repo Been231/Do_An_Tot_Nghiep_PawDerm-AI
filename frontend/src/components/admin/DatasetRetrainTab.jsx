@@ -80,7 +80,7 @@ export default function DatasetRetrainTab({
             <div className="adm-rt-flex-row-1">
               <span className="adm-rt-text-1">⚡</span>
               <h2 className="adm-rt-text-2">
-                Active Learning & Auto-Retrain Pipeline (YOLOv8)
+                Huấn luyện lại mô hình AI (Active Learning)
               </h2>
               <span className="badge-pill adm-rt-card-box-2">
                 Phiên bản hiện tại: {retrainStatus?.current_version || 'v2.1-AL'}
@@ -235,7 +235,7 @@ export default function DatasetRetrainTab({
         <div className="card-header flex-between flex-wrap gap-2">
           <div>
             <h2 className="adm-rt-text-19">
-              🗂️ Quản lý ảnh & mẫu huấn luyện ({dataset.length} mẫu)
+              Kho ảnh & mẫu huấn luyện ({dataset.length} mẫu)
             </h2>
             <p className="card-subtitle">
               Xem tổng hợp tất cả ảnh người dùng tải lên, lọc các ca Bác sĩ xác nhận SAI để xuất dữ liệu huấn luyện lại

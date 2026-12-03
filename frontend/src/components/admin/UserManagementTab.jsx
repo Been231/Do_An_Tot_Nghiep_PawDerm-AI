@@ -204,7 +204,7 @@ export default function UserManagementTab({
       {/* HEADER & NÚT CẤP TÀI KHOẢN BÁC SĨ */}
       <div className="card-header flex-between flex-wrap gap-3">
         <div>
-          <h2>👥 Quản lý tài khoản người dùng</h2>
+          <h2>Quản lý tài khoản</h2>
           <p className="card-subtitle">
             Cấp mới tài khoản Bác sĩ chuyên khoa, phân quyền vai trò và khóa/mở khóa người dùng ({totalCount} tài khoản: {customerCount} Khách hàng · {doctorCount} Bác sĩ · {adminCount} Admin)
           </p>
