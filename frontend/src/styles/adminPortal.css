@@ -882,54 +882,79 @@
 
 
 /* =====================================================================
-   EXECUTIVE CLINICAL-SAAS ADMIN SHELL (SLATE & TEAL BUSINESS THEME)
+   EXECUTIVE CLINICAL-SAAS ADMIN SHELL (HARMONIZED LIGHT-TEAL THEME)
    ===================================================================== */
+.admin-mode-root {
+  background: #F1F5F9 !important;
+  min-height: 100vh;
+}
+
+.admin-mode-header {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid #E2E8F0 !important;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  padding-left: 24px !important;
+  padding-right: 24px !important;
+}
+
+.admin-header-badge {
+  margin-left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #F0FDFA;
+  border: 1px solid #99F6E4;
+  color: #0F766E;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
 .admin-saas-shell {
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   gap: 0;
   max-width: 1440px;
-  margin: 0 auto;
-  min-height: calc(100vh - 76px);
+  margin: 16px auto 28px;
+  min-height: calc(100vh - 104px);
   background: #F8FAFC;
   border: 1px solid #E2E8F0;
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
 }
 
 .admin-saas-sidebar {
-  background: #0F172A;
-  color: #E2E8F0;
+  background: #FFFFFF;
+  color: #334155;
   display: flex;
   flex-direction: column;
-  padding: 22px 14px 18px;
-  border-right: 1px solid #1E293B;
+  padding: 20px 14px 18px;
+  border-right: 1px solid #E2E8F0;
 }
 
 .admin-sidebar-brand {
-  padding: 0 10px 18px;
-  margin-bottom: 14px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  padding: 0 10px 14px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #F1F5F9;
 }
 
 .admin-sidebar-title {
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 700;
-  color: #FFFFFF;
+  color: #0F172A;
   letter-spacing: -0.01em;
 }
 
 .admin-sidebar-sub {
   font-size: 12px;
-  color: #94A3B8;
+  color: #64748B;
   margin-top: 2px;
 }
 
 .admin-sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 4px;
   flex: 1;
 }
 
@@ -938,11 +963,11 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 11px 12px;
+  padding: 10px 12px;
   border-radius: 9px;
   border: 1px solid transparent;
   background: transparent;
-  color: #CBD5E1;
+  color: #475569;
   font-size: 13.5px;
   font-weight: 500;
   text-align: left;
@@ -951,37 +976,41 @@
 }
 
 .admin-nav-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #FFFFFF;
+  background: #F8FAFC;
+  color: #0F172A;
 }
 
 .admin-nav-item.active {
-  background: #1E293B;
-  color: #38BDF8;
-  border-color: rgba(56, 189, 248, 0.35);
+  background: #F0FDFA;
+  color: #0F766E;
+  border-color: #99F6E4;
   font-weight: 600;
+  box-shadow: inset 3px 0 0 #0F766E;
 }
 
 .admin-sidebar-footer {
   margin-top: 16px;
-  padding: 12px;
+  padding: 11px 12px;
   border-radius: 10px;
-  background: rgba(30, 41, 59, 0.8);
-  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
 }
 
 .admin-sidebar-role {
-  font-size: 11px;
-  color: #94A3B8;
+  font-size: 10.5px;
+  color: #64748B;
   text-transform: uppercase;
   letter-spacing: 0.04em;
+  font-weight: 600;
 }
 
 .admin-sidebar-user {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
-  color: #F8FAFC;
-  margin-top: 2px;
+  color: #0F172A;
+  margin-top: 3px;
+  line-height: 1.35;
+  word-break: break-word;
 }
 
 .admin-saas-main {
