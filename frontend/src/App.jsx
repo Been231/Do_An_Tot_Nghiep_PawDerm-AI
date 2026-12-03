@@ -13,6 +13,7 @@ export default function App() {
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [authModal, setAuthModal] = useState({ open: false, initialTab: 'login' });
   const [profileModal, setProfileModal] = useState({ open: false, tab: 'info' });
+  const [routeNotice, setRouteNotice] = useState('');
 
   // Đảm bảo giao diện luôn chạy ở chế độ chuẩn sáng (Warm Light Theme)
   useEffect(() => {
@@ -64,6 +65,26 @@ export default function App() {
 
   const realRole = currentUser?.role || 'guest';
   const activeRole = currentUser ? realRole : 'customer';
+
+  // Đồng bộ URL sạch (/home, /doctor, /admin) & Bảo vệ phân quyền đường dẫn (RBAC Route Guard)
+  useEffect(() => {
+    const rolePath = activeRole === 'admin' ? '/admin' : activeRole === 'doctor' ? '/doctor' : '/home';
+    const enforceRoute = () => {
+      const p = window.location.pathname.replace(/\/+$/, '') || '/';
+      if ((p === '/admin' && activeRole !== 'admin') || (p === '/doctor' && activeRole !== 'doctor')) {
+        setRouteNotice(`Truy cập bị từ chối: tài khoản hiện tại không có quyền mở đường dẫn ${p}.`);
+        window.history.replaceState(null, '', rolePath);
+        setTimeout(() => setRouteNotice(''), 4500);
+        return;
+      }
+      if (p !== rolePath) {
+        window.history.replaceState(null, '', rolePath);
+      }
+    };
+    enforceRoute();
+    window.addEventListener('popstate', enforceRoute);
+    return () => window.removeEventListener('popstate', enforceRoute);
+  }, [activeRole]);
 
   return (
     <div className={`pawderm-app-root ${activeRole === 'admin' ? 'admin-mode-root' : ''}`}>
@@ -150,6 +171,24 @@ export default function App() {
           )}
         </div>
       </header>
+
+      {/* THÔNG BÁO CHẶN TRUY CẬP TRÁI PHÉP ROUTE GUARD */}
+      {routeNotice && (
+        <div
+          role="alert"
+          style={{
+            background: '#FEF2F2',
+            color: '#991B1B',
+            borderBottom: '1px solid #FECACA',
+            padding: '10px 20px',
+            textAlign: 'center',
+            fontSize: '13px',
+            fontWeight: 600
+          }}
+        >
+          {routeNotice}
+        </div>
+      )}
 
       {/* NỘI DUNG TƯƠNG ỨNG TỪNG PHÂN HỆ VAI TRÒ */}
       <main className="app-main-content">
