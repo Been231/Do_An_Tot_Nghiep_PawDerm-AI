@@ -904,16 +904,6 @@ export default function AppointmentBookingTab({
                       <QrCode size={16} />
                       <span>Mở mã QR thanh toán</span>
                     </button>
-
-                    <button
-                      type="button"
-                      disabled={simulatingQr}
-                      onClick={() => handleQuickSimulatePayment(activePaymentAppointment.id)}
-                      className="apt-bk-flex-between-9"
-                    >
-                      <Zap size={15} />
-                      <span>{simulatingQr ? 'Đang xác nhận thanh toán...' : '⚡ Xác nhận đã thanh toán (mô phỏng)'}</span>
-                    </button>
                   </div>
                 </div>
               )}
