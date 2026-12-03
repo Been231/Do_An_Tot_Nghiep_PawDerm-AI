@@ -5,8 +5,8 @@ import { diagnosisService } from '../services/diagnosisService';
 
 import HomeTab from '../components/customer/HomeTab';
 import DiagnosisTab from '../components/customer/DiagnosisTab';
-import AppointmentBookingTab from '../components/customer/AppointmentBookingTab';
-import PetManagementTab from '../components/customer/PetManagementTab';
+import BookingTab from '../components/customer/BookingTab';
+import PetsTab from '../components/customer/PetsTab';
 import HistoryTab from '../components/customer/HistoryTab';
 import AddPetModal from '../components/customer/AddPetModal';
 
@@ -331,7 +331,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
             onRequireAuth={onRequireAuth}
           />
         ) : (
-          <AppointmentBookingTab
+          <BookingTab
             currentUser={currentUser}
             pets={pets}
             initialBookingData={bookingInitialData}
@@ -356,7 +356,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
             onRequireAuth={onRequireAuth}
           />
         ) : (
-          <PetManagementTab
+          <PetsTab
             pets={pets}
             onOpenAddPetModal={() => setShowAddPetModal(true)}
             handleDeletePet={handleDeletePet}
