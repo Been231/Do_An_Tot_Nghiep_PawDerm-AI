@@ -312,18 +312,17 @@ export default function AdminPaymentsTab() {
                   <tr key={tx.appointment_id} className="adm-pay-block-8">
                     <td className="adm-pay-block-6 adm-nowrap">
                       <strong className="adm-pay-text-8">#{tx.appointment_id}</strong>
-                      <div className="adm-pay-block-9" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
-                        {tx.queue_code && (
+                      {tx.queue_code && (
+                        <div className="adm-pay-block-9" style={{ marginTop: '3px' }}>
                           <span className="adm-pay-card-box-6">{tx.queue_code}</span>
-                        )}
-                        <code className="adm-pay-memo-mini" title="Nội dung chuyển khoản VietQR">{tx.payment_memo}</code>
-                      </div>
+                        </div>
+                      )}
                     </td>
                     <td className="adm-pay-block-6 adm-nowrap">
                       <div className="adm-pay-text-16">{tx.owner_name}</div>
                       <div className="adm-pay-text-17">{tx.phone}</div>
                     </td>
-                    <td className="adm-pay-block-6" style={{ minWidth: '175px', maxWidth: '240px' }}>
+                    <td className="adm-pay-block-6" style={{ maxWidth: '195px' }}>
                       <div><strong>{tx.pet_name}</strong></div>
                       <div className="adm-pay-text-18">{tx.service_title}</div>
                       {tx.ai_disease_name && (
