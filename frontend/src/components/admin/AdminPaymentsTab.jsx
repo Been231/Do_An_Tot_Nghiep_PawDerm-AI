@@ -299,11 +299,10 @@ export default function AdminPaymentsTab() {
               <thead>
                 <tr className="adm-pay-card-box-5">
                   <th className="adm-pay-block-6">Mã lịch & STT</th>
-                  <th className="adm-pay-block-6">Khách hàng & SĐT</th>
+                  <th className="adm-pay-block-6">Khách hàng</th>
                   <th className="adm-pay-block-6">Thú cưng & dịch vụ</th>
                   <th className="adm-pay-block-6">Lịch hẹn</th>
                   <th className="adm-pay-block-6">Số tiền</th>
-                  <th className="adm-pay-block-6">Nội dung CK</th>
                   <th className="adm-pay-block-6">Trạng thái</th>
                   <th className="adm-pay-block-7">Thao tác</th>
                 </tr>
@@ -311,22 +310,21 @@ export default function AdminPaymentsTab() {
               <tbody>
                 {filteredTransactions.map((tx) => (
                   <tr key={tx.appointment_id} className="adm-pay-block-8">
-                    <td className="adm-pay-block-6">
+                    <td className="adm-pay-block-6 adm-nowrap">
                       <strong className="adm-pay-text-8">#{tx.appointment_id}</strong>
-                      {tx.queue_code && (
-                        <div className="adm-pay-block-9">
-                          <span className="adm-pay-card-box-6">
-                            {tx.queue_code}
-                          </span>
-                        </div>
-                      )}
+                      <div className="adm-pay-block-9" style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                        {tx.queue_code && (
+                          <span className="adm-pay-card-box-6">{tx.queue_code}</span>
+                        )}
+                        <code className="adm-pay-memo-mini" title="Nội dung chuyển khoản VietQR">{tx.payment_memo}</code>
+                      </div>
                     </td>
-                    <td className="adm-pay-block-6">
+                    <td className="adm-pay-block-6 adm-nowrap">
                       <div className="adm-pay-text-16">{tx.owner_name}</div>
                       <div className="adm-pay-text-17">{tx.phone}</div>
                     </td>
-                    <td className="adm-pay-block-6">
-                      <div>🐾 <strong>{tx.pet_name}</strong></div>
+                    <td className="adm-pay-block-6" style={{ minWidth: '175px', maxWidth: '240px' }}>
+                      <div><strong>{tx.pet_name}</strong></div>
                       <div className="adm-pay-text-18">{tx.service_title}</div>
                       {tx.ai_disease_name && (
                         <div className="adm-pay-text-19">
@@ -334,39 +332,36 @@ export default function AdminPaymentsTab() {
                         </div>
                       )}
                     </td>
-                    <td className="adm-pay-block-6">
-                      <div>{tx.appointment_date}</div>
+                    <td className="adm-pay-block-6 adm-nowrap">
+                      <div style={{ fontWeight: 600 }}>{tx.appointment_date}</div>
                       <div className="adm-pay-text-17">{tx.appointment_time}</div>
                     </td>
-                    <td className="adm-pay-block-6">
-                      <strong className="adm-pay-text-20" >
+                    <td className="adm-pay-block-6 adm-nowrap">
+                      <strong className="adm-pay-text-20">
                         {(tx.payment_amount || 200000).toLocaleString('vi-VN')} đ
                       </strong>
                     </td>
-                    <td className="adm-pay-block-6">
-                      <code className="adm-pay-card-box-7">
-                        {tx.payment_memo}
-                      </code>
-                    </td>
-                    <td className="adm-pay-block-6">
+                    <td className="adm-pay-block-6 adm-nowrap">
                       <div>
                         {tx.payment_status === 'paid' ? (
-                          <span className="adm-pay-flex-row-6">
-                            <CheckCircle2 size={11} /> ĐÃ THANH TOÁN
+                          <span className="adm-status-badge paid">
+                            <CheckCircle2 size={12} /> Đã thanh toán
                           </span>
                         ) : tx.payment_status === 'expired' ? (
-                          <span className="adm-pay-card-box-8">
-                            ⚠️ HẾT HẠN QR
+                          <span className="adm-status-badge expired">
+                            <AlertTriangle size={12} /> Hết hạn QR
                           </span>
                         ) : (
-                          <span className="adm-pay-card-box-9">
-                            ⏳ CHỜ THANH TOÁN
+                          <span className="adm-status-badge pending">
+                            <Clock size={12} /> Chờ đối soát
                           </span>
                         )}
                       </div>
-                      <div className="adm-pay-text-21" >
-                        {tx.status === 'completed' ? '🩺 Đã khám & kê đơn' : tx.status === 'in_progress' ? '🔊 Bác sĩ đang khám' : tx.payment_status === 'paid' ? '🪑 Đang chờ gọi số' : ''}
-                      </div>
+                      {(tx.status === 'completed' || tx.status === 'in_progress' || tx.payment_status === 'paid') && (
+                        <div className="adm-pay-text-21" style={{ marginTop: '4px' }}>
+                          {tx.status === 'completed' ? 'Đã khám & kê đơn' : tx.status === 'in_progress' ? 'Bác sĩ đang khám' : 'Đang chờ gọi số'}
+                        </div>
+                      )}
                     </td>
                     <td className="adm-pay-block-7">
                       <div className="adm-pay-flex-between-3">
