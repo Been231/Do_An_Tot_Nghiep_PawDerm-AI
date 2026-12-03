@@ -10,7 +10,25 @@ import DatasetRetrainTab from '../components/admin/DatasetRetrainTab';
 import AdminPaymentsTab from '../components/admin/AdminPaymentsTab';
 
 export default function AdminPage({ currentUser }) {
-  const [adminTab, setAdminTab] = useState('dashboard'); // 'dashboard' | 'users' | 'dictionary' | 'dataset' | 'payments'
+  const ADMIN_TAB_URLS = {
+    dashboard: '/admin/dashboard',
+    users: '/admin/users',
+    dictionary: '/admin/diseases',
+    dataset: '/admin/dataset',
+    payments: '/admin/payments'
+  };
+  const [adminTab, setAdminTab] = useState(() => {
+    const p = window.location.pathname.replace(/\/+$/, '');
+    const found = Object.entries(ADMIN_TAB_URLS).find(([, url]) => url === p);
+    return found ? found[0] : 'dashboard';
+  }); // 'dashboard' | 'users' | 'dictionary' | 'dataset' | 'payments'
+
+  useEffect(() => {
+    const targetUrl = ADMIN_TAB_URLS[adminTab] || '/admin/dashboard';
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState(null, '', targetUrl);
+    }
+  }, [adminTab]);
   
   // State Dashboard
   const [metrics, setMetrics] = useState(null);

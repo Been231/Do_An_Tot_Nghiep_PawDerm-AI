@@ -29,7 +29,25 @@ function GuestPromptCard({ title, desc, onRequireAuth }) {
 }
 
 export default function CustomerPage({ currentUser, onRequireAuth }) {
-  const [activeSubTab, setActiveSubTab] = useState('home'); // 'home' | 'diagnose' | 'appointments' | 'pets' | 'history'
+  const CUSTOMER_TAB_URLS = {
+    home: '/home',
+    diagnose: '/diagnose',
+    appointments: '/booking',
+    pets: '/pets',
+    history: '/history'
+  };
+  const [activeSubTab, setActiveSubTab] = useState(() => {
+    const p = window.location.pathname.replace(/\/+$/, '');
+    const found = Object.entries(CUSTOMER_TAB_URLS).find(([, url]) => url === p);
+    return found ? found[0] : 'home';
+  }); // 'home' | 'diagnose' | 'appointments' | 'pets' | 'history'
+
+  useEffect(() => {
+    const targetUrl = CUSTOMER_TAB_URLS[activeSubTab] || '/home';
+    if (window.location.pathname !== targetUrl) {
+      window.history.pushState(null, '', targetUrl);
+    }
+  }, [activeSubTab]);
   
   // State quản lý thú cưng
   const [pets, setPets] = useState([]);
