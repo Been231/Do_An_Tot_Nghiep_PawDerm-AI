@@ -66,13 +66,16 @@ export default function App() {
   const activeRole = currentUser ? realRole : 'customer';
 
   return (
-    <div className="pawderm-app-root">
+    <div className={`pawderm-app-root ${activeRole === 'admin' ? 'admin-mode-root' : ''}`}>
       {/* HEADER ĐIỀU HÀNH CHÍNH */}
-      <header className="app-main-header">
+      <header className={`app-main-header ${activeRole === 'admin' ? 'admin-mode-header' : ''}`}>
         <div className="header-left">
           <div className="logo-brand-pill">
             <span className="logo-paw-icon">🐾</span>
             <h1 className="brand-logo-text">PawDerm <span>AI</span></h1>
+            {activeRole === 'admin' && (
+              <span className="admin-header-badge">Quản trị hệ thống</span>
+            )}
           </div>
         </div>
 
