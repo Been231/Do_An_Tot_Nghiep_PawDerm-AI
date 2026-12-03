@@ -199,7 +199,7 @@ export default function AdminPaymentsTab() {
             </div>
             <div>
               <div className="adm-pay-text-6">
-                Tài khoản thụ hưởng bệnh viện: <strong>{data?.bank_info?.bank_id || 'MB'} (Ngân hàng Quân đội)</strong>
+                Tài khoản thụ hưởng bệnh viện: <strong>{data?.bank_info?.bank_id || 'OCB'} ({(data?.bank_info?.bank_id || 'OCB') === 'OCB' ? 'Ngân hàng Phương Đông' : 'Ngân hàng Quân đội'})</strong>
               </div>
               <div className="adm-pay-text-7">
                 Số tài khoản: <strong className="adm-pay-text-8">{data?.bank_info?.account_no || '0795477302'}</strong> · Chủ tài khoản: <strong>{data?.bank_info?.account_name || 'BENH VIEN THU Y PAWDERM'}</strong>
