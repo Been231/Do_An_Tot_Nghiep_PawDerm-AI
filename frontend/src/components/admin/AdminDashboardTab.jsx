@@ -25,7 +25,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
       <div className="flex-between flex-wrap gap-2 mb-4">
         <div>
           <h2 className="adm-db-text-1">
-            📊 Tổng quan vận hành hệ thống
+            Tổng quan thống kê hệ thống
           </h2>
           <p className="adm-db-text-2">
             Số liệu thời gian thực đồng bộ từ cơ sở dữ liệu Supabase, hàng đợi Bác sĩ và cổng thanh toán VietQR.
@@ -134,7 +134,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         {/* TOP BỆNH NGOÀI DA NHIỀU NHẤT */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📊 Phân bổ nhóm bệnh da liễu</h3>
+            <h3>Phân bổ nhóm bệnh da liễu</h3>
             <p className="card-subtitle">
               Thống kê trực tiếp trên tổng số {totalDiagnoses} ca chẩn đoán trong cơ sở dữ liệu
             </p>
@@ -164,7 +164,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         {/* LƯỢT CHẨN ĐOÁN TRONG TUẦN */}
         <div className="card chart-card">
           <div className="card-header">
-            <h3>📈 Lượt chẩn đoán theo ngày trong tuần</h3>
+            <h3>Lượt chẩn đoán theo ngày trong tuần</h3>
             <p className="card-subtitle">Số lượng ảnh quét biểu bì theo các ngày trong tuần</p>
           </div>
 

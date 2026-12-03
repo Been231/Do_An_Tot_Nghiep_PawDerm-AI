@@ -18,7 +18,7 @@ export default function DiseaseDictionaryTab({
     <div className="card dictionary-mgmt-section">
       <div className="card-header flex-between">
         <div>
-          <h2>📚 Quản lý từ điển bệnh da liễu ({diseases.length} nhóm)</h2>
+          <h2>Từ điển bệnh da liễu ({diseases.length} nhóm)</h2>
           <p className="card-subtitle">
             Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng & danh mục chuẩn cho Bác sĩ
           </p>
