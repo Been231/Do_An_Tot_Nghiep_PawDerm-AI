@@ -29,7 +29,7 @@ from typing import Dict, Any
 # Quy tắc kiểm tra email hợp lệ (chấp nhận mọi tên miền: @dau.edu.vn, @gmail.com, @outlook.com, v.v.)
 EMAIL_REGEX = re.compile(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$")
 
-OTP_TTL_SECONDS = 5 * 60          # Mã OTP hết hạn sau 5 phút
+OTP_TTL_SECONDS = 3 * 60          # Mã OTP hết hạn sau 3 phút (180 giây)
 RESEND_COOLDOWN_SECONDS = 60      # Phải chờ 60 giây mới được gửi lại
 MAX_VERIFY_ATTEMPTS = 5           # Tối đa 5 lần nhập sai
 TOKEN_TTL_SECONDS = 15 * 60       # Token xác thực dùng để đăng ký có hạn 15 phút
@@ -123,7 +123,7 @@ def _build_email_html(code: str) -> str:
       <p style="color:#334155">Mã xác thực Gmail để hoàn tất đăng ký tài khoản của bạn là:</p>
       <div style="font-size:34px;font-weight:bold;letter-spacing:10px;color:#0f172a;
                   background:#fff;border-radius:12px;padding:16px;text-align:center">{code}</div>
-      <p style="color:#64748b;font-size:13px">Mã có hiệu lực trong 5 phút.
+      <p style="color:#64748b;font-size:13px">Mã có hiệu lực trong 3 phút.
          Nếu bạn không yêu cầu đăng ký, vui lòng bỏ qua email này.</p>
     </div>
     """
@@ -133,7 +133,7 @@ def _send_via_smtp(to_email: str, code: str) -> None:
     _load_env_if_needed()
     if _brevo_configured():
         _send_via_brevo(to_email, f"[PawDerm AI] Mã xác thực đăng ký: {code}", _build_email_html(code),
-                        f"Mã xác thực PawDerm AI của bạn là: {code} (hiệu lực 5 phút)")
+                        f"Mã xác thực PawDerm AI của bạn là: {code} (hiệu lực 3 phút)")
         return
     sender = os.getenv("SMTP_EMAIL", "").strip()
     app_password = os.getenv("SMTP_APP_PASSWORD", "").replace(" ", "").strip()
@@ -142,7 +142,7 @@ def _send_via_smtp(to_email: str, code: str) -> None:
     msg["Subject"] = f"[PawDerm AI] Mã xác thực đăng ký: {code}"
     msg["From"] = f"PawDerm AI <{sender}>"
     msg["To"] = to_email
-    msg.attach(MIMEText(f"Mã xác thực PawDerm AI của bạn là: {code} (hiệu lực 5 phút)", "plain", "utf-8"))
+    msg.attach(MIMEText(f"Mã xác thực PawDerm AI của bạn là: {code} (hiệu lực 3 phút)", "plain", "utf-8"))
     msg.attach(MIMEText(_build_email_html(code), "html", "utf-8"))
 
     context = ssl.create_default_context()
