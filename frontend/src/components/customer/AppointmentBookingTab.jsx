@@ -164,10 +164,24 @@ export default function AppointmentBookingTab({
     }
   }, [recentDiagnosis, historyRecords]);
 
-  // 1. Tải danh sách lịch hẹn của khách hàng (để lấy ca đang chờ quét QR gần nhất)
+  // 1. Tải danh sách lịch hẹn của khách hàng & tự động điền SĐT từ hồ sơ tài khoản (vẫn cho phép sửa tự do)
   useEffect(() => {
+    if (currentUser?.phone) {
+      setPhone((prev) => (prev ? prev : currentUser.phone));
+    } else if (currentUser?.id && authService.getProfile) {
+      authService.getProfile().then((prof) => {
+        if (prof?.phone) setPhone((prev) => (prev ? prev : prof.phone));
+      }).catch(() => {});
+    }
     loadAppointments();
   }, [currentUser]);
+
+  // Nếu hồ sơ chưa có SĐT nhưng khách từng đặt lịch trước đó, tự điền SĐT gần nhất để đỡ gõ lại
+  useEffect(() => {
+    if (!phone && appointments.length > 0 && appointments[0]?.phone) {
+      setPhone(appointments[0].phone);
+    }
+  }, [appointments]);
 
   // 2. Tải số lượng người đặt của 4 khung giờ theo ngày đã chọn
   useEffect(() => {
