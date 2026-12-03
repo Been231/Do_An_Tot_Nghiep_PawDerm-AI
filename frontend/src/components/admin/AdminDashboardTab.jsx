@@ -1,5 +1,5 @@
 import React from 'react';
-import { RefreshCw, CheckCircle2, Calendar, DollarSign, ShieldCheck } from 'lucide-react';
+import { RefreshCw, Users, ScanSearch, Stethoscope, Target, CalendarCheck, ClipboardCheck, Wallet } from 'lucide-react';
 import '../../styles/adminPortal.css';
 
 export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
@@ -48,7 +48,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
       {/* HÀNG 1: CHỈ SỐ CỐT LÕI AI & NGƯỜI DÙNG */}
       <div className="dashboard-metric-grid mb-3">
         <div className="card metric-box">
-          <span className="metric-icon-bg bg-primary-soft">👥</span>
+          <span className="metric-icon-bg bg-primary-soft"><Users size={20} color="#1D4ED8" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng tài khoản</span>
             <strong className="metric-number">{totalUsers}</strong>
@@ -59,7 +59,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         </div>
 
         <div className="card metric-box">
-          <span className="metric-icon-bg bg-orange-soft">📸</span>
+          <span className="metric-icon-bg bg-orange-soft"><ScanSearch size={20} color="#C2410C" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng ca chẩn đoán AI</span>
             <strong className="metric-number">{totalDiagnoses}</strong>
@@ -70,7 +70,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         </div>
 
         <div className="card metric-box">
-          <span className="metric-icon-bg bg-teal-soft">🩺</span>
+          <span className="metric-icon-bg bg-teal-soft"><Stethoscope size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Bác sĩ chuyên khoa</span>
             <strong className="metric-number">{totalDoctors}</strong>
@@ -81,7 +81,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         </div>
 
         <div className="card metric-box">
-          <span className="metric-icon-bg bg-warning-soft">🎯</span>
+          <span className="metric-icon-bg bg-warning-soft"><Target size={20} color="#B45309" /></span>
           <div className="metric-info">
             <span className="metric-title">Mẫu khó chờ Retrain</span>
             <strong className="metric-number text-warning">{retrainReady}</strong>
@@ -95,7 +95,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
       {/* HÀNG 2: CHỈ SỐ LỊCH HẸN KHÁM VIỆN & DOANH THU VIETQR */}
       <div className="dashboard-metric-grid mb-4">
         <div className="card metric-box adm-db-block-1">
-          <span className="metric-icon-bg bg-teal-soft">🏥</span>
+          <span className="metric-icon-bg bg-teal-soft"><CalendarCheck size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng lịch hẹn khám</span>
             <strong className="metric-number text-teal">{totalAppointments}</strong>
@@ -106,7 +106,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         </div>
 
         <div className="card metric-box adm-db-block-2">
-          <span className="metric-icon-bg bg-primary-soft">✅</span>
+          <span className="metric-icon-bg bg-primary-soft"><ClipboardCheck size={20} color="#1D4ED8" /></span>
           <div className="metric-info">
             <span className="metric-title">Ca đã khám & kê đơn</span>
             <strong className="metric-number adm-db-text-4">{completedAppointments}</strong>
@@ -117,7 +117,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         </div>
 
         <div className="card metric-box adm-db-block-3">
-          <span className="metric-icon-bg adm-db-card-box-1">💰</span>
+          <span className="metric-icon-bg adm-db-card-box-1"><Wallet size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng doanh thu VietQR</span>
             <strong className="metric-number adm-db-text-5">
