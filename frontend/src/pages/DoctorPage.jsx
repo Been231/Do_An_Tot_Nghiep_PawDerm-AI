@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, CalendarCheck, Sparkles } from 'lucide-react';
+import { ShieldAlert, CalendarCheck, Sparkles, Stethoscope, Building2, UserCog } from 'lucide-react';
 import { doctorService } from '../services/doctorService';
 import { authService } from '../services/authService';
 
-import DoctorHeader from '../components/doctor/DoctorHeader';
 import DoctorReviewQueue from '../components/doctor/DoctorReviewQueue';
 import DoctorCaseDetail, { COMMON_DISEASES_OPTIONS } from '../components/doctor/DoctorCaseDetail';
 import DoctorProfileModal from '../components/doctor/DoctorProfileModal';
 import DoctorAppointmentQueue from '../components/doctor/DoctorAppointmentQueue';
 import '../styles/doctorPortal.css';
+import '../styles/adminPortal.css';
 
 export default function DoctorPage({ currentUser, onProfileUpdated }) {
   const DOCTOR_TAB_URLS = {
@@ -161,104 +161,119 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
   };
 
   return (
-    <div className="portal-container doctor-portal">
-      {/* THANH TIÊU ĐỀ BÁC SĨ TINH GỌN (THAY THẾ BẢNG TRẮNG TO ĐÙNG) */}
-      <div className="flex-between flex-wrap gap-3 mb-3 p-3 doc-pg-card-box-1">
-        <div className="doc-pg-flex-row-1">
-          <div className="doc-pg-flex-between-1">
-            🩺
-          </div>
-          <div>
-            <div className="doc-pg-flex-row-2">
-              <h2 className="doc-pg-text-1">
-                {currentUser?.full_name || 'BS. CKII Nguyễn Thị Mai Hương'}
-              </h2>
-              <span className="badge-expert doc-pg-text-2">
-                ✓ Bác sĩ thú y đã xác thực
-              </span>
+    <div className="portal-container doctor-portal admin-saas-shell">
+      {/* Clinical-SaaS Left Sidebar (đồng bộ chuẩn phòng khám với Admin) */}
+      <aside className="admin-saas-sidebar">
+        <div className="admin-sidebar-brand">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+            <Stethoscope size={17} color="#0F766E" />
+            <div className="admin-sidebar-title" style={{ lineHeight: 1.3 }}>
+              {currentUser?.full_name || 'Bác sĩ thú y'}
             </div>
-            <p className="doc-pg-text-3">
-              📍 {currentUser?.clinic_name || clinicName} &bull; 🎓 {currentUser?.specialty || specialty}
-            </p>
           </div>
-        </div>
-
-        <div className="doc-pg-flex-row-3">
+          <div className="admin-sidebar-sub" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '4px' }}>
+            <Building2 size={12} />
+            <span>{currentUser?.clinic_name || clinicName}</span>
+          </div>
+          <div className="admin-sidebar-sub" style={{ marginTop: '2px', color: '#0F766E', fontWeight: 500 }}>
+            {currentUser?.specialty || specialty}
+          </div>
           <button
-            className="btn-outline-action doc-pg-text-4"
-           
+            type="button"
+            className="btn-filter-pill"
             onClick={() => setShowProfileEdit(true)}
+            style={{ marginTop: '10px', width: '100%', justifyContent: 'center', fontSize: '12px', padding: '6px 10px' }}
           >
-            Cập nhật nơi công tác
+            <UserCog size={13} />
+            <span>Cập nhật hồ sơ</span>
           </button>
         </div>
-      </div>
 
-      {/* THANH CHUYỂN ĐỔI TAB LÀM VIỆC CỦA BÁC SĨ */}
-      <div className="sub-nav-tabs mb-4">
-        <button
-          className={`sub-tab-btn ${doctorActiveTab === 'appointments' ? 'active' : ''}`}
-          onClick={() => setDoctorActiveTab('appointments')}
-        >
-          <CalendarCheck size={16} />
-          <span>Lịch hẹn & Tiếp nhận khám theo STT</span>
-        </button>
-        <button
-          className={`sub-tab-btn ${doctorActiveTab === 'review_queue' ? 'active' : ''}`}
-          onClick={() => setDoctorActiveTab('review_queue')}
-        >
-          <Sparkles size={16} />
-          <span>Thẩm định ảnh AI & Dán nhãn Retrain ({queue.length})</span>
-        </button>
-      </div>
-
-      {/* TAB 1: LỊCH HẸN & KHÁM SƠ BỘ KHÁCH HÀNG */}
-      {doctorActiveTab === 'appointments' && (
-        <DoctorAppointmentQueue currentUser={currentUser} />
-      )}
-
-      {/* TAB 2: THẨM ĐỊNH CA BỆNH AI */}
-      {doctorActiveTab === 'review_queue' && (
-        <>
-          {/* THÔNG BÁO BẢO MẬT DỮ LIỆU */}
-          <div className="privacy-banner-strip mb-4">
-            <ShieldAlert size={18} className="text-warning mr-2" />
-            <span>
-              <strong>BẢO MẬT Y TẾ THÚ Y:</strong> Toàn bộ thông tin cá nhân của khách hàng (họ tên, SĐT, địa chỉ) 
-              đã được hệ thống tự động mã hóa & ẩn danh nhằm tuân thủ quy tắc riêng tư. Bác sĩ chỉ xem đặc điểm lâm sàng của ca bệnh.
+        <nav className="admin-sidebar-nav" aria-label="Điều hướng bác sĩ">
+          <button
+            type="button"
+            className={`admin-nav-item ${doctorActiveTab === 'appointments' ? 'active' : ''}`}
+            onClick={() => setDoctorActiveTab('appointments')}
+          >
+            <CalendarCheck size={17} />
+            <span>Hàng đợi khám (STT)</span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${doctorActiveTab === 'review_queue' ? 'active' : ''}`}
+            onClick={() => setDoctorActiveTab('review_queue')}
+          >
+            <Sparkles size={17} />
+            <span style={{ flex: 1 }}>Thẩm định ảnh AI</span>
+            <span style={{
+              background: doctorActiveTab === 'review_queue' ? '#0F766E' : '#E2E8F0',
+              color: doctorActiveTab === 'review_queue' ? '#FFFFFF' : '#334155',
+              fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '999px'
+            }}>
+              {queue.length}
             </span>
-          </div>
+          </button>
+        </nav>
 
-          <div className="doctor-review-layout">
-            {/* CỘT TRÁI: HÀNG ĐỢI CA BỆNH */}
-            <DoctorReviewQueue
-              queue={queue}
-              loading={loading}
-              selectedCase={selectedCase}
-              onSelectCase={(item) => {
-                setSelectedCase(item);
-                setIsEditing(false);
-              }}
-              onRefresh={loadQueue}
-            />
-
-            {/* CỘT PHẢI: CHI TIẾT CA BỆNH & FORM THẨM ĐỊNH (RE-LABELING) */}
-            <DoctorCaseDetail
-              selectedCase={selectedCase}
-              currentUser={currentUser}
-              isEditing={isEditing}
-              setIsEditing={setIsEditing}
-              correctedDisease={correctedDisease}
-              setCorrectedDisease={setCorrectedDisease}
-              doctorNotes={doctorNotes}
-              setDoctorNotes={setDoctorNotes}
-              submittingReview={submittingReview}
-              handleAgreeWithAI={handleAgreeWithAI}
-              handleSaveCorrection={handleSaveCorrection}
-            />
+        <div className="admin-sidebar-footer">
+          <div className="admin-sidebar-role">Thống kê thẩm định AI</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '12.5px', color: '#334155' }}>
+            <span>Đã duyệt:</span>
+            <strong>{stats.total_reviewed || 0} ca</strong>
           </div>
-        </>
-      )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3px', fontSize: '12.5px', color: '#0F766E' }}>
+            <span>Đồng thuận AI:</span>
+            <strong>{stats.agreement_rate ?? 100}%</strong>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Clinical Workspace */}
+      <div className="admin-saas-main">
+        {/* TAB 1: LỊCH HẸN & KHÁM SƠ BỘ THEO STT */}
+        {doctorActiveTab === 'appointments' && (
+          <DoctorAppointmentQueue currentUser={currentUser} />
+        )}
+
+        {/* TAB 2: THẨM ĐỊNH ẢNH AI */}
+        {doctorActiveTab === 'review_queue' && (
+          <>
+            <div className="privacy-banner-strip mb-3" style={{ fontSize: '12.5px', padding: '10px 14px', borderRadius: '10px' }}>
+              <ShieldAlert size={16} className="text-warning mr-2" style={{ flexShrink: 0 }} />
+              <span>
+                <strong>Bảo mật thông tin:</strong> Dữ liệu cá nhân của khách hàng đã được ẩn danh khi thẩm định ảnh AI. Bác sĩ chỉ xem hình ảnh tổn thương và xác nhận hoặc hiệu chỉnh nhãn bệnh.
+              </span>
+            </div>
+
+            <div className="doctor-review-layout">
+              <DoctorReviewQueue
+                queue={queue}
+                loading={loading}
+                selectedCase={selectedCase}
+                onSelectCase={(item) => {
+                  setSelectedCase(item);
+                  setIsEditing(false);
+                }}
+                onRefresh={loadQueue}
+              />
+
+              <DoctorCaseDetail
+                selectedCase={selectedCase}
+                currentUser={currentUser}
+                isEditing={isEditing}
+                setIsEditing={setIsEditing}
+                correctedDisease={correctedDisease}
+                setCorrectedDisease={setCorrectedDisease}
+                doctorNotes={doctorNotes}
+                setDoctorNotes={setDoctorNotes}
+                submittingReview={submittingReview}
+                handleAgreeWithAI={handleAgreeWithAI}
+                handleSaveCorrection={handleSaveCorrection}
+              />
+            </div>
+          </>
+        )}
+      </div>
 
       {/* MODAL CẬP NHẬT HỒ SƠ BÁC SĨ */}
       <DoctorProfileModal
