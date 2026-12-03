@@ -114,7 +114,7 @@ export default function AppointmentBookingTab({
     const initialToday = formatDateYMD(new Date());
     return getRecommendedSlot(initialToday, {}, new Date()) || TIME_SLOTS[0];
   });
-  const [serviceTitle, setServiceTitle] = useState('Khám da liễu chuyên sâu & Soi tươi vi nấm');
+  const [serviceTitle, setServiceTitle] = useState('Khám da liễu chuyên sâu & soi tươi vi nấm');
   const [doctorName, setDoctorName] = useState('BS. CKII Nguyễn Thị Mai Hương');
   const [notes, setNotes] = useState('');
   const [attachedAIDiagnosis, setAttachedAIDiagnosis] = useState(null);
@@ -140,10 +140,10 @@ export default function AppointmentBookingTab({
   }, []);
 
   const SERVICES = [
-    { title: 'Khám da liễu chuyên sâu & Soi tươi vi nấm', price: '350.000đ', desc: 'Cạo vảy soi tươi dưới kính hiển vi, phát hiện nấm sợi & ký sinh trùng' },
-    { title: 'Khám sơ bộ & Hội chẩn sau kết quả AI', price: '200.000đ', desc: 'Bác sĩ kiểm tra đối chiếu trực tiếp với kết quả quét AI YOLOv8' },
-    { title: 'Cấp cứu viêm da lở loét & Dị ứng cấp', price: '300.000đ', desc: 'Xử lý sát khuẩn khẩn cấp, ngăn chặn bội nhiễm lan rộng' },
-    { title: 'Tái khám & Đánh giá tiến độ hồi phục', price: '150.000đ', desc: 'Đo lường sự mọc lông lại và điều chỉnh đơn thuốc' }
+    { title: 'Khám da liễu chuyên sâu & soi tươi vi nấm', price: '350.000đ', desc: 'Soi kính hiển vi tìm nấm sợi, ký sinh trùng ghẻ và vi khuẩn gây tổn thương da' },
+    { title: 'Khám sơ bộ & tư vấn sau chẩn đoán AI', price: '200.000đ', desc: 'Bác sĩ đối chiếu trực tiếp kết quả quét AI và kê đơn điều trị phù hợp' },
+    { title: 'Xử lý viêm da cấp tính & dị ứng ngoài da', price: '300.000đ', desc: 'Sát khuẩn vùng da lở loét, giảm ngứa cấp tốc và ngăn bội nhiễm lan rộng' },
+    { title: 'Tái khám & điều chỉnh phác đồ da liễu', price: '150.000đ', desc: 'Kiểm tra tình trạng lành da, phòng tái phát và điều chỉnh liều thuốc' }
   ];
 
   // Tự động đính kèm kết quả AI bệnh lý gần nhất nếu có
