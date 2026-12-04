@@ -17,8 +17,8 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
   };
   const [doctorActiveTab, setDoctorActiveTab] = useState(() => {
     const p = window.location.pathname.replace(/\/+$/, '');
-    return p === '/doctor/reviews' ? 'review_queue' : 'appointments';
-  }); // 'appointments' | 'review_queue'
+    return p === '/doctor/appointments' ? 'appointments' : 'review_queue';
+  }); // 'review_queue' | 'appointments'
 
   useEffect(() => {
     const targetUrl = DOCTOR_TAB_URLS[doctorActiveTab] || '/doctor/appointments';
@@ -192,14 +192,6 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
         <nav className="admin-sidebar-nav" aria-label="Điều hướng bác sĩ">
           <button
             type="button"
-            className={`admin-nav-item ${doctorActiveTab === 'appointments' ? 'active' : ''}`}
-            onClick={() => setDoctorActiveTab('appointments')}
-          >
-            <CalendarCheck size={17} />
-            <span>Hàng đợi khám (STT)</span>
-          </button>
-          <button
-            type="button"
             className={`admin-nav-item ${doctorActiveTab === 'review_queue' ? 'active' : ''}`}
             onClick={() => setDoctorActiveTab('review_queue')}
           >
@@ -212,6 +204,14 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
             }}>
               {queue.length}
             </span>
+          </button>
+          <button
+            type="button"
+            className={`admin-nav-item ${doctorActiveTab === 'appointments' ? 'active' : ''}`}
+            onClick={() => setDoctorActiveTab('appointments')}
+          >
+            <CalendarCheck size={17} />
+            <span>Hàng đợi khám (STT)</span>
           </button>
         </nav>
 
