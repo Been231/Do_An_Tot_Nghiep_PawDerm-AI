@@ -74,20 +74,24 @@ def sepay_payment_webhook(
     amount = int(payload.get("transferAmount") or 0)
     content = str(payload.get("content") or payload.get("description") or "").upper()
     gateway = str(payload.get("gateway") or "MBBank")
-    norm_content = re.sub(r"[^A-Z0-9]", "", content)
     allow_demo_amt = os.getenv("SEPAY_ALLOW_DEMO_AMOUNT", "false").lower() == "true"
+
+    # Tách CHÍNH XÁC các mã lịch hẹn trong nội dung CK (ngân hàng có thể bỏ dấu '-' / khoảng trắng).
+    # So khớp nguyên mã thay vì tìm chuỗi con, tránh 'APT-...-100' khớp nhầm với 'APT-...-1001'.
+    content_ids = {
+        f"APT{date_part}{seq_part}"
+        for date_part, seq_part in re.findall(r"APT[^A-Z0-9]*(\d{8})[^A-Z0-9]*(\d+)", content)
+    }
 
     data = AppointmentService._load_data()
     matched = None
     for item in reversed(data):
-        if item.get("payment_status") == "paid":
+        if item.get("payment_status") == "paid" or item.get("status") == "cancelled":
             continue
         apt_id = str(item.get("id") or "")
-        memo = str(item.get("payment_memo") or f"PAWDERM {apt_id}")
         norm_id = re.sub(r"[^A-Z0-9]", "", apt_id.upper())
-        norm_memo = re.sub(r"[^A-Z0-9]", "", memo.upper())
-        if (norm_id and norm_id in norm_content) or (norm_memo and norm_memo in norm_content):
-            expected_amt = int(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE)
+        if norm_id and norm_id in content_ids:
+            expected_amt = int(float(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE))
             if amount >= expected_amt or (allow_demo_amt and amount >= 2000):
                 matched = item
                 break
@@ -183,14 +187,17 @@ def get_payment_status(appointment_id: str):
 
 @router.post("/{appointment_id}/regenerate-qr")
 def regenerate_payment_qr(appointment_id: str):
-    """Tạo lại mã VietQR mới và gia hạn thêm 10 phút khi mã cũ hết hạn."""
-    updated = AppointmentService.regenerate_payment_qr(appointment_id)
+    """Lấy lại mã VietQR của lịch hẹn còn hạn (không gia hạn; lịch quá 10 phút đã tự hủy)."""
+    try:
+        updated = AppointmentService.regenerate_payment_qr(appointment_id)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
     if not updated:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn để tạo lại mã QR!")
     return {
         "success": True,
         "appointment": updated,
-        "message": "Đã tạo mới mã QR và gia hạn thêm 10 phút thanh toán thành công!"
+        "message": "Đã làm mới mã QR thanh toán!"
     }
 
 

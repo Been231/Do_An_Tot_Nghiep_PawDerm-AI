@@ -68,6 +68,36 @@ export default function AppointmentBookingTab({
   };
 
   const todayStr = useMemo(() => formatDateYMD(nowTick), [nowTick]);
+
+  // Đồng hồ đếm ngược 10 phút tự hủy lịch chưa thanh toán (thẻ phiếu STT bên phải)
+  const [qrNowMs, setQrNowMs] = useState(() => Date.now());
+  const [cancellingActive, setCancellingActive] = useState(false);
+  const activeIsPending =
+    activePaymentAppointment?.payment_status === 'pending_payment' &&
+    activePaymentAppointment?.status !== 'cancelled';
+
+  useEffect(() => {
+    if (!activeIsPending) return;
+    setQrNowMs(Date.now());
+    const t = setInterval(() => setQrNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [activePaymentAppointment?.id, activeIsPending]);
+
+  const qrDeadlineMs = activePaymentAppointment?.payment_qr_expires_at
+    ? new Date(activePaymentAppointment.payment_qr_expires_at).getTime()
+    : NaN;
+  const qrRemainingSec = Number.isFinite(qrDeadlineMs)
+    ? Math.max(0, Math.floor((qrDeadlineMs - qrNowMs) / 1000))
+    : null;
+  const activeIsCancelled =
+    !!activePaymentAppointment &&
+    activePaymentAppointment.payment_status !== 'paid' &&
+    (activePaymentAppointment.status === 'cancelled' ||
+      activePaymentAppointment.payment_status === 'expired' ||
+      qrRemainingSec === 0);
+
+  const formatMMSS = (sec) =>
+    `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
   const tomorrowStr = useMemo(() => {
     const t = new Date(nowTick);
     t.setDate(t.getDate() + 1);
@@ -247,17 +277,18 @@ export default function AppointmentBookingTab({
       const data = await appointmentService.getMyAppointments(currentUser.id);
       const list = data || [];
       setAppointments(list);
-      // Nếu đang có activePaymentAppointment, đồng bộ trạng thái mới nhất của nó
-      if (activePaymentAppointment?.id) {
-        const updated = list.find(a => a.id === activePaymentAppointment.id);
-        if (updated) setActivePaymentAppointment(updated);
-      } else {
+      // Dùng functional update để luôn lấy lịch hẹn đang hiển thị MỚI NHẤT
+      // (tránh stale closure ghi đè lịch vừa đặt bằng lịch cũ, gây QR sai số tiền)
+      setActivePaymentAppointment(prev => {
+        if (prev?.id) {
+          const updated = list.find(a => a.id === prev.id);
+          // Giữ lại link QR / hạn QR nếu bản ghi đọc lại thiếu các trường này
+          return updated ? { ...prev, ...updated, payment_qr_url: updated.payment_qr_url || prev.payment_qr_url } : prev;
+        }
         // Nếu có lịch vừa đặt đang chờ thanh toán QR, hiển thị sẵn ở cột phải
         const pendingQr = list.find(a => a.status !== 'cancelled' && a.payment_status === 'pending_payment');
-        if (pendingQr) {
-          setActivePaymentAppointment(pendingQr);
-        }
-      }
+        return pendingQr || prev;
+      });
     } catch (e) {
       console.warn('Lỗi tải danh sách lịch hẹn:', e);
     }
@@ -410,6 +441,34 @@ export default function AppointmentBookingTab({
       setFeedbackMsg({ type: 'error', text: err.message || 'Lỗi khi gửi yêu cầu đặt lịch hẹn!' });
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeIsCancelled && activePaymentAppointment?.status !== 'cancelled') {
+      loadAppointments();
+      loadSlotAvailability(appointmentDate);
+    }
+  }, [activeIsCancelled]);
+
+  // Khách tự hủy lịch đang chờ thanh toán ngay trên thẻ phiếu STT
+  const handleCancelActiveAppointment = async () => {
+    const apt = activePaymentAppointment;
+    if (!apt?.id) return;
+    if (!window.confirm(`Bạn có chắc muốn hủy lịch hẹn #${apt.id} cho bé "${apt.pet_name}"? Mã QR sẽ không còn hiệu lực.`)) {
+      return;
+    }
+    setCancellingActive(true);
+    try {
+      await appointmentService.updateStatus(apt.id, 'cancelled');
+      setShowPaymentModal(false);
+      setFeedbackMsg({ type: 'success', text: `Đã hủy lịch hẹn #${apt.id}. Bạn có thể đặt lịch mới bất cứ lúc nào.` });
+      await loadAppointments();
+      loadSlotAvailability(appointmentDate);
+    } catch (err) {
+      alert('Không thể hủy lịch hẹn: ' + err.message);
+    } finally {
+      setCancellingActive(false);
     }
   };
 
@@ -877,6 +936,15 @@ export default function AppointmentBookingTab({
                     Số thứ tự <strong>{activePaymentAppointment.queue_code}</strong> đã được chuyển thẳng vào màn hình trực của Bác sĩ. Bạn có thể theo dõi trạng thái gọi khám và kết quả Bác sĩ tại mục <strong>Lịch sử</strong>.
                   </p>
                 </div>
+              ) : activeIsCancelled ? (
+                <div className="apt-bk-cancelled-box">
+                  <AlertCircle size={34} />
+                  <h4>Lịch hẹn đã bị hủy</h4>
+                  <div>
+                    {activePaymentAppointment.cancel_reason || 'Quá 10 phút chưa thanh toán nên hệ thống đã tự động hủy lịch và giải phóng chỗ.'}
+                    {' '}Mã QR không còn hiệu lực, vui lòng <strong>không chuyển khoản</strong>. Hãy đặt lịch mới ở form bên trái.
+                  </div>
+                </div>
               ) : (
                 <div className="apt-bk-block-5">
                   <div className="apt-bk-card-box-14">
@@ -906,7 +974,21 @@ export default function AppointmentBookingTab({
                       <QrCode size={16} />
                       <span>Mở mã QR thanh toán</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={handleCancelActiveAppointment}
+                      disabled={cancellingActive}
+                      className="btn-filter-pill qr-md-flex-row-10 qr-md-btn-cancel"
+                    >
+                      <span>{cancellingActive ? 'Đang hủy...' : '✕ Hủy lịch'}</span>
+                    </button>
                   </div>
+
+                  {qrRemainingSec !== null && (
+                    <div className="apt-bk-qr-countdown">
+                      ⏳ Tự động hủy lịch nếu chưa thanh toán sau <strong>{formatMMSS(qrRemainingSec)}</strong>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -969,6 +1051,10 @@ export default function AppointmentBookingTab({
         appointment={activePaymentAppointment}
         onClose={() => setShowPaymentModal(false)}
         onPaymentSuccess={() => {
+          loadAppointments();
+          loadSlotAvailability(appointmentDate);
+        }}
+        onCancelled={() => {
           loadAppointments();
           loadSlotAvailability(appointmentDate);
         }}
