@@ -29,7 +29,7 @@ except ImportError:
 from app.core.security import hash_password, verify_password, is_hashed, sanitize_user
 
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY", "")
+SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY", "")
 
 _client: Optional[Client] = None
 

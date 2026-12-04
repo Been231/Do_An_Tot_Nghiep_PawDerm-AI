@@ -18,7 +18,7 @@ load_dotenv(backend_dir / ".env")
 load_dotenv(root_dir / ".env")
 
 _SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
-_SUPABASE_KEY: str = os.getenv("SUPABASE_ANON_KEY", "")
+_SUPABASE_KEY: str = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY", "")
 
 # Kiểm tra cấu hình
 if not _SUPABASE_URL or _SUPABASE_URL == "https://xxxx.supabase.co":
