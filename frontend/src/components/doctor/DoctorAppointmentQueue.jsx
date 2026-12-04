@@ -7,6 +7,7 @@ import {
 import { appointmentService } from '../../services/appointmentService';
 import { printHospitalMedicalSlip } from '../../utils/printMedicalSlip';
 import '../../styles/doctorPortal.css';
+import { formatDateVN } from '../../utils/formatDate';
 
 // Danh sách 4 nhóm bệnh da liễu cốt lõi chuẩn của hệ thống AI
 const CLINICAL_DISEASE_OPTIONS = [
@@ -528,7 +529,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                     </span>
 
                     <span className="doc-q-card-box-7">
-                      📅 <strong>{apt.appointment_date}</strong> (Khung: <strong>{apt.appointment_time}</strong>)
+                      📅 <strong>{formatDateVN(apt.appointment_date)}</strong> (Khung: <strong>{apt.appointment_time}</strong>)
                     </span>
 
                     {/* BADGE THỨ TỰ ĐẾN / TỚI TRƯỚC TỚI SAU */}

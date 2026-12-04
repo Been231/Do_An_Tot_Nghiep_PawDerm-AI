@@ -9,6 +9,7 @@ import { appointmentService } from '../../services/appointmentService';
 import { printHospitalMedicalSlip } from '../../utils/printMedicalSlip';
 import '../../styles/profileHistory.css';
 import '../../styles/appointmentPortal.css';
+import { formatDateVN } from '../../utils/formatDate';
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
 
@@ -89,7 +90,7 @@ export default function HistoryTab({
     return appointments.filter((apt) => {
       if (aptStatusFilter !== 'all' && apt.status !== aptStatusFilter) return false;
       if (!kw) return true;
-      const hay = `${apt.id || ''} ${apt.queue_code || ''} ${apt.pet_name || ''} ${apt.service_title || ''} ${apt.doctor_name || ''} ${apt.appointment_date || ''}`.toLowerCase();
+      const hay = `${apt.id || ''} ${apt.queue_code || ''} ${apt.pet_name || ''} ${apt.service_title || ''} ${apt.doctor_name || ''} ${apt.appointment_date || ''} ${formatDateVN(apt.appointment_date)}`.toLowerCase();
       return hay.includes(kw);
     });
   }, [appointments, aptKeyword, aptStatusFilter]);
@@ -338,7 +339,7 @@ export default function HistoryTab({
                   )}
 
                   <div className="hst-tb-grid-1">
-                    <div>📅 Ngày khám: <strong className="hst-tb-text-13">{apt.appointment_date}</strong></div>
+                    <div>📅 Ngày khám: <strong className="hst-tb-text-13">{formatDateVN(apt.appointment_date)}</strong></div>
                     <div>⏰ Khung giờ: <strong className="hst-tb-text-13">{apt.appointment_time}</strong></div>
                     <div>🩺 Bác sĩ: <strong className="hst-tb-text-13">{apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</strong></div>
                     <div>📍 Địa điểm: <span>{apt.hospital_address || HOSPITAL_ADDRESS}</span></div>

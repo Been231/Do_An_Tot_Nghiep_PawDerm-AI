@@ -1,3 +1,5 @@
+import { formatDateVN } from './formatDate';
+
 /**
  * Xuất / In Phiếu Kết Quả Khám Lâm Sàng & Chỉ Định Y Khoa (Bệnh viện Thú Y PawDerm Đà Nẵng)
  * Dùng chung cho cả Chủ nuôi (HistoryTab) và Bác sĩ thú y (DoctorAppointmentQueue)
@@ -233,7 +235,7 @@ export function printHospitalMedicalSlip(apt) {
         <div><strong>Số điện thoại:</strong> ${apt.phone || 'Chưa cập nhật'}</div>
         <div><strong>Tên thú cưng:</strong> ${apt.pet_name || 'Bé cưng'} (${apt.pet_species || 'Chó / Mèo'})</div>
         <div><strong>Dịch vụ đăng ký:</strong> ${apt.service_title || 'Khám chuyên khoa Da liễu'}</div>
-        <div><strong>Ngày giờ khám:</strong> ${apt.appointment_date || ''} (${apt.appointment_time || ''})</div>
+        <div><strong>Ngày giờ khám:</strong> ${formatDateVN(apt.appointment_date)} (${apt.appointment_time || ''})</div>
         <div><strong>Bác sĩ phụ trách:</strong> ${apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</div>
       </div>
       ${apt.notes ? `<div style="margin-top:8px;font-size:14px;"><strong>Triệu chứng ghi nhận từ chủ nuôi:</strong> ${apt.notes}</div>` : ''}
@@ -272,7 +274,7 @@ export function printHospitalMedicalSlip(apt) {
         <div><strong>${apt.owner_name || 'Khách hàng'}</strong></div>
       </div>
       <div class="sig-col">
-        <em>Đà Nẵng, ngày ${apt.appointment_date || new Date().toISOString().slice(0, 10)}</em><br/>
+        <em>Đà Nẵng, ngày ${formatDateVN(apt.appointment_date || new Date().toISOString().slice(0, 10))}</em><br/>
         <strong>BÁC SĨ THÚ Y KHÁM BỆNH</strong>
         <div class="sig-space">✓ Đã xác thực chữ ký số Y khoa PawDerm</div>
         <div><strong>${apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</strong></div>

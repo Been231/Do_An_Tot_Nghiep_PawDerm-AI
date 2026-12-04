@@ -77,8 +77,9 @@ class SupabaseService:
             lookup = username.lower() if column == "email" else username
             res = client.table("users").select("*").eq(column, lookup).limit(1).execute()
             if not res.data:
-                # Chỉ dùng tài khoản mẫu khi tài khoản chưa tồn tại trong DB
-                return cls._fallback_auth(username, password)
+                # Đã kết nối được DB mà không có tài khoản -> từ chối
+                # (không cho đăng nhập bằng tài khoản mẫu mật khẩu "123" trên hệ thống thật)
+                return None
 
             user = res.data[0]
             stored = user.get("password")
@@ -106,7 +107,7 @@ class SupabaseService:
             return sanitize_user(user)
         except Exception as e:
             print(f"⚠️ Lỗi xác thực qua Supabase: {e}")
-            return cls._fallback_auth(username, password)
+            return None
 
     @classmethod
     def _fallback_auth(cls, username: str, password: str) -> Optional[Dict[str, Any]]:

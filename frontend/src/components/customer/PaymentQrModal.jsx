@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/appointmentPortal.css';
+import { formatDateVN } from '../../utils/formatDate';
 
 export default function PaymentQrModal(props) {
   const { isOpen, appointment } = props;
@@ -263,7 +264,7 @@ function PaymentQrModalContent({
               </div>
               <div className="qr-md-flex-between-4">
                 <span className="qr-md-text-3">Khung giờ khám:</span>
-                <strong>{appointment.appointment_time} · {appointment.appointment_date}</strong>
+                <strong>{appointment.appointment_time} · {formatDateVN(appointment.appointment_date)}</strong>
               </div>
               <div className="qr-md-flex-between-5">
                 <span className="qr-md-text-3">Số tiền đã thanh toán:</span>
