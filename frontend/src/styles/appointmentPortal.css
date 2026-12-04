@@ -1543,3 +1543,16 @@
   background: var(--success-light);
   color: var(--success);
 }
+
+/* Nhãn chế độ test thanh toán (PAYMENT_TEST_AMOUNT) */
+:root body .qr-md-test-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 11px;
+  font-weight: 700;
+  vertical-align: middle;
+}

@@ -85,3 +85,9 @@ VIETQR_BANK_ID = os.getenv("VIETQR_BANK_ID", "MB")
 VIETQR_ACCOUNT_NO = os.getenv("VIETQR_ACCOUNT_NO", "0795477302")
 VIETQR_ACCOUNT_NAME = os.getenv("VIETQR_ACCOUNT_NAME", "BENH VIEN THU Y PAWDERM")
 PAYMENT_TIMEOUT_MINUTES = int(os.getenv("PAYMENT_TIMEOUT_MINUTES", "10"))
+# CHẾ ĐỘ TEST THANH TOÁN: đặt số tiền nhỏ (VD 2000) để mã QR chỉ yêu cầu chuyển số tiền này
+# thay vì giá gói khám thật. Để trống hoặc 0 khi chạy thật.
+try:
+    PAYMENT_TEST_AMOUNT = max(0, int(os.getenv("PAYMENT_TEST_AMOUNT", "0") or 0))
+except ValueError:
+    PAYMENT_TEST_AMOUNT = 0

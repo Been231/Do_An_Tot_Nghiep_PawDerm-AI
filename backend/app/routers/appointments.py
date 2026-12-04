@@ -91,7 +91,10 @@ def sepay_payment_webhook(
         apt_id = str(item.get("id") or "")
         norm_id = re.sub(r"[^A-Z0-9]", "", apt_id.upper())
         if norm_id and norm_id in content_ids:
-            expected_amt = int(float(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE))
+            # Chế độ test: chỉ cần chuyển đúng số tiền ghi trên QR (PAYMENT_TEST_AMOUNT)
+            expected_amt = AppointmentService.qr_amount(
+                int(float(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE))
+            )
             if amount >= expected_amt or (allow_demo_amt and amount >= 2000):
                 matched = item
                 break

@@ -921,6 +921,13 @@ export default function AppointmentBookingTab({
                   <span className="apt-bk-text-16">Phí giữ chỗ khám:</span>
                   <strong className="apt-bk-text-18">
                     {(activePaymentAppointment.payment_amount || 200000).toLocaleString('vi-VN')} VNĐ
+                    {activePaymentAppointment.is_test_payment &&
+                      activePaymentAppointment.qr_amount &&
+                      activePaymentAppointment.qr_amount !== activePaymentAppointment.payment_amount && (
+                        <span className="qr-md-test-badge">
+                          TEST · QR {activePaymentAppointment.qr_amount.toLocaleString('vi-VN')}đ
+                        </span>
+                      )}
                   </strong>
                 </div>
               </div>
