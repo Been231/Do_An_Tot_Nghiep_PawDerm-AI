@@ -318,15 +318,11 @@ export default function DoctorAppointmentQueue({ currentUser }) {
           </div>
         </div>
 
-        {/* THỐNG KÊ NHANH 4 CHỈ SỐ */}
+        {/* THỐNG KÊ NHANH 3 CHỈ SỐ GỌN */}
         <div className="doc-q-flex-between-3">
           <div className="doc-q-card-box-3">
             <div className="doc-q-text-8">{queueSummary?.total_booked ?? appointments.length}</div>
-            <div className="doc-q-text-9">Tổng ca đặt</div>
-          </div>
-          <div className="doc-q-card-box-3">
-            <div className="doc-q-text-10">{queueSummary?.paid_count ?? appointments.filter(a => a.payment_status === 'paid').length}</div>
-            <div className="doc-q-text-9">Đã thanh toán</div>
+            <div className="doc-q-text-9">Tổng ca trực</div>
           </div>
           <div className="doc-q-card-box-3">
             <div className="doc-q-text-11">{queueSummary?.waiting_count ?? appointments.filter(a => a.status === 'pending').length}</div>

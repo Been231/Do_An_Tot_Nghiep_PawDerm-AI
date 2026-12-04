@@ -1021,60 +1021,58 @@
 
 
 /* =====================================================================
-   UNIFIED CLINICAL MEDICAL THEME FOR DOCTOR PORTAL (TEAL / WHITE / SLATE)
-   Eliminates clashing dark-navy, bright-orange & sky-blue blocks
+   UNIFIED WARM PAWDERM THEME FOR DOCTOR PORTAL (ORANGE / WHITE / SLATE)
+   Harmonizes .live-queue-banner & buttons with PawDerm warm brand
    ===================================================================== */
-.doctor-portal .doc-apt-card-box-1,
-.doctor-portal .doc-apt-card-box-2,
-.doctor-portal .doc-apt-card-box-3,
-.doctor-portal .doc-apt-flex-between-1,
-.doctor-portal .doc-apt-block-1 {
+.doctor-portal .live-queue-banner {
   background: #FFFFFF !important;
+  background-image: none !important;
   color: #0F172A !important;
-  border: 1px solid #E2E8F0 !important;
-  border-radius: 12px !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+  border: 1px solid #FED7AA !important;
+  border-left: 4px solid #EA580C !important;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 10px rgba(234, 88, 12, 0.06) !important;
 }
 
-/* Clean medical teal highlight for active/current shift & STT badges */
-.doctor-portal .doc-apt-card-box-4,
-.doctor-portal .doc-apt-flex-row-1,
-.doctor-portal .doc-apt-text-1,
-.doctor-portal .doc-apt-text-2 {
+.doctor-portal .live-queue-banner .doc-q-text-2,
+.doctor-portal .live-queue-banner .doc-q-text-3,
+.doctor-portal .live-queue-banner .doc-q-text-7,
+.doctor-portal .live-queue-banner .doc-q-text-8,
+.doctor-portal .live-queue-banner .doc-q-text-10,
+.doctor-portal .live-queue-banner .doc-q-text-11,
+.doctor-portal .live-queue-banner .doc-q-text-12 {
   color: #0F172A !important;
 }
 
-.doctor-portal .doc-apt-text-3,
-.doctor-portal .doc-apt-text-4,
-.doctor-portal .doc-apt-text-5 {
+.doctor-portal .live-queue-banner .doc-q-text-2 {
+  color: #EA580C !important;
+}
+
+.doctor-portal .live-queue-banner .doc-q-text-4,
+.doctor-portal .live-queue-banner .doc-q-text-5,
+.doctor-portal .live-queue-banner .doc-q-text-6,
+.doctor-portal .live-queue-banner .doc-q-text-9,
+.doctor-portal .live-queue-banner .doc-q-flex-row-5 {
   color: #64748B !important;
 }
 
-/* Primary Doctor CTA buttons (Call Next, Call Patient, Examine) -> Unified Medical Teal */
-.doctor-portal .btn-primary-gradient,
-.doctor-portal .doc-apt-flex-row-2,
-.doctor-portal .doc-apt-card-box-5,
-.doctor-portal .doc-apt-flex-between-2,
-.doctor-portal .doc-case-card-box-3 {
-  background: #0F766E !important;
-  background-image: none !important;
-  color: #FFFFFF !important;
-  border: 1px solid #0F766E !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
+.doctor-portal .live-queue-banner .doc-q-card-box-3 {
+  background: #FFF7ED !important;
+  border: 1px solid #FFEDD5 !important;
+  border-radius: 10px !important;
 }
 
-.doctor-portal .btn-primary-gradient:hover:not(:disabled),
-.doctor-portal .doc-apt-flex-row-2:hover:not(:disabled) {
-  background: #115E59 !important;
-  border-color: #115E59 !important;
+.doctor-portal .admin-nav-item.active {
+  background: #FFF7ED !important;
+  color: #EA580C !important;
+  border-color: #FED7AA !important;
+  box-shadow: inset 3px 0 0 #EA580C !important;
 }
 
-/* Secondary / Filter pills -> Clean White/Slate, Active -> Medical Teal */
 .doctor-portal .btn-filter-pill {
   background: #FFFFFF !important;
   color: #475569 !important;
-  border: 1px solid #CBD5E1 !important;
+  border: 1px solid #E2E8F0 !important;
   border-radius: 8px !important;
   font-size: 12.5px !important;
   font-weight: 600 !important;
@@ -1082,51 +1080,27 @@
   box-shadow: none !important;
 }
 
-.doctor-portal .btn-filter-pill:hover {
-  background: #F8FAFC !important;
-  color: #0F172A !important;
-  border-color: #94A3B8 !important;
-}
-
 .doctor-portal .btn-filter-pill.active {
-  background: #0F766E !important;
+  background: #EA580C !important;
   color: #FFFFFF !important;
-  border-color: #0F766E !important;
-}
-
-/* Remove clashing orange backgrounds on cards/badges inside Doctor Queue & AI Review */
-.doctor-portal [class*="doc-apt-"],
-.doctor-portal [class*="doc-case-"],
-.doctor-portal [class*="doc-rev-"] {
-  --primary-orange: #0F766E;
-  --primary-orange-dark: #115E59;
+  border-color: #EA580C !important;
 }
 
 .doctor-portal .queue-item.active,
 .doctor-portal .queue-item:hover {
-  border-color: #0F766E !important;
-  background: #F0FDFA !important;
+  border-color: #EA580C !important;
+  background: #FFF7ED !important;
 }
 
 .doctor-portal .privacy-banner-strip {
-  background: #F0FDFA !important;
-  border: 1px solid #99F6E4 !important;
-  color: #134E4A !important;
+  background: #FFF7ED !important;
+  border: 1px solid #FED7AA !important;
+  color: #9A3412 !important;
 }
 
-.doctor-portal .privacy-banner-strip svg {
-  color: #0F766E !important;
-}
-
-/* Crisp uniform height & single-row layout for Doctor queue cards & action buttons */
 .doctor-portal .card {
   background: #FFFFFF !important;
   border: 1px solid #E2E8F0 !important;
   border-radius: 12px !important;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
-}
-
-.doctor-portal h2,
-.doctor-portal h3 {
-  color: #0F172A !important;
 }
