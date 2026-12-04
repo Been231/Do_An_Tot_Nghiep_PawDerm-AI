@@ -267,7 +267,12 @@ function PaymentQrModalContent({
               </div>
               <div className="qr-md-flex-between-5">
                 <span className="qr-md-text-3">Số tiền đã thanh toán:</span>
-                <strong className="qr-md-text-5">{amount.toLocaleString('vi-VN')} VNĐ</strong>
+                <strong className="qr-md-text-5">
+                  {qrAmount.toLocaleString('vi-VN')} VNĐ
+                  {isTestPayment && (
+                    <span className="qr-md-test-badge">TEST · gói {amount.toLocaleString('vi-VN')}đ</span>
+                  )}
+                </strong>
               </div>
             </div>
 
