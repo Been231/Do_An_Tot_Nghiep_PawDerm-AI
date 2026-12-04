@@ -679,13 +679,20 @@ class AIInferenceService:
         # ---------------------------------------------------------------------
         # 4. CƠ CHẾ KẾT HỢP ĐA PHƯƠNG THỨC (ENSEMBLE: ẢNH + TRIỆU CHỨNG)
         # ---------------------------------------------------------------------
-        # CHỐT CHẶN CUỐI: không có bằng chứng nào là thú cưng (không thấy chó/mèo, mô hình da liễu cũng không bắt được gì)
-        # -> không được phép kết luận "khỏe mạnh" hay bệnh, yêu cầu chụp lại.
-        if image_bytes and img is not None and not is_pet_confirmed and not yolo_detected:
-            return cls._build_unrecognized_result(
-                reason="Hệ thống không tìm thấy chó/mèo hoặc vùng da lông có đặc trưng sinh học rõ ràng trong ảnh.",
-                detected_label=None
-            )
+        # ẢNH CHỤP CẬN DA: không thấy rõ chó/mèo và mô hình da liễu chưa bắt được tổn thương ở ngưỡng 40%.
+        # Ảnh vật thể lạ (người, đồ ăn, thực vật, ảnh trơn...) đã bị loại ở bước validate_pet_image,
+        # nên KHÔNG từ chối nữa: dò lại tổn thương ở ngưỡng thấp hơn và gắn cảnh báo "kết quả tham khảo".
+        unverified_subject = bool(image_bytes and img is not None and not is_pet_confirmed and not yolo_detected)
+        if unverified_subject:
+            try:
+                retry_boxes = run_onnx_yolov8(img, conf_thresh=0.25)
+                if retry_boxes:
+                    best_rb = retry_boxes[0]
+                    yolo_conf = best_rb["conf"] * 100.0
+                    yolo_disease_key = cls._map_yolo_class_to_key(best_rb["cls_name"])
+                    yolo_detected = True
+            except Exception as e:
+                print(f"⚠️ Lỗi dò lại tổn thương ngưỡng thấp: {e}")
 
         custom_probs = None
         custom_desc = None
@@ -736,6 +743,17 @@ class AIInferenceService:
                     final_key = suspected_by_symptom
                     final_conf = 86.5
                     custom_probs = cls._calc_probabilities(final_key, final_conf)
+
+        if unverified_subject:
+            # Không xác nhận được ảnh có thú cưng -> hạ độ tin cậy và nhắc người dùng
+            final_conf = min(float(final_conf), 70.0)
+            if custom_probs is not None:
+                custom_probs = cls._calc_probabilities(final_key, final_conf)
+            note = (
+                "Ảnh chụp rất cận nên hệ thống chưa nhìn thấy rõ chó/mèo; kết quả chỉ mang tính tham khảo. "
+                "Hãy chụp thêm một ảnh lùi ra thấy cả vùng cơ thể của bé, hoặc đặt lịch để Bác sĩ thăm khám trực tiếp."
+            )
+            custom_warning = f"{custom_warning} {note}" if custom_warning else note
 
         if custom_probs is None:
             custom_probs = cls._calc_probabilities(final_key, final_conf)
