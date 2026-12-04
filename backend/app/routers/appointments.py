@@ -12,14 +12,18 @@ import re
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Query, Body, Depends, Header
 from app.services.appointment_service import AppointmentService
-from app.core.security import require_roles
+from app.core.security import require_roles, get_current_user, resolve_user_id
 
 router = APIRouter(prefix="/api/appointments", tags=["Appointments"])
 
 
 @router.get("/my")
-def get_my_appointments(user_id: Optional[str] = Query(None)):
+def get_my_appointments(
+    user_id: Optional[str] = Query(None),
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
     """Khách hàng lấy danh sách các lịch hẹn khám của mình."""
+    user_id = resolve_user_id(claims, user_id)
     appointments = AppointmentService.get_my_appointments(user_id)
     return {"success": True, "appointments": appointments}
 
@@ -63,10 +67,12 @@ def sepay_payment_webhook(
     đối soát, xác nhận thanh toán và cấp số thứ tự khám (STT) theo thời gian thực.
     """
     expected_key = os.getenv("SEPAY_API_KEY", "").strip()
-    if expected_key:
-        auth_val = (authorization or "").strip()
-        if auth_val not in (f"Apikey {expected_key}", f"Bearer {expected_key}", expected_key):
-            raise HTTPException(status_code=401, detail="Sai khóa xác thực SePay Webhook!")
+    if not expected_key:
+        # Không có khóa thì không thể phân biệt SePay thật với request giả mạo -> từ chối
+        raise HTTPException(status_code=503, detail="Webhook SePay chưa được cấu hình SEPAY_API_KEY trên máy chủ!")
+    auth_val = (authorization or "").strip()
+    if auth_val not in (f"Apikey {expected_key}", f"Bearer {expected_key}", expected_key):
+        raise HTTPException(status_code=401, detail="Sai khóa xác thực SePay Webhook!")
 
     if str(payload.get("transferType", "")).lower() != "in":
         return {"success": True, "ignored": True, "reason": "Không phải giao dịch tiền vào"}
@@ -151,8 +157,12 @@ def get_slot_availability(date: Optional[str] = Query(None)):
 
 
 @router.post("")
-def create_appointment(payload: Dict[str, Any] = Body(...)):
+def create_appointment(
+    payload: Dict[str, Any] = Body(...),
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
     """Khách hàng gửi yêu cầu đặt lịch khám tại Bệnh viện PawDerm và nhận mã thanh toán VietQR."""
+    payload["user_id"] = resolve_user_id(claims, payload.get("user_id"))
     if not payload.get("pet_name"):
         raise HTTPException(status_code=400, detail="Vui lòng cung cấp tên thú cưng cần khám!")
     phone_raw = str(payload.get("phone") or "").strip().replace(" ", "").replace(".", "").replace("-", "")
@@ -204,7 +214,7 @@ def regenerate_payment_qr(appointment_id: str):
     }
 
 
-@router.post("/{appointment_id}/simulate-payment")
+@router.post("/{appointment_id}/simulate-payment", dependencies=[Depends(require_roles("admin"))])
 def simulate_payment(appointment_id: str):
     """
     Kích hoạt thanh toán chuyển khoản thành công ngay lập tức (Dành riêng cho Thuyết minh / Demo Đồ án tốt nghiệp).
@@ -257,11 +267,15 @@ def update_appointment_status(
 ):
     """Cập nhật trạng thái lịch hẹn (confirmed | completed | cancelled)."""
     new_status = payload.get("status", "completed")
-    if caller.get("role") == "customer" and new_status != "cancelled":
-        raise HTTPException(
-            status_code=403,
-            detail="Khách hàng chỉ có quyền hủy lịch hẹn ('cancelled'), không được tự ý duyệt hoàn tất ca khám!"
-        )
+    if caller.get("role") == "customer":
+        if new_status != "cancelled":
+            raise HTTPException(
+                status_code=403,
+                detail="Khách hàng chỉ có quyền hủy lịch hẹn ('cancelled'), không được tự ý duyệt hoàn tất ca khám!"
+            )
+        own = next((a for a in AppointmentService._load_data() if str(a.get("id")) == str(appointment_id)), None)
+        if own and str(own.get("user_id")) != str(caller.get("sub")):
+            raise HTTPException(status_code=403, detail="Bạn chỉ được hủy lịch hẹn của chính mình!")
     success = AppointmentService.update_status(appointment_id, new_status)
     if not success:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")

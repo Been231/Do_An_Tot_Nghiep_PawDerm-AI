@@ -7,6 +7,7 @@ import AdminPage from './pages/AdminPage';
 import NotificationBell from './components/common/NotificationBell';
 import ProfileModal from './components/common/ProfileModal';
 import { LogOut, ChevronDown, LogIn, UserPlus, UserCog, KeyRound } from 'lucide-react';
+import { getTokenExpiry } from './services/apiConfig';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -21,17 +22,37 @@ export default function App() {
     localStorage.removeItem('pawderm_theme');
   }, []);
 
-  // Khôi phục session từ localStorage
+  // Khôi phục session từ localStorage (chỉ khi JWT còn hạn, vì mọi API đều yêu cầu token hợp lệ)
   useEffect(() => {
     const saved = localStorage.getItem('pawderm_user');
-    if (saved) {
-      try {
-        setCurrentUser(JSON.parse(saved));
-      } catch (e) {
-        console.error('Lỗi đọc session:', e);
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      // Phiên demo offline (backend tắt) không có token -> giữ nguyên
+      if (!parsed?.offline && getTokenExpiry() <= Date.now()) {
+        localStorage.removeItem('pawderm_user');
+        localStorage.removeItem('pawderm_token');
+        return;
       }
+      setCurrentUser(parsed);
+    } catch (e) {
+      console.error('Lỗi đọc session:', e);
     }
   }, []);
+
+  // Tự đăng xuất khi JWT hết hạn trong lúc đang dùng
+  useEffect(() => {
+    if (!currentUser || currentUser.offline) return undefined;
+    const msLeft = getTokenExpiry() - Date.now();
+    const timer = setTimeout(() => {
+      localStorage.removeItem('pawderm_user');
+      localStorage.removeItem('pawderm_token');
+      setCurrentUser(null);
+      setRouteNotice('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+      setTimeout(() => setRouteNotice(''), 4500);
+    }, Math.max(0, Math.min(msLeft, 2147483647)));
+    return () => clearTimeout(timer);
+  }, [currentUser]);
 
   const handleLogout = () => {
     localStorage.removeItem('pawderm_user');

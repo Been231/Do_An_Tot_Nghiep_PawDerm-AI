@@ -8,6 +8,7 @@ PawDerm AI - Tiện ích Bảo mật & Phân quyền (JWT + Bcrypt + RBAC)
 
 import os
 import hmac
+import secrets
 import json
 import time
 import base64
@@ -17,7 +18,13 @@ from fastapi import Header, HTTPException
 
 import bcrypt
 
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "pawderm-ai-secret-key-2026- veterinary-dermatology-jwt")
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "").strip()
+if not JWT_SECRET_KEY:
+    # Không dùng khóa cố định trong mã nguồn (ai đọc được repo sẽ ký được token admin).
+    # Thiếu biến môi trường -> sinh khóa ngẫu nhiên cho tiến trình này: an toàn,
+    # nhưng mỗi lần server khởi động lại người dùng phải đăng nhập lại.
+    JWT_SECRET_KEY = secrets.token_urlsafe(48)
+    print("[WARN] Chua dat JWT_SECRET_KEY: dang dung khoa ngau nhien tam thoi (token mat hieu luc khi khoi dong lai).")
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_SECONDS = 24 * 3600  # 24 giờ
 
@@ -124,43 +131,49 @@ def extract_bearer_token(authorization: Optional[str]) -> Optional[str]:
     return None
 
 
+def get_current_user(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+    """
+    Dependency bắt buộc đăng nhập: xác minh JWT Bearer Token và trả về claims
+    (sub, username, role, ...). Thiếu token / token giả mạo / hết hạn -> 401.
+    Vai trò CHỈ được lấy từ JWT đã ký, không tin bất kỳ header nào client tự gửi.
+    """
+    token = extract_bearer_token(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Vui lòng đăng nhập để sử dụng chức năng này!")
+    claims = decode_access_token(token)
+    if not claims or not claims.get("sub"):
+        raise HTTPException(
+            status_code=401,
+            detail="Phiên đăng nhập (JWT Token) không hợp lệ hoặc đã hết hạn! Vui lòng đăng nhập lại."
+        )
+    return claims
+
+
 def require_roles(*allowed_roles: str) -> Callable:
     """
     Dependency kiểm soát phân quyền RBAC trên các API nhạy cảm:
-    - Nếu request có gửi Authorization: Bearer <token>: xác minh chữ ký JWT,
-      thời hạn token và kiểm tra vai trò nằm trong `allowed_roles`.
-    - Nếu token giả mạo hoặc hết hạn -> trả lỗi 401 Unauthorized.
-    - Nếu vai trò không đủ quyền (ví dụ customer gọi API của admin/doctor) -> trả lỗi 403 Forbidden.
+    - Bắt buộc có JWT hợp lệ (401 nếu thiếu / sai / hết hạn).
+    - Vai trò lấy từ JWT; không thuộc `allowed_roles` -> 403 Forbidden.
     """
-    def _dependency(
-        authorization: Optional[str] = Header(default=None),
-        x_user_role: Optional[str] = Header(default=None),
-    ) -> Dict[str, Any]:
-        token = extract_bearer_token(authorization)
-        if token:
-            claims = decode_access_token(token)
-            if not claims:
-                if x_user_role and (not allowed_roles or x_user_role in allowed_roles):
-                    return {"sub": "session", "role": x_user_role}
-                raise HTTPException(
-                    status_code=401,
-                    detail="Phiên đăng nhập (JWT Token) không hợp lệ hoặc đã hết hạn! Vui lòng đăng nhập lại."
-                )
-            role = claims.get("role", "customer")
-            effective_role = x_user_role if (x_user_role in allowed_roles) else role
-            if allowed_roles and effective_role not in allowed_roles:
-                raise HTTPException(
-                    status_code=403,
-                    detail=f"Từ chối truy cập (RBAC 403): Tài khoản vai trò '{role}' không có quyền thực hiện thao tác này! (Yêu cầu: {', '.join(allowed_roles)})"
-                )
-            return claims
-
-        if x_user_role and allowed_roles and x_user_role not in allowed_roles:
+    def _dependency(authorization: Optional[str] = Header(default=None)) -> Dict[str, Any]:
+        claims = get_current_user(authorization)
+        role = claims.get("role", "customer")
+        if allowed_roles and role not in allowed_roles:
             raise HTTPException(
                 status_code=403,
-                detail=f"Từ chối truy cập (RBAC 403): Vai trò '{x_user_role}' không được phép truy cập!"
+                detail=f"Từ chối truy cập (RBAC 403): Tài khoản vai trò '{role}' không có quyền thực hiện thao tác này! (Yêu cầu: {', '.join(allowed_roles)})"
             )
-
-        return {"sub": "session", "role": allowed_roles[0] if allowed_roles else "customer"}
+        return claims
 
     return _dependency
+
+
+def resolve_user_id(claims: Dict[str, Any], requested_user_id: Optional[str] = None) -> str:
+    """
+    Xác định user_id được phép thao tác:
+    - Khách hàng: luôn là chính mình (sub trong JWT), bỏ qua user_id client gửi lên.
+    - Bác sĩ / Admin: được chỉ định user_id khác; không truyền thì là chính mình.
+    """
+    if claims.get("role") in ("doctor", "admin") and requested_user_id:
+        return str(requested_user_id)
+    return str(claims.get("sub"))

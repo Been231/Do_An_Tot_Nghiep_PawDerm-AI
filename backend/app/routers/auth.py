@@ -6,10 +6,10 @@ PawDerm AI - Authentication & Profile Router
 
 import re
 from typing import Dict, Any, Optional
-from fastapi import APIRouter, HTTPException, Body, Header
+from fastapi import APIRouter, HTTPException, Body, Header, Depends
 from app.database.supabase_service import SupabaseService
 from app.services import email_otp
-from app.core.security import create_access_token, decode_access_token, extract_bearer_token
+from app.core.security import create_access_token, decode_access_token, extract_bearer_token, get_current_user
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -157,11 +157,15 @@ def register(payload: Dict[str, Any] = Body(...)):
 
 
 @router.put("/profile")
-def update_profile(payload: Dict[str, Any] = Body(...)):
+def update_profile(
+    payload: Dict[str, Any] = Body(...),
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
     """Cập nhật thông tin tài khoản (họ tên, SĐT, địa chỉ) hoặc phòng khám của Bác sĩ."""
-    user_id = payload.get("user_id")
-    if not user_id:
-        raise HTTPException(status_code=400, detail="Thiếu user_id")
+    # Chỉ được sửa hồ sơ của chính mình (Admin được sửa hộ người khác)
+    user_id = str(claims.get("sub"))
+    if claims.get("role") == "admin" and payload.get("user_id"):
+        user_id = str(payload.get("user_id"))
     updates = dict(payload.get("updates") or {})
 
     if "full_name" in updates:
@@ -183,9 +187,12 @@ def update_profile(payload: Dict[str, Any] = Body(...)):
 
 
 @router.post("/change-password")
-def change_password(payload: Dict[str, Any] = Body(...)):
-    """Đổi mật khẩu: yêu cầu nhập đúng mật khẩu hiện tại."""
-    user_id = payload.get("user_id")
+def change_password(
+    payload: Dict[str, Any] = Body(...),
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
+    """Đổi mật khẩu: yêu cầu nhập đúng mật khẩu hiện tại (chỉ cho tài khoản đang đăng nhập)."""
+    user_id = str(claims.get("sub"))
     old_password = payload.get("old_password") or ""
     new_password = payload.get("new_password") or ""
     if not user_id:

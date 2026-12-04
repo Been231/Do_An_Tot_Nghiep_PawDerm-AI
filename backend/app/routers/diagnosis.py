@@ -4,9 +4,10 @@ PawDerm AI - AI Diagnosis & History Tracking Router
 
 import json
 import base64
-from typing import Optional
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query
+from typing import Optional, Dict, Any
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query, Depends
 from app.database.supabase_service import SupabaseService
+from app.core.security import get_current_user, resolve_user_id
 from app.services.ai_inference import AIInferenceService
 
 router = APIRouter(prefix="/api", tags=["Diagnosis & History"])
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/api", tags=["Diagnosis & History"])
 
 @router.post("/diagnose")
 async def run_diagnosis(
-    user_id: str = Form(...),
+    user_id: Optional[str] = Form(None),
     pet_id: Optional[str] = Form(None),
     pet_name: str = Form("Bé cưng"),
     species: str = Form("Chó 🐶"),
@@ -22,12 +23,14 @@ async def run_diagnosis(
     symptoms: str = Form("[]"),
     day_number: int = Form(1),
     progression_notes: str = Form(""),
-    image: Optional[UploadFile] = File(None)
+    image: Optional[UploadFile] = File(None),
+    claims: Dict[str, Any] = Depends(get_current_user),
 ):
     """
     Tiếp nhận ảnh và thông tin lâm sàng -> Chạy suy luận AI -> Lưu bệnh án vào Supabase.
     Hỗ trợ theo dõi tiến triển bệnh qua từng ngày (day_number, progression_notes).
     """
+    user_id = resolve_user_id(claims, user_id)
     try:
         try:
             symptoms_list = json.loads(symptoms)
@@ -96,7 +99,14 @@ async def run_diagnosis(
 
 
 @router.get("/history")
-def get_history(user_id: Optional[str] = None, pet_id: Optional[str] = None):
+def get_history(
+    user_id: Optional[str] = None,
+    pet_id: Optional[str] = None,
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
     """Lấy danh sách lịch sử chẩn đoán hoặc timeline tiến triển của bé qua các ngày."""
+    # Khách hàng luôn bị giới hạn trong dữ liệu của chính mình (kể cả khi lọc theo pet_id)
+    if claims.get("role") == "customer" or not (user_id or pet_id):
+        user_id = resolve_user_id(claims, user_id)
     history = SupabaseService.get_diagnosis_history(user_id=user_id, pet_id=pet_id)
     return {"success": True, "records": history}

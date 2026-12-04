@@ -1,7 +1,13 @@
 /**
  * PawDerm AI - Dịch vụ Quản lý Hồ sơ Thú cưng (Pet Service)
+ * Mọi truy cập dữ liệu đi qua Backend API (có kiểm tra JWT), không gọi thẳng Supabase.
  */
-import { API_BASE_URL, supabase } from './apiConfig';
+import { API_BASE_URL, getAuthHeaders } from './apiConfig';
+
+async function readError(res, fallback) {
+  const data = await res.json().catch(() => ({}));
+  return new Error(data.detail || fallback);
+}
 
 export const petService = {
   /**
@@ -9,57 +15,36 @@ export const petService = {
    */
   async getPets(userId) {
     try {
-      const res = await fetch(`${API_BASE_URL}/pets?user_id=${userId}`);
+      const res = await fetch(`${API_BASE_URL}/pets?user_id=${userId}`, { headers: getAuthHeaders() });
       if (res.ok) {
         const data = await res.json();
         return data.pets || [];
       }
     } catch (err) {
-      console.warn('Pets API offline, fallback:', err);
+      console.warn('Không tải được danh sách thú cưng:', err);
     }
-
-    const { data } = await supabase
-      .from('pets')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    return data || [];
+    return [];
   },
 
   /**
    * Tạo hồ sơ thú cưng mới
    */
   async createPet(userId, pet) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/pets`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, pet })
-      });
-      if (res.ok) return await res.json();
-    } catch (err) {
-      console.warn('Create pet API offline, fallback:', err);
-    }
-
-    const { data, error } = await supabase
-      .from('pets')
-      .insert([{ ...pet, user_id: userId }])
-      .select();
-    if (error) throw error;
-    return { success: true, pet: data[0] };
+    const res = await fetch(`${API_BASE_URL}/pets`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ user_id: userId, pet })
+    });
+    if (!res.ok) throw await readError(res, 'Không tạo được hồ sơ thú cưng!');
+    return await res.json();
   },
 
   /**
    * Xóa hồ sơ thú cưng
    */
   async deletePet(petId) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/pets/${petId}`, { method: 'DELETE' });
-      if (res.ok) return await res.json();
-    } catch (err) {
-      console.warn(err);
-    }
-    await supabase.from('pets').delete().eq('id', petId);
-    return { success: true };
+    const res = await fetch(`${API_BASE_URL}/pets/${petId}`, { method: 'DELETE', headers: getAuthHeaders() });
+    if (!res.ok) throw await readError(res, 'Không xóa được hồ sơ thú cưng!');
+    return await res.json();
   }
 };
