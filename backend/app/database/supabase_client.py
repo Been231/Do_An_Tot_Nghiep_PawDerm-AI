@@ -27,7 +27,8 @@ _SUPABASE_KEY: str = (
     or os.getenv("SUPABASE_KEY", "")
 )
 if not os.getenv("SUPABASE_SERVICE_KEY"):
-    print("[WARN] Chua dat SUPABASE_SERVICE_KEY: backend dang dung anon key (khong the bat RLS).")
+    import sys
+    print("[WARN] Chua dat SUPABASE_SERVICE_KEY: backend dang dung anon key (khong the bat RLS).", file=sys.stderr, flush=True)
 
 # Kiểm tra cấu hình
 if not _SUPABASE_URL or _SUPABASE_URL == "https://xxxx.supabase.co":
