@@ -206,7 +206,8 @@ class AppointmentService:
         2. Khung giờ khám (appointment_time) theo ca sáng -> ca chiều.
         3. Thứ tự bốc số STT (queue_number): STT-01 -> STT-02 -> STT-03 (ai tới trước lên trước).
         """
-        data = cls._load_data()
+        # Chỉ đưa các lịch hẹn ĐÃ THANH TOÁN (và chưa hủy) vào hàng đợi của Bác sĩ
+        data = [a for a in cls._load_data() if a.get("payment_status") == "paid" and a.get("status") != "cancelled"]
         today_str = datetime.now().strftime("%Y-%m-%d")
         
         # Lọc theo ngày nếu có
@@ -246,8 +247,8 @@ class AppointmentService:
 
     @classmethod
     def get_doctor_queue_summary(cls, date: Optional[str] = None) -> Dict[str, Any]:
-        """Thống kê hàng đợi bốc số dành cho Bác sĩ trực phòng khám."""
-        data = cls._load_data()
+        """Thống kê hàng đợi bốc số dành cho Bác sĩ trực phòng khám (chỉ tính ca đã thanh toán)."""
+        data = [a for a in cls._load_data() if a.get("payment_status") == "paid" and a.get("status") != "cancelled"]
         today_str = datetime.now().strftime("%Y-%m-%d")
 
         if date and date.strip() == "all":
