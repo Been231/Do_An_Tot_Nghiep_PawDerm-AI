@@ -74,6 +74,15 @@ def active_key_type() -> str:
     return describe_key(_SUPABASE_KEY)
 
 
+def probe_db_access() -> str:
+    """Thử đọc thật 1 dòng bảng users: 'ok' nếu thấy dữ liệu, 'empty' nếu bị RLS chặn / bảng rỗng, hoặc 'error'."""
+    try:
+        res = supabase.table("users").select("id").limit(1).execute()
+        return "ok" if res.data else "empty (bi RLS chan hoac bang rong)"
+    except Exception as e:
+        return f"error: {type(e).__name__}"
+
+
 def get_client() -> Client:
     """Trả về Supabase Client đã được khởi tạo."""
     return supabase
