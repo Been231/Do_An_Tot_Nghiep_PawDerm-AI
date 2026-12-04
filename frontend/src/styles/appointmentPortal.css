@@ -1560,3 +1560,30 @@
   font-weight: 700;
   vertical-align: middle;
 }
+
+/* Ô chọn ngày hẹn: luôn hiển thị dd/mm/yyyy (ô date gốc hiển thị theo ngôn ngữ trình duyệt,
+   máy cài tiếng Anh sẽ ra mm/dd/yyyy) -> ẩn chữ gốc, phủ lớp chữ định dạng Việt Nam lên trên */
+.vn-date-input-wrap {
+  position: relative;
+}
+:root body .vn-date-input-wrap .vn-date-input {
+  color: transparent;
+  cursor: pointer;
+}
+.vn-date-input-wrap .vn-date-input::-webkit-datetime-edit {
+  color: transparent;
+}
+.vn-date-input-wrap .vn-date-input::-webkit-calendar-picker-indicator {
+  opacity: 0.75;
+  cursor: pointer;
+}
+.vn-date-input-wrap .vn-date-display {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #2D3142;
+  pointer-events: none;
+}

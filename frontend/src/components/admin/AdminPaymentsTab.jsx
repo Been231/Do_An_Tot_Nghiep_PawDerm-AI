@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/adminPortal.css';
+import { formatDateVN } from '../../utils/formatDate';
 
 export default function AdminPaymentsTab() {
   const [data, setData] = useState(null);
@@ -66,7 +67,7 @@ export default function AdminPaymentsTab() {
       const statusLabel = tx.payment_status === 'paid' ? 'Đã thanh toán' : tx.payment_status === 'expired' ? 'Hết hạn QR' : 'Chờ đối soát';
       const vals = [
         tx.appointment_id, tx.queue_code || '', tx.owner_name || '', tx.phone || '',
-        tx.pet_name || '', tx.appointment_date || '', tx.appointment_time || '',
+        tx.pet_name || '', formatDateVN(tx.appointment_date), tx.appointment_time || '',
         tx.payment_amount || 200000, tx.payment_memo || '', statusLabel
       ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
       csvRows.push(vals.join(','));
@@ -332,7 +333,7 @@ export default function AdminPaymentsTab() {
                       )}
                     </td>
                     <td className="adm-pay-block-6 adm-nowrap">
-                      <div style={{ fontWeight: 600 }}>{tx.appointment_date}</div>
+                      <div style={{ fontWeight: 600 }}>{formatDateVN(tx.appointment_date)}</div>
                       <div className="adm-pay-text-17">{tx.appointment_time}</div>
                     </td>
                     <td className="adm-pay-block-6 adm-nowrap">
@@ -477,7 +478,7 @@ export default function AdminPaymentsTab() {
               </div>
               <div className="adm-pay-flex-between-6">
                 <span className="adm-pay-text-25">Thời gian hẹn khám:</span>
-                <span>{selectedReceipt.appointment_time} · {selectedReceipt.appointment_date}</span>
+                <span>{selectedReceipt.appointment_time} · {formatDateVN(selectedReceipt.appointment_date)}</span>
               </div>
               <div className="adm-pay-flex-between-6">
                 <span className="adm-pay-text-25">Phương thức:</span>

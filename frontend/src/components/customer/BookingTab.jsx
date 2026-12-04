@@ -8,6 +8,7 @@ import { appointmentService } from '../../services/appointmentService';
 import { authService } from '../../services/authService';
 import PaymentQrModal from './PaymentQrModal';
 import '../../styles/appointmentPortal.css';
+import { formatDateVN } from '../../utils/formatDate';
 
 // 4 mốc khung giờ khám bệnh viện chuẩn kèm số phút bắt đầu & kết thúc trong ngày
 const TIME_SLOTS = [
@@ -335,7 +336,7 @@ export default function AppointmentBookingTab({
     if (!appointmentDate || appointmentDate < todayStr) {
       setFeedbackMsg({
         type: 'error',
-        text: `⚠️ Ngày hẹn khám không thể là ngày trong quá khứ! Vui lòng chọn từ ngày hôm nay (${todayStr}) trở đi.`
+        text: `⚠️ Ngày hẹn khám không thể là ngày trong quá khứ! Vui lòng chọn từ ngày hôm nay (${formatDateVN(todayStr)}) trở đi.`
       });
       return;
     }
@@ -646,17 +647,20 @@ export default function AppointmentBookingTab({
                 <label className="apt-bk-text-8">
                   Ngày hẹn khám (Từ hôm nay) *
                 </label>
+                <div className="vn-date-input-wrap">
                 <input
                   type="date"
+                  lang="vi"
                   min={todayStr}
-                  className="clean-input-pill apt-bk-card-box-6"
+                  className="clean-input-pill apt-bk-card-box-6 vn-date-input"
+                  onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* trình duyệt cũ */ } }}
                   value={appointmentDate}
                   onChange={(e) => {
                     const val = e.target.value;
                     if (val && val < todayStr) {
                       setFeedbackMsg({
                         type: 'error',
-                        text: `⚠️ Không thể chọn ngày trong quá khứ! Vui lòng chọn từ hôm nay (${todayStr}) trở đi.`
+                        text: `⚠️ Không thể chọn ngày trong quá khứ! Vui lòng chọn từ hôm nay (${formatDateVN(todayStr)}) trở đi.`
                       });
                       return;
                     }
@@ -666,8 +670,10 @@ export default function AppointmentBookingTab({
                  
                   required
                 />
+                <span className="vn-date-display" aria-hidden="true">{formatDateVN(appointmentDate) || 'dd/mm/yyyy'}</span>
+                </div>
                 <span className="apt-bk-text-9">
-                  {appointmentDate === todayStr ? `Hôm nay (${todayStr}) — Khóa tự động các ca đã qua` : `Ngày hẹn: ${appointmentDate}`}
+                  {appointmentDate === todayStr ? `Hôm nay (${formatDateVN(todayStr)}) — Khóa tự động các ca đã qua` : `Ngày hẹn: ${formatDateVN(appointmentDate)}`}
                 </span>
               </div>
 
@@ -914,7 +920,7 @@ export default function AppointmentBookingTab({
                 <div className="apt-bk-flex-between-5">
                   <span className="apt-bk-text-16">Ngày & Ca khám:</span>
                   <strong className="apt-bk-text-17">
-                    {activePaymentAppointment.appointment_date} ({activePaymentAppointment.appointment_time})
+                    {formatDateVN(activePaymentAppointment.appointment_date)} ({activePaymentAppointment.appointment_time})
                   </strong>
                 </div>
                 <div className="apt-bk-flex-between-6">
