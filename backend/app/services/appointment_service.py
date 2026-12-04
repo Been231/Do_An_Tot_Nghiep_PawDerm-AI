@@ -104,13 +104,25 @@ class AppointmentService:
 
     @classmethod
     def _load_data(cls) -> List[Dict[str, Any]]:
+        """Ưu tiên đọc trực tiếp từ bảng public.appointments trên Supabase để đồng bộ 100% với Web & Admin."""
+        try:
+            client = get_supabase_client()
+            if client:
+                res = client.table("appointments").select("*").order("created_at", desc=True).execute()
+                if isinstance(res.data, list):
+                    data = res.data
+                    for item in data:
+                        cls._normalize_item(item, data)
+                    return data
+        except Exception as e:
+            print("Ghi chú fallback đọc appointments_store.json:", e)
+
         cls._ensure_dir()
         if os.path.exists(APPOINTMENTS_FILE):
             try:
                 with open(APPOINTMENTS_FILE, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     if isinstance(data, list):
-                        # Chuẩn hóa STT cho các bản ghi cũ
                         for item in data:
                             cls._normalize_item(item, data)
                         return data
