@@ -278,10 +278,12 @@ VALUES
 );
 
 -- ============================================================================
--- 6. TẮT ROW LEVEL SECURITY (RLS) ĐỂ BACKEND FASTAPI ĐỒNG BỘ DỮ LIỆU TRỰC TIẾP
+-- 6. BẬT ROW LEVEL SECURITY (RLS): CHẶN TRUY CẬP TRỰC TIẾP BẰNG ANON KEY
 -- ============================================================================
-ALTER TABLE IF EXISTS public.users DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS public.pets DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS public.diseases DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS public.diagnosis_records DISABLE ROW LEVEL SECURITY;
-ALTER TABLE IF EXISTS public.appointments DISABLE ROW LEVEL SECURITY;
+-- Backend FastAPI dùng SUPABASE_SERVICE_KEY (service_role bỏ qua RLS) nên vẫn đọc ghi bình thường.
+-- Không tạo policy cho anon / authenticated => trình duyệt không thể truy cập DB trực tiếp.
+ALTER TABLE IF EXISTS public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.pets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.diseases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.diagnosis_records ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.appointments ENABLE ROW LEVEL SECURITY;
