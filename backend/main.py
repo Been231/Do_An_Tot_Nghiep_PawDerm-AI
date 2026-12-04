@@ -77,7 +77,15 @@ def health_check():
         "app_name": config.APP_NAME,
         "version": "2.0.2-onnx-coco",
         "roles_supported": ["customer", "doctor", "admin"],
-        "ai_engine": "AIInferenceService (YOLOv8/Roboflow Simulation & Hook)"
+        "ai_engine": "AIInferenceService (YOLOv8/Roboflow Simulation & Hook)",
+        # Chỉ cho biết biến bảo mật ĐÃ được đặt hay chưa (không bao giờ trả về giá trị)
+        "security_config": {
+            "jwt_secret_configured": bool(os.getenv("JWT_SECRET_KEY", "").strip()),
+            "supabase_service_key_configured": bool(os.getenv("SUPABASE_SERVICE_KEY", "").strip()),
+            "sepay_api_key_configured": bool(os.getenv("SEPAY_API_KEY", "").strip()),
+            "sepay_demo_amount_enabled": os.getenv("SEPAY_ALLOW_DEMO_AMOUNT", "false").lower() == "true",
+            "payment_test_amount": config.PAYMENT_TEST_AMOUNT,
+        },
     }
 
 

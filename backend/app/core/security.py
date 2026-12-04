@@ -24,7 +24,8 @@ if not JWT_SECRET_KEY:
     # Thiếu biến môi trường -> sinh khóa ngẫu nhiên cho tiến trình này: an toàn,
     # nhưng mỗi lần server khởi động lại người dùng phải đăng nhập lại.
     JWT_SECRET_KEY = secrets.token_urlsafe(48)
-    print("[WARN] Chua dat JWT_SECRET_KEY: dang dung khoa ngau nhien tam thoi (token mat hieu luc khi khoi dong lai).")
+    import sys
+    print("[WARN] Chua dat JWT_SECRET_KEY: dang dung khoa ngau nhien tam thoi (token mat hieu luc khi khoi dong lai).", file=sys.stderr, flush=True)
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_SECONDS = 24 * 3600  # 24 giờ
 
