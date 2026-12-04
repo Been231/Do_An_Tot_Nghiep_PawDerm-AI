@@ -210,15 +210,18 @@ class AppointmentService:
         data = [a for a in cls._load_data() if a.get("payment_status") == "paid" and a.get("status") != "cancelled"]
         today_str = datetime.now().strftime("%Y-%m-%d")
         
-        # Lọc theo ngày nếu có
-        if date and date.strip() and date != "all":
+        # Lọc theo ngày:
+        # - Khi chọn 'all': chỉ hiện từ hôm nay trở lên, hoặc các ca quá khứ đã khám xong (completed/confirmed)
+        # - Khi chọn 1 ngày cụ thể (mặc định là hôm nay): lọc đúng ngày đó
+        if date and date.strip() == "all":
+            data = [
+                a for a in data
+                if (a.get("appointment_date") or "") >= today_str
+                or a.get("status") in ("completed", "confirmed")
+            ]
+        elif date and date.strip():
             target_date = date.strip()
-            filtered = [a for a in data if a.get("appointment_date") == target_date]
-            # Fallback: nếu hôm nay chưa có ca hẹn mới, hiển thị các ca sẵn có để Bác sĩ tiện hội chẩn & demo
-            if not filtered and target_date == today_str:
-                pass
-            else:
-                data = filtered
+            data = [a for a in data if a.get("appointment_date") == target_date]
 
         # Lọc theo khung giờ nếu có
         if time_slot and time_slot.strip() and time_slot != "all":
@@ -252,14 +255,15 @@ class AppointmentService:
         today_str = datetime.now().strftime("%Y-%m-%d")
 
         if date and date.strip() == "all":
-            day_items = [a for a in data if a.get("status") != "cancelled"]
+            day_items = [
+                a for a in data
+                if (a.get("appointment_date") or "") >= today_str
+                or a.get("status") in ("completed", "confirmed")
+            ]
             target_date = "all"
         else:
             target_date = date.strip() if date and date.strip() else today_str
-            day_items = [a for a in data if a.get("appointment_date") == target_date and a.get("status") != "cancelled"]
-            # Fallback: nếu hôm nay chưa có ca mới, lấy toàn bộ ca đang có để Bác sĩ theo dõi
-            if not day_items and target_date == today_str:
-                day_items = [a for a in data if a.get("status") != "cancelled"]
+            day_items = [a for a in data if a.get("appointment_date") == target_date]
 
         day_items.sort(key=lambda x: (SLOT_ORDER.get(x.get("appointment_time"), 99), x.get("queue_number", 999)))
 

@@ -40,8 +40,16 @@ export default function DoctorAppointmentQueue({ currentUser }) {
     const now = new Date();
     return now.toISOString().slice(0, 10);
   });
-  const [dateFilterMode, setDateFilterMode] = useState('today'); // 'today' | 'tomorrow' | 'all' | 'custom'
-  const [selectedSlot, setSelectedSlot] = useState('all'); // 'all' | '08:00 - 09:30' ...
+  const [dateFilterMode, setDateFilterMode] = useState('today'); // 'all' | 'today' | 'tomorrow' | 'custom'
+  const [selectedSlot, setSelectedSlot] = useState(() => {
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins >= 8 * 60 && mins < 9 * 60 + 30) return '08:00 - 09:30';
+    if (mins >= 9 * 60 + 30 && mins < 11 * 60) return '09:30 - 11:00';
+    if (mins >= 14 * 60 && mins < 15 * 60 + 30) return '14:00 - 15:30';
+    if (mins >= 15 * 60 + 30 && mins < 17 * 60) return '15:30 - 17:00';
+    return 'all';
+  }); // 'all' | '08:00 - 09:30' ...
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'in_progress' | 'paid' | 'confirmed' | 'completed'
 
   // Modal Khám sơ bộ & Hội chẩn
@@ -341,9 +349,16 @@ export default function DoctorAppointmentQueue({ currentUser }) {
           {/* HÀNG 1: CHỌN NGÀY TRỰC */}
           <div className="doc-q-flex-row-8">
             <span className="doc-q-text-13">
-              📅 Ngày khám:
+              Ngày:
             </span>
             <div className="doc-q-flex-row-9">
+              <button
+                type="button"
+                className={`btn-filter-pill ${dateFilterMode === 'all' ? 'active' : ''}`}
+                onClick={() => handleDateModeChange('all')}
+              >
+                Tất cả
+              </button>
               <button
                 type="button"
                 className={`btn-filter-pill ${dateFilterMode === 'today' ? 'active' : ''}`}
@@ -357,13 +372,6 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 onClick={() => handleDateModeChange('tomorrow')}
               >
                 Ngày mai ({tomorrowStr})
-              </button>
-              <button
-                type="button"
-                className={`btn-filter-pill ${dateFilterMode === 'all' ? 'active' : ''}`}
-                onClick={() => handleDateModeChange('all')}
-              >
-                Tất cả các ngày
               </button>
               <button
                 type="button"
@@ -387,7 +395,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
           {/* HÀNG 2: CHỌN KHUNG GIỜ KHÁM (CA SÁNG / CHIỀU) */}
           <div className="doc-q-flex-row-10">
             <span className="doc-q-text-13">
-              ⏰ Khung giờ:
+              Khung giờ:
             </span>
             <div className="doc-q-flex-row-9">
               <button
@@ -395,19 +403,24 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 className={`btn-filter-pill ${selectedSlot === 'all' ? 'active' : ''}`}
                 onClick={() => setSelectedSlot('all')}
               >
-                Tất cả khung giờ
+                Tất cả
               </button>
               {TIME_SLOTS.map((slot, i) => {
                 const isCurrentShift = dateFilterMode === 'today' && currentShiftSlot === slot;
+                const endPart = slot.split('-')[1]?.trim() || '';
+                const [eh, em] = endPart.split(':').map(Number);
+                const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
+                const isPastShift = dateFilterMode === 'today' && !isNaN(eh) && nowMins > (eh * 60 + (em || 0));
                 return (
                   <button
                     key={i}
                     type="button"
                     className={`btn-filter-pill ${selectedSlot === slot ? 'active' : ''}`}
                     onClick={() => setSelectedSlot(slot)}
-                    title={isCurrentShift ? 'Ca trực hiện tại theo giờ thực tế' : `Lọc theo ca ${slot}`}
+                    title={isCurrentShift ? 'Ca trực hiện tại theo giờ thực tế' : isPastShift ? 'Ca đã qua giờ' : `Lọc theo ca ${slot}`}
+                    style={isPastShift && selectedSlot !== slot ? { opacity: 0.72 } : undefined}
                   >
-                    {isCurrentShift ? `🟢 ${slot} (Ca hiện tại)` : slot}
+                    {isCurrentShift ? `${slot} (Ca hiện tại)` : isPastShift ? `${slot} (Đã qua giờ)` : slot}
                   </button>
                 );
               })}
@@ -417,7 +430,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
           {/* HÀNG 3: LỌC THEO TRẠNG THÁI CA */}
           <div className="doc-q-flex-row-10">
             <span className="doc-q-text-13">
-              🔍 Trạng thái:
+              Trạng thái:
             </span>
             <div className="doc-q-flex-row-9">
               <button
@@ -432,23 +445,14 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 className={`btn-filter-pill ${statusFilter === 'pending' ? 'active' : ''}`}
                 onClick={() => setStatusFilter('pending')}
               >
-                ⏳ Đang chờ ({appointments.filter(a => a.status === 'pending').length})
+                Đang chờ ({appointments.filter(a => a.status === 'pending').length})
               </button>
               <button
                 type="button"
                 className={`btn-filter-pill ${statusFilter === 'in_progress' ? 'active' : ''} doc-q-text-14`}
                 onClick={() => setStatusFilter('in_progress')}
-                
               >
-                🩺 Đang trong phòng khám ({appointments.filter(a => a.status === 'in_progress').length})
-              </button>
-              <button
-                type="button"
-                className={`btn-filter-pill ${statusFilter === 'paid' ? 'active' : ''} doc-q-text-14`}
-                onClick={() => setStatusFilter('paid')}
-                
-              >
-                💳 Đã thanh toán ({appointments.filter(a => a.payment_status === 'paid').length})
+                Đang khám ({appointments.filter(a => a.status === 'in_progress').length})
               </button>
               <button
                 type="button"
