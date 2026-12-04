@@ -506,10 +506,13 @@ class SupabaseService:
                         r["disease_key"] = norm_k
                         r["disease_name_vi"] = DISEASE_DATABASE.get(norm_k, {}).get("name_vi", r.get("disease_name_vi") or "Da khỏe mạnh")
                     return res.data
+                # Có kết nối DB nhưng chưa có bệnh án -> trả rỗng (KHÔNG hiện bệnh án mẫu cho người dùng thật)
+                return []
             except Exception as e:
                 print(f"⚠️ Lỗi đọc lịch sử chẩn đoán: {e}")
+                return []
 
-        # Fallback mẫu sinh động cho đồ án (4 class chuẩn)
+        # Fallback mẫu sinh động cho đồ án (chỉ khi chạy không có Supabase)
         now = datetime.datetime.now()
         return [
             {

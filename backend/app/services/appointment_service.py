@@ -496,9 +496,20 @@ class AppointmentService:
         queue_number = max_stt + 1
         queue_code = f"STT-{queue_number:02d}"
 
-        new_id = f"APT-{datetime.now().strftime('%Y%m%d')}-{len(data)+1:03d}"
+        # Mã lịch theo ngày giờ Việt Nam; số thứ tự = lớn nhất trong ngày + 1 (không trùng kể cả khi đã xóa lịch cũ)
+        date_tag = now_dt.strftime('%Y%m%d')
+        prefix = f"APT-{date_tag}-"
+        seqs = [
+            int(str(a.get("id"))[len(prefix):])
+            for a in data
+            if str(a.get("id", "")).startswith(prefix) and str(a.get("id"))[len(prefix):].isdigit()
+        ]
+        new_id = f"{prefix}{(max(seqs) + 1 if seqs else 1):03d}"
         service_title = payload.get("service_title") or "Khám da liễu chuyên sâu & Soi tươi vi nấm"
-        payment_amount = int(payload.get("payment_amount") or cls.SERVICE_PRICING.get(service_title, cls.DEFAULT_SERVICE_PRICE))
+        if service_title not in cls.SERVICE_PRICING:
+            raise ValueError("Gói dịch vụ khám không hợp lệ! Vui lòng chọn lại gói khám.")
+        # Giá luôn do máy chủ quyết định theo gói dịch vụ (không tin số tiền client gửi lên)
+        payment_amount = cls.SERVICE_PRICING[service_title]
         payment_memo = f"PAWDERM {new_id}"
         
         # Thời hạn thanh toán QR mặc định là 10 phút (lưu kèm múi giờ để tránh lệch UTC / UTC+7)
