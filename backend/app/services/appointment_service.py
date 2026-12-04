@@ -116,6 +116,7 @@ class AppointmentService:
         item["payment_qr_url"] = cls.generate_vietqr_url(amount, memo)
         item["qr_amount"] = cls.qr_amount(amount)
         item["is_test_payment"] = PAYMENT_TEST_AMOUNT > 0
+        item["bank_info"] = cls.bank_info()
 
         # Hạn thanh toán QR (bảng Supabase không có cột này -> tính từ created_at + 10 phút)
         deadline = cls._payment_deadline(item)
@@ -236,14 +237,28 @@ class AppointmentService:
 
     @classmethod
     def generate_vietqr_url(cls, amount: int, memo: str) -> str:
-        """Tạo URL VietQR chuẩn theo định dạng VietQR QuickLink (ảnh QR kèm số tiền & nội dung)."""
-        amount = cls.qr_amount(amount)
-        encoded_memo = urllib.parse.quote(memo)
-        encoded_name = urllib.parse.quote(VIETQR_ACCOUNT_NAME)
-        return (
-            f"https://img.vietqr.io/image/{VIETQR_BANK_ID}-{VIETQR_ACCOUNT_NO}-compact2.png"
-            f"?amount={amount}&addInfo={encoded_memo}&accountName={encoded_name}"
-        )
+        """
+        Tạo ảnh mã VietQR qua dịch vụ QR của SePay (qr.sepay.vn).
+        Hỗ trợ cả số tài khoản ảo SePay (VD: SEPxxxx) - với OCB, SePay CHỈ ghi nhận
+        giao dịch chuyển vào tài khoản ảo, tiền vẫn về tài khoản OCB thật.
+        """
+        params = urllib.parse.urlencode({
+            "acc": VIETQR_ACCOUNT_NO,
+            "bank": VIETQR_BANK_ID,
+            "amount": cls.qr_amount(amount),
+            "des": memo,
+            "template": "compact",
+        }, quote_via=urllib.parse.quote)
+        return f"https://qr.sepay.vn/img?{params}"
+
+    @classmethod
+    def bank_info(cls) -> Dict[str, str]:
+        """Thông tin tài khoản nhận tiền hiện hành (lấy từ biến môi trường)."""
+        return {
+            "bank_id": VIETQR_BANK_ID,
+            "account_no": VIETQR_ACCOUNT_NO,
+            "account_name": VIETQR_ACCOUNT_NAME,
+        }
 
     @classmethod
     def _is_active_booking(cls, item: Dict[str, Any]) -> bool:
