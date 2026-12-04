@@ -28,20 +28,17 @@ except ImportError:
 
 from app.core.security import hash_password, verify_password, is_hashed, sanitize_user
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "")
-SUPABASE_KEY = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY", "")
-
-_client: Optional[Client] = None
-
 def get_supabase_client() -> Optional[Client]:
-    """Khởi tạo hoặc trả về Supabase client singleton."""
-    global _client
-    if _client is None and SUPABASE_URL and SUPABASE_KEY:
-        try:
-            _client = create_client(SUPABASE_URL, SUPABASE_KEY)
-        except Exception as e:
-            print(f"⚠️ Không thể kết nối Supabase: {e}")
-    return _client
+    """
+    Trả về Supabase client DUY NHẤT của toàn backend (app.database.supabase_client),
+    dùng SUPABASE_SERVICE_KEY nếu có -> đọc ghi được khi đã bật RLS.
+    """
+    try:
+        from app.database.supabase_client import get_client
+        return get_client()
+    except Exception as e:
+        print(f"⚠️ Không thể kết nối Supabase: {e}")
+        return None
 
 
 class SupabaseService:

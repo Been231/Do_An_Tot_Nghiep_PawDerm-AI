@@ -20,7 +20,7 @@ if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
 from app.core import config
-from app.database.supabase_client import active_key_type
+from app.database.supabase_client import active_key_type, probe_db_access
 from app.routers import (
     auth as auth_module,
     pets as pets_module,
@@ -85,6 +85,8 @@ def health_check():
             "supabase_service_key_configured": bool(os.getenv("SUPABASE_SERVICE_KEY", "").strip()),
             # Phải là "secret" hoặc "service_role" thì mới được bật RLS
             "supabase_active_key_type": active_key_type(),
+            # Đọc thử thật từ DB: phải là "ok" (nếu "empty" khi đã bật RLS => backend đang không dùng secret key)
+            "supabase_db_read": probe_db_access(),
             "sepay_api_key_configured": bool(os.getenv("SEPAY_API_KEY", "").strip()),
             "sepay_demo_amount_enabled": os.getenv("SEPAY_ALLOW_DEMO_AMOUNT", "false").lower() == "true",
             "payment_test_amount": config.PAYMENT_TEST_AMOUNT,
