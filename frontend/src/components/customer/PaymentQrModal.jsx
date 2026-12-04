@@ -41,7 +41,7 @@ function PaymentQrModalContent({
     account_no: '0795477302',
     account_name: 'BENH VIEN THU Y PAWDERM'
   };
-  const fallbackQrUrl = `https://img.vietqr.io/image/${bankInfo.bank_id}-${bankInfo.account_no}-compact2.png?amount=${qrAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankInfo.account_name)}`;
+  const fallbackQrUrl = `https://qr.sepay.vn/img?acc=${encodeURIComponent(bankInfo.account_no)}&bank=${encodeURIComponent(bankInfo.bank_id)}&amount=${qrAmount}&des=${encodeURIComponent(memo)}&template=compact`;
 
   // 1. Tính toán thời gian còn lại ban đầu (xử lý chuẩn múi giờ UTC từ Railway vs UTC+7 Việt Nam)
   useEffect(() => {
