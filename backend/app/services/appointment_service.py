@@ -15,7 +15,7 @@ import os
 import json
 import uuid
 import urllib.parse
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional
 from app.database.supabase_service import get_supabase_client
 from app.core.config import (
@@ -187,7 +187,7 @@ class AppointmentService:
             return []
         
         updated = False
-        now_dt = datetime.now()
+        now_dt = datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
         for a in data:
             if a.get("payment_status") == "pending_payment" and a.get("payment_qr_expires_at"):
                 try:
@@ -321,7 +321,7 @@ class AppointmentService:
         - Hiện tại 09:30 hoặc 10:30 -> Khung '08:00 - 09:30' (kết thúc lúc 09:30 = 570 phút) đã qua giờ (is_past = True).
         - Tự động khóa các khung giờ đã qua và đẩy sang khung tiếp theo ('09:30 - 11:00').
         """
-        now_dt = now_dt or datetime.now()
+        now_dt = now_dt or datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
         today_str = now_dt.strftime("%Y-%m-%d")
         if appointment_date < today_str:
             return True
@@ -335,7 +335,7 @@ class AppointmentService:
     def get_slot_availability(cls, appointment_date: str) -> Dict[str, Any]:
         """Kiểm tra số người đã đặt, chỗ còn lại và trạng thái quá giờ cho 4 mốc giờ khám trong ngày."""
         data = cls._load_data()
-        now_dt = datetime.now()
+        now_dt = datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
         slots_info = {}
         for slot in cls.TIME_SLOTS:
             booked = sum(
@@ -365,7 +365,7 @@ class AppointmentService:
     @classmethod
     def create_appointment(cls, payload: Dict[str, Any]) -> Dict[str, Any]:
         """Khách hàng gửi yêu cầu đặt lịch khám tại Bệnh viện PawDerm và bốc số thứ tự STT."""
-        now_dt = datetime.now()
+        now_dt = datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
         today_str = now_dt.strftime("%Y-%m-%d")
         app_date = (payload.get("appointment_date") or today_str).strip()
         

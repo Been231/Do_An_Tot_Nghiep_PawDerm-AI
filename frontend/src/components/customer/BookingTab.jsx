@@ -95,7 +95,7 @@ export default function AppointmentBookingTab({
   const getRecommendedSlot = (targetDateStr, slotsMap = {}, nowObj = nowTick) => {
     for (const slot of TIME_SLOTS) {
       const info = slotsMap[slot];
-      const past = info?.is_past ?? isSlotPast(slot, targetDateStr, nowObj);
+      const past = isSlotPast(slot, targetDateStr, nowObj) || Boolean(info?.is_past);
       const full = info?.is_full ?? false;
       if (!past && !full) {
         return slot;
@@ -194,7 +194,7 @@ export default function AppointmentBookingTab({
   useEffect(() => {
     if (!appointmentDate) return;
     const curInfo = slotAvailability[appointmentTime];
-    const curPast = curInfo?.is_past ?? isSlotPast(appointmentTime, appointmentDate, nowTick);
+    const curPast = isSlotPast(appointmentTime, appointmentDate, nowTick) || Boolean(curInfo?.is_past);
     const curFull = curInfo?.is_full ?? false;
 
     if (!appointmentTime || curPast || curFull) {
@@ -288,7 +288,7 @@ export default function AppointmentBookingTab({
     if (appointmentDate !== todayStr) return false;
     return TIME_SLOTS.every(slot => {
       const info = slotAvailability[slot];
-      return (info?.is_past ?? isSlotPast(slot, appointmentDate, nowTick));
+      return isSlotPast(slot, appointmentDate, nowTick) || Boolean(info?.is_past);
     });
   }, [appointmentDate, todayStr, slotAvailability, nowTick]);
 
@@ -311,7 +311,7 @@ export default function AppointmentBookingTab({
 
     // Kiểm tra khung giờ đã qua giờ hay chưa
     const slotInfo = slotAvailability[appointmentTime];
-    const slotPast = slotInfo?.is_past ?? isSlotPast(appointmentTime, appointmentDate, new Date());
+    const slotPast = isSlotPast(appointmentTime, appointmentDate, new Date()) || Boolean(slotInfo?.is_past);
     if (slotPast) {
       const nextSlot = getRecommendedSlot(appointmentDate, slotAvailability, new Date());
       if (nextSlot) {
@@ -689,7 +689,7 @@ export default function AppointmentBookingTab({
                   const booked = info?.booked ?? 0;
                   const available = info?.available ?? MAX_SLOT_CAPACITY;
                   const isFull = info?.is_full ?? (booked >= MAX_SLOT_CAPACITY);
-                  const isPast = info?.is_past ?? isSlotPast(slot, appointmentDate, nowTick);
+                  const isPast = isSlotPast(slot, appointmentDate, nowTick) || Boolean(info?.is_past);
                   const isDisabled = isFull || isPast;
                   const isSelected = appointmentTime === slot && !isDisabled;
 
