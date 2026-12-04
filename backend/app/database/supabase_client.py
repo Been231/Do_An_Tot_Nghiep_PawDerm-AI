@@ -47,6 +47,33 @@ if not _SUPABASE_KEY or _SUPABASE_KEY == "your-anon-public-key-here":
 supabase: Client = create_client(_SUPABASE_URL, _SUPABASE_KEY)
 
 
+def describe_key(key: str) -> str:
+    """Cho biết LOẠI khóa (không trả về giá trị): secret | service_role | publishable | anon | invalid."""
+    key = (key or "").strip()
+    if not key:
+        return "missing"
+    if "•" in key or "*" in key:
+        return "invalid (khoa bi che, chua bam hien khoa truoc khi copy)"
+    if key.startswith("sb_secret_"):
+        return "secret"
+    if key.startswith("sb_publishable_"):
+        return "publishable"
+    if key.count(".") == 2:
+        try:
+            import base64, json
+            seg = key.split(".")[1]
+            payload = json.loads(base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4)))
+            return str(payload.get("role", "unknown"))
+        except Exception:
+            return "invalid"
+    return "unknown"
+
+
+def active_key_type() -> str:
+    """Loại khóa backend đang thực sự dùng để kết nối Supabase."""
+    return describe_key(_SUPABASE_KEY)
+
+
 def get_client() -> Client:
     """Trả về Supabase Client đã được khởi tạo."""
     return supabase
