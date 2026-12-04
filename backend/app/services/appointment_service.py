@@ -23,7 +23,8 @@ from app.core.config import (
     VIETQR_BANK_ID,
     VIETQR_ACCOUNT_NO,
     VIETQR_ACCOUNT_NAME,
-    PAYMENT_TIMEOUT_MINUTES
+    PAYMENT_TIMEOUT_MINUTES,
+    PAYMENT_TEST_AMOUNT
 )
 
 APPOINTMENTS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "appointments_store.json")
@@ -113,6 +114,8 @@ class AppointmentService:
         memo = item.get("payment_memo") or f"PAWDERM {item.get('id')}"
         item["payment_memo"] = memo
         item["payment_qr_url"] = cls.generate_vietqr_url(amount, memo)
+        item["qr_amount"] = cls.qr_amount(amount)
+        item["is_test_payment"] = PAYMENT_TEST_AMOUNT > 0
 
         # Hạn thanh toán QR (bảng Supabase không có cột này -> tính từ created_at + 10 phút)
         deadline = cls._payment_deadline(item)
@@ -227,8 +230,14 @@ class AppointmentService:
             print("Lỗi lưu appointments_store.json:", e)
 
     @classmethod
+    def qr_amount(cls, amount: int) -> int:
+        """Số tiền thực sự ghi trên mã QR (chế độ test PAYMENT_TEST_AMOUNT thay cho giá gói thật)."""
+        return PAYMENT_TEST_AMOUNT if PAYMENT_TEST_AMOUNT > 0 else int(amount)
+
+    @classmethod
     def generate_vietqr_url(cls, amount: int, memo: str) -> str:
         """Tạo URL VietQR chuẩn theo định dạng VietQR QuickLink (ảnh QR kèm số tiền & nội dung)."""
+        amount = cls.qr_amount(amount)
         encoded_memo = urllib.parse.quote(memo)
         encoded_name = urllib.parse.quote(VIETQR_ACCOUNT_NAME)
         return (
@@ -547,6 +556,8 @@ class AppointmentService:
             "payment_amount": payment_amount,
             "payment_memo": payment_memo,
             "payment_qr_url": vietqr_url,
+            "qr_amount": cls.qr_amount(payment_amount),
+            "is_test_payment": PAYMENT_TEST_AMOUNT > 0,
             "payment_qr_expires_at": expires_at.isoformat(),
             "remaining_seconds": PAYMENT_TIMEOUT_MINUTES * 60,
             "paid_at": None,
@@ -635,6 +646,8 @@ class AppointmentService:
             "is_expired": is_expired,
             "payment_amount": target.get("payment_amount", cls.DEFAULT_SERVICE_PRICE),
             "payment_qr_url": target.get("payment_qr_url"),
+            "qr_amount": target.get("qr_amount"),
+            "is_test_payment": target.get("is_test_payment", False),
             "payment_qr_expires_at": target.get("payment_qr_expires_at"),
             "paid_at": target.get("paid_at"),
             "payment_memo": target.get("payment_memo", f"PAWDERM {appointment_id}"),

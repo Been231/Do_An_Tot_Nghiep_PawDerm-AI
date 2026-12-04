@@ -32,13 +32,16 @@ function PaymentQrModalContent({
   const timerRef = useRef(null);
 
   const amount = appointment.payment_amount || 200000;
+  // Số tiền thực sự chuyển khoản theo mã QR (chế độ test có thể nhỏ hơn giá gói)
+  const qrAmount = appointment.qr_amount || amount;
+  const isTestPayment = !!appointment.is_test_payment && qrAmount !== amount;
   const memo = appointment.payment_memo || `PAWDERM ${appointment.id}`;
   const bankInfo = appointment.bank_info || {
     bank_id: 'OCB',
     account_no: '0795477302',
     account_name: 'BENH VIEN THU Y PAWDERM'
   };
-  const fallbackQrUrl = `https://img.vietqr.io/image/${bankInfo.bank_id}-${bankInfo.account_no}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankInfo.account_name)}`;
+  const fallbackQrUrl = `https://img.vietqr.io/image/${bankInfo.bank_id}-${bankInfo.account_no}-compact2.png?amount=${qrAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankInfo.account_name)}`;
 
   // 1. Tính toán thời gian còn lại ban đầu (xử lý chuẩn múi giờ UTC từ Railway vs UTC+7 Việt Nam)
   useEffect(() => {
@@ -360,7 +363,7 @@ function PaymentQrModalContent({
                       className="qr-md-size-box-1"
                       onError={(e) => {
                         e.target.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(
-                          `2|99|${bankInfo.account_no}|${bankInfo.account_name}||0|0|${amount}|${memo}`
+                          `2|99|${bankInfo.account_no}|${bankInfo.account_name}||0|0|${qrAmount}|${memo}`
                         )}`;
                       }}
                     />
@@ -408,9 +411,16 @@ function PaymentQrModalContent({
               <div className="qr-md-flex-between-10">
                 <span className="qr-md-text-3">Số tiền:</span>
                 <div className="qr-md-flex-row-5">
-                  <strong className="qr-md-text-15">{amount.toLocaleString('vi-VN')} VNĐ</strong>
+                  <strong className="qr-md-text-15">
+                    {qrAmount.toLocaleString('vi-VN')} VNĐ
+                    {isTestPayment && (
+                      <span className="qr-md-test-badge" title={`Giá gói thật: ${amount.toLocaleString('vi-VN')} VNĐ`}>
+                        TEST · gói {amount.toLocaleString('vi-VN')}đ
+                      </span>
+                    )}
+                  </strong>
                   <button
-                    onClick={() => copyToClipboard(amount.toString(), 'amount')}
+                    onClick={() => copyToClipboard(qrAmount.toString(), 'amount')}
                     className={`qr-md-flex-row-6 ${copiedField === 'amount' ? 'is-copied' : ''}`}
                   >
                     {copiedField === 'amount' ? <Check size={12} /> : <Copy size={12} />}
