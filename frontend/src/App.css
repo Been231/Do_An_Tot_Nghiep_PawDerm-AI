@@ -3542,6 +3542,36 @@
   background: #fffdfa;
 }
 
+/* Tiêu đề căn giữa (h1-h6 toàn cục đang đặt text-align: left) */
+.guest-welcome-box h4,
+.guest-lock-title {
+  text-align: center;
+}
+
+/* Nút trên thẻ nền sáng: .ht-btn-primary / .ht-btn-ghost gốc được thiết kế cho banner nền tối
+   (nút ghost chữ trắng nên bị "tàng hình" trên nền trắng) */
+.guest-lock-btns .ht-btn-primary,
+.ht-guest-actions-row .ht-btn-primary {
+  background: linear-gradient(135deg, #ea580c, #c2410c);
+  color: #ffffff;
+  box-shadow: 0 8px 20px -6px rgba(194, 65, 12, 0.45);
+}
+.guest-lock-btns .ht-btn-primary:hover,
+.ht-guest-actions-row .ht-btn-primary:hover {
+  background: linear-gradient(135deg, #f97316, #c2410c);
+}
+.guest-lock-btns .ht-btn-ghost,
+.ht-guest-actions-row .ht-btn-ghost {
+  background: #ffffff;
+  color: #c2410c;
+  border: 1.5px solid #fdba74;
+  backdrop-filter: none;
+}
+.guest-lock-btns .ht-btn-ghost:hover,
+.ht-guest-actions-row .ht-btn-ghost:hover {
+  background: #fff7ed;
+}
+
 /* ============================================================
    DOCTOR VERIFIED BADGE THEO TRẠNG THÁI REVIEW
    ============================================================ */
