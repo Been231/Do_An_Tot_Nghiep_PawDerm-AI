@@ -66,3 +66,6 @@ Bao_Cao_DATN_NguyenNguyenTai_2251220174/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Ban dump Supabase chua du lieu nguoi dung (khong commit)
+backend/database/supabase_full_sync.sql
