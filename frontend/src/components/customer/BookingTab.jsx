@@ -140,10 +140,10 @@ export default function AppointmentBookingTab({
   }, []);
 
   const SERVICES = [
-    { title: 'Khám da liễu chuyên sâu & soi tươi vi nấm', price: '350.000đ', desc: 'Soi kính hiển vi tìm nấm sợi, ký sinh trùng ghẻ và vi khuẩn gây tổn thương da' },
-    { title: 'Khám sơ bộ & tư vấn sau chẩn đoán AI', price: '200.000đ', desc: 'Bác sĩ đối chiếu trực tiếp kết quả quét AI và kê đơn điều trị phù hợp' },
-    { title: 'Xử lý viêm da cấp tính & dị ứng ngoài da', price: '300.000đ', desc: 'Sát khuẩn vùng da lở loét, giảm ngứa cấp tốc và ngăn bội nhiễm lan rộng' },
-    { title: 'Tái khám & điều chỉnh phác đồ da liễu', price: '150.000đ', desc: 'Kiểm tra tình trạng lành da, phòng tái phát và điều chỉnh liều thuốc' }
+    { title: 'Khám da liễu chuyên sâu & soi tươi vi nấm', price: '350.000đ', amount: 350000, desc: 'Soi kính hiển vi tìm nấm sợi, ký sinh trùng ghẻ và vi khuẩn gây tổn thương da' },
+    { title: 'Khám sơ bộ & tư vấn sau chẩn đoán AI', price: '200.000đ', amount: 200000, desc: 'Bác sĩ đối chiếu trực tiếp kết quả quét AI và kê đơn điều trị phù hợp' },
+    { title: 'Xử lý viêm da cấp tính & dị ứng ngoài da', price: '300.000đ', amount: 300000, desc: 'Sát khuẩn vùng da lở loét, giảm ngứa cấp tốc và ngăn bội nhiễm lan rộng' },
+    { title: 'Tái khám & điều chỉnh phác đồ da liễu', price: '150.000đ', amount: 150000, desc: 'Kiểm tra tình trạng lành da, phòng tái phát và điều chỉnh liều thuốc' }
   ];
 
   // Tự động đính kèm kết quả AI bệnh lý gần nhất nếu có
@@ -367,6 +367,7 @@ export default function AppointmentBookingTab({
 
     setSubmitting(true);
     try {
+      const selectedSvc = SERVICES.find(s => s.title === serviceTitle);
       const payload = {
         user_id: currentUser?.id,
         owner_name: currentUser?.full_name || currentUser?.username || 'Khách hàng',
@@ -375,6 +376,7 @@ export default function AppointmentBookingTab({
         pet_name: petName,
         pet_species: petSpecies,
         service_title: serviceTitle,
+        payment_amount: selectedSvc?.amount || 200000,
         appointment_date: appointmentDate,
         appointment_time: appointmentTime,
         doctor_name: doctorName,
