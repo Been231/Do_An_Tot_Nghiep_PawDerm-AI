@@ -1,24 +1,30 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
-  QrCode, Clock, CheckCircle2, AlertTriangle, Copy, Check, RefreshCw,
+  QrCode, Clock, CheckCircle2, AlertTriangle, Copy, Check,
   Zap, X, ShieldCheck, Sparkles, ArrowRight, Building, Smartphone
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/appointmentPortal.css';
 
-export default function PaymentQrModal({
-  isOpen,
+export default function PaymentQrModal(props) {
+  const { isOpen, appointment } = props;
+  if (!isOpen || !appointment) return null;
+  // key theo mã lịch hẹn: đổi lịch (VD đặt gói khác) -> reset toàn bộ trạng thái QR
+  return <PaymentQrModalContent key={appointment.id} {...props} />;
+}
+
+function PaymentQrModalContent({
   appointment,
   onClose,
-  onPaymentSuccess
+  onPaymentSuccess,
+  onCancelled
 }) {
-  if (!isOpen || !appointment) return null;
-
+  const isAptCancelled = appointment.status === 'cancelled' || appointment.payment_status === 'expired';
   const [remainingSeconds, setRemainingSeconds] = useState(600);
-  const [isExpired, setIsExpired] = useState(false);
+  const [isExpired, setIsExpired] = useState(isAptCancelled);
   const [isPaid, setIsPaid] = useState(appointment.payment_status === 'paid');
   const [copiedField, setCopiedField] = useState(null);
-  const [loadingRegenerate, setLoadingRegenerate] = useState(false);
+  const [loadingCancel, setLoadingCancel] = useState(false);
   const [loadingSimulate, setLoadingSimulate] = useState(false);
   const [qrUrl, setQrUrl] = useState(appointment.payment_qr_url || '');
 
@@ -40,6 +46,11 @@ export default function PaymentQrModal({
     if (appointment.payment_status === 'paid') {
       setIsPaid(true);
       setIsExpired(false);
+      return;
+    }
+    if (appointment.status === 'cancelled' || appointment.payment_status === 'expired') {
+      setIsExpired(true);
+      setRemainingSeconds(0);
       return;
     }
 
@@ -86,6 +97,13 @@ export default function PaymentQrModal({
     };
   }, [appointment]);
 
+  // Hết 10 phút -> báo màn hình cha tải lại (backend đã tự hủy lịch, giải phóng chỗ)
+  useEffect(() => {
+    if (isExpired && !isAptCancelled && onCancelled) {
+      onCancelled(appointment.id);
+    }
+  }, [isExpired]);
+
   // 2. Tự động thăm dò (polling) trạng thái thanh toán từ backend mỗi 2.5s
   useEffect(() => {
     if (isPaid || isExpired) {
@@ -103,10 +121,13 @@ export default function PaymentQrModal({
           if (onPaymentSuccess) {
             onPaymentSuccess(appointment.id);
           }
-        } else if (res?.is_expired) {
+        } else if (res?.is_expired || res?.is_cancelled) {
+          // Quá 10 phút -> backend đã tự hủy lịch, dừng hiển thị QR
           setIsExpired(true);
+          setRemainingSeconds(0);
           if (pollingRef.current) clearInterval(pollingRef.current);
           if (timerRef.current) clearInterval(timerRef.current);
+          if (onCancelled) onCancelled(appointment.id);
         } else if (typeof res?.remaining_seconds === 'number' && res.remaining_seconds > 0) {
           setRemainingSeconds(res.remaining_seconds);
           setIsExpired(false);
@@ -128,34 +149,22 @@ export default function PaymentQrModal({
     };
   }, [appointment.id, isPaid, isExpired]);
 
-  // Xử lý tạo lại mã QR và gia hạn thêm 10 phút
-  const handleRegenerateQr = async () => {
-    setLoadingRegenerate(true);
+  // Khách tự hủy lịch hẹn chưa thanh toán (giải phóng chỗ ngay, QR không còn hiệu lực)
+  const handleCancelAppointment = async () => {
+    if (!window.confirm(`Bạn có chắc muốn hủy lịch hẹn #${appointment.id} cho bé "${appointment.pet_name}"? Mã QR sẽ không còn hiệu lực.`)) {
+      return;
+    }
+    setLoadingCancel(true);
     try {
-      const res = await appointmentService.regeneratePaymentQr(appointment.id);
-      if (res?.appointment) {
-        setQrUrl(res.appointment.payment_qr_url);
-        setIsExpired(false);
-        setIsPaid(false);
-        setRemainingSeconds(600);
-
-        // Khởi động lại timer
-        if (timerRef.current) clearInterval(timerRef.current);
-        timerRef.current = setInterval(() => {
-          setRemainingSeconds((prev) => {
-            if (prev <= 1) {
-              clearInterval(timerRef.current);
-              setIsExpired(true);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
-      }
+      await appointmentService.updateStatus(appointment.id, 'cancelled');
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (pollingRef.current) clearInterval(pollingRef.current);
+      if (onCancelled) onCancelled(appointment.id);
+      onClose();
     } catch (err) {
-      alert('Lỗi tạo lại mã QR: ' + err.message);
+      alert('Không thể hủy lịch hẹn: ' + err.message);
     } finally {
-      setLoadingRegenerate(false);
+      setLoadingCancel(false);
     }
   };
 
@@ -289,12 +298,12 @@ export default function PaymentQrModal({
               <div className="qr-md-flex-between-6">
                 <div className="qr-md-flex-row-2" style={{ color: isExpired ? '#dc2626' : 'var(--primary-teal-dark)' }}>
                   <Clock size={16} />
-                  <span>{isExpired ? 'Mã QR đã hết thời gian (quá 10 phút)' : 'Thời gian hiệu lực của mã QR:'}</span>
+                  <span>{isExpired ? 'Lịch hẹn đã bị hủy · Mã QR hết hiệu lực' : 'Tự động hủy lịch nếu chưa thanh toán sau:'}</span>
                 </div>
                 <div
                   className="qr-md-text-8" style={{ color: isExpired ? '#dc2626' : remainingSeconds <= 60 ? '#ea580c' : 'var(--primary-teal-dark)' }}
                 >
-                  {isExpired ? '00:00 (Hết hạn)' : formatTime(remainingSeconds)}
+                  {isExpired ? '00:00 (Đã hủy)' : formatTime(remainingSeconds)}
                 </div>
               </div>
 
@@ -325,18 +334,18 @@ export default function PaymentQrModal({
                     <AlertTriangle size={32} />
                   </div>
                   <h4 className="qr-md-text-10">
-                    Mã thanh toán đã hết hạn (10 phút)
+                    Lịch hẹn đã bị hủy
                   </h4>
                   <p className="qr-md-text-11">
-                    Để đảm bảo an toàn giao dịch và giữ chỗ cho khung giờ khám, mã QR này đã hết hiệu lực. Bạn có thể bấm nút bên dưới để tạo ngay mã QR mới gia hạn thêm 10 phút.
+                    {appointment.cancel_reason || 'Quá 10 phút chưa thanh toán nên hệ thống đã tự động hủy lịch và giải phóng chỗ trong khung giờ.'}
+                    {' '}Mã QR này <strong>không còn hiệu lực</strong>, vui lòng <strong>không chuyển khoản</strong>. Hãy đặt lịch mới nếu bạn vẫn muốn khám.
                   </p>
                   <button
-                    onClick={handleRegenerateQr}
-                    disabled={loadingRegenerate}
+                    onClick={onClose}
                     className="btn-primary-gradient qr-md-flex-row-3"
                   >
-                    <RefreshCw size={16} className={loadingRegenerate ? 'spin' : ''} />
-                    <span>{loadingRegenerate ? 'Đang tạo mã QR mới...' : '🔄 Tạo lại mã QR mới (Gia hạn 10 phút)'}</span>
+                    <ArrowRight size={16} />
+                    <span>Đóng & đặt lịch mới</span>
                   </button>
                 </div>
               ) : (
@@ -447,14 +456,13 @@ export default function PaymentQrModal({
               {!isExpired && (
                 <button
                   type="button"
-                  onClick={handleRegenerateQr}
-                  disabled={loadingRegenerate}
-                  className="btn-filter-pill qr-md-flex-row-10"
-                 
-                  title="Tạo lại mã nếu cần đổi nội dung"
+                  onClick={handleCancelAppointment}
+                  disabled={loadingCancel}
+                  className="btn-filter-pill qr-md-flex-row-10 qr-md-btn-cancel"
+                  title="Hủy lịch hẹn này (mã QR sẽ hết hiệu lực)"
                 >
-                  <RefreshCw size={14} className={loadingRegenerate ? 'spin' : ''} />
-                  <span>Làm mới QR</span>
+                  <X size={14} />
+                  <span>{loadingCancel ? 'Đang hủy...' : 'Hủy lịch hẹn'}</span>
                 </button>
               )}
             </div>

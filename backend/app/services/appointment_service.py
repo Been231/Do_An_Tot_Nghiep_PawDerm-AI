@@ -12,6 +12,7 @@ Quản lý lịch hẹn khám tại Bệnh viện Thú Y PawDerm:
 """
 
 import os
+import re
 import json
 import uuid
 import urllib.parse
@@ -100,7 +101,89 @@ class AppointmentService:
         if "ai_probabilities" not in item:
             item["ai_probabilities"] = []
 
+        # Đảm bảo số tiền và mã VietQR luôn khớp với gói dịch vụ đã chọn
+        # (bảng Supabase không lưu payment_qr_url, NUMERIC có thể trả về float)
+        try:
+            amount = int(float(item.get("payment_amount") or 0))
+        except (TypeError, ValueError):
+            amount = 0
+        if amount <= 0:
+            amount = cls.SERVICE_PRICING.get(item.get("service_title"), cls.DEFAULT_SERVICE_PRICE)
+        item["payment_amount"] = amount
+        memo = item.get("payment_memo") or f"PAWDERM {item.get('id')}"
+        item["payment_memo"] = memo
+        item["payment_qr_url"] = cls.generate_vietqr_url(amount, memo)
+
+        # Hạn thanh toán QR (bảng Supabase không có cột này -> tính từ created_at + 10 phút)
+        deadline = cls._payment_deadline(item)
+        if deadline:
+            item["payment_qr_expires_at"] = deadline.isoformat()
+        item["remaining_seconds"] = (
+            cls._remaining_seconds(item) if item.get("payment_status") == "pending_payment" else 0
+        )
+
         return item
+
+    @staticmethod
+    def _parse_dt(value: Any) -> Optional[datetime]:
+        """Đọc chuỗi thời gian ISO (có/không múi giờ, số lẻ giây bất kỳ) thành datetime có múi giờ."""
+        if not value:
+            return None
+        raw = str(value).strip().replace(" ", "T").replace("Z", "+00:00")
+        # Chuẩn hóa phần lẻ giây về 6 chữ số (Supabase có thể trả 1-6 chữ số)
+        m = re.match(r"^(.*T\d{2}:\d{2}:\d{2})(\.\d+)?(.*)$", raw)
+        if m:
+            frac = (m.group(2) or "")[1:7].ljust(6, "0") if m.group(2) else ""
+            raw = m.group(1) + (f".{frac}" if frac else "") + m.group(3)
+        try:
+            dt = datetime.fromisoformat(raw)
+        except ValueError:
+            return None
+        if dt.tzinfo is None:
+            # Thời gian không kèm múi giờ do máy chủ tự ghi bằng datetime.now() -> giờ địa phương máy chủ
+            dt = dt.astimezone()
+        return dt
+
+    @classmethod
+    def _payment_deadline(cls, item: Dict[str, Any]) -> Optional[datetime]:
+        """Thời điểm hết hạn thanh toán: ưu tiên payment_qr_expires_at, nếu thiếu thì created_at + 10 phút."""
+        exp = cls._parse_dt(item.get("payment_qr_expires_at"))
+        if exp:
+            return exp
+        created = cls._parse_dt(item.get("created_at"))
+        if created:
+            return created + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
+        return None
+
+    @classmethod
+    def _remaining_seconds(cls, item: Dict[str, Any]) -> int:
+        """Số giây còn lại để thanh toán QR (0 nếu đã hết hạn)."""
+        deadline = cls._payment_deadline(item)
+        if not deadline:
+            return PAYMENT_TIMEOUT_MINUTES * 60
+        return max(0, int((deadline - datetime.now(timezone.utc)).total_seconds()))
+
+    @classmethod
+    def _auto_cancel_expired(cls, data: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Tự động HỦY các lịch chưa thanh toán sau 10 phút:
+        payment_status -> 'expired', status -> 'cancelled', giải phóng chỗ trong khung giờ.
+        Trả về danh sách bản ghi vừa thay đổi để đồng bộ lên Supabase.
+        """
+        changed = []
+        for item in data:
+            if item.get("payment_status") == "paid" or item.get("status") == "cancelled":
+                continue
+            overdue = item.get("payment_status") == "expired" or (
+                item.get("payment_status") == "pending_payment" and cls._remaining_seconds(item) <= 0
+            )
+            if overdue:
+                item["payment_status"] = "expired"
+                item["status"] = "cancelled"
+                item["remaining_seconds"] = 0
+                item["cancel_reason"] = "Tự động hủy do quá 10 phút chưa thanh toán"
+                changed.append(item)
+        return changed
 
     @classmethod
     def _load_data(cls) -> List[Dict[str, Any]]:
@@ -113,6 +196,8 @@ class AppointmentService:
                     data = res.data
                     for item in data:
                         cls._normalize_item(item, data)
+                    for item in cls._auto_cancel_expired(data):
+                        cls._sync_appointment_to_supabase(item)
                     return data
         except Exception as e:
             print("Ghi chú fallback đọc appointments_store.json:", e)
@@ -125,6 +210,8 @@ class AppointmentService:
                     if isinstance(data, list):
                         for item in data:
                             cls._normalize_item(item, data)
+                        if cls._auto_cancel_expired(data):
+                            cls._save_data(data)
                         return data
             except Exception as e:
                 print("Lỗi đọc appointments_store.json:", e)
@@ -169,36 +256,17 @@ class AppointmentService:
             return False
 
         # Kiểm tra thời gian hết hạn của phiên QR (10 phút)
-        exp = item.get("payment_qr_expires_at")
-        if exp:
-            try:
-                exp_dt = datetime.fromisoformat(exp)
-                if datetime.now() > exp_dt:
-                    return False
-            except Exception:
-                pass
+        if item.get("payment_status") == "pending_payment" and cls._remaining_seconds(item) <= 0:
+            return False
         return True
 
     @classmethod
     def get_my_appointments(cls, user_id: str) -> List[Dict[str, Any]]:
         """Lấy danh sách lịch hẹn của một khách hàng thực tế và cập nhật trạng thái hết hạn tự động."""
-        data = cls._load_data()
         if not user_id:
             return []
-        
-        updated = False
-        now_dt = datetime.now(timezone(timedelta(hours=7))).replace(tzinfo=None)
-        for a in data:
-            if a.get("payment_status") == "pending_payment" and a.get("payment_qr_expires_at"):
-                try:
-                    exp_dt = datetime.fromisoformat(a["payment_qr_expires_at"])
-                    if now_dt > exp_dt:
-                        a["payment_status"] = "expired"
-                        updated = True
-                except Exception:
-                    pass
-        if updated:
-            cls._save_data(data)
+        # _load_data() đã tự động hủy các lịch quá 10 phút chưa thanh toán
+        data = cls._load_data()
 
         matched = [a for a in data if str(a.get("user_id")) == str(user_id)]
         matched.sort(key=lambda x: x.get("created_at", ""), reverse=True)
@@ -409,8 +477,9 @@ class AppointmentService:
         payment_amount = int(payload.get("payment_amount") or cls.SERVICE_PRICING.get(service_title, cls.DEFAULT_SERVICE_PRICE))
         payment_memo = f"PAWDERM {new_id}"
         
-        # Thời hạn thanh toán QR mặc định là 10 phút
-        expires_at = datetime.now() + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
+        # Thời hạn thanh toán QR mặc định là 10 phút (lưu kèm múi giờ để tránh lệch UTC / UTC+7)
+        created_at = datetime.now(timezone.utc)
+        expires_at = created_at + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
         vietqr_url = cls.generate_vietqr_url(payment_amount, payment_memo)
 
         # 4. Thu thập dữ liệu chẩn đoán AI gắn kèm (nếu khách chuyển từ quét AI sang)
@@ -462,7 +531,7 @@ class AppointmentService:
             "doctor_advice": "",
             "clinical_tests": [],
             "doctor_prescription_notes": "",
-            "created_at": datetime.now().isoformat(),
+            "created_at": created_at.isoformat(),
             "confirmed_at": None,
             "called_at": None,
             "completed_at": None,
@@ -479,6 +548,7 @@ class AppointmentService:
             "payment_memo": payment_memo,
             "payment_qr_url": vietqr_url,
             "payment_qr_expires_at": expires_at.isoformat(),
+            "remaining_seconds": PAYMENT_TIMEOUT_MINUTES * 60,
             "paid_at": None,
             "payment_method": "VietQR Online",
             "bank_info": {
@@ -523,6 +593,10 @@ class AppointmentService:
                 "doctor_advice": str(item.get("doctor_advice") or ""),
                 "ai_diagnosis_id": str(item.get("ai_diagnosis_id") or "")
             }
+            # Gửi created_at (có múi giờ) để Supabase tính đúng hạn 10 phút
+            created = cls._parse_dt(item.get("created_at"))
+            if created:
+                sup_payload["created_at"] = created.isoformat()
             client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
         except Exception as e:
             print("Ghi chú đồng bộ Supabase appointments:", e)
@@ -539,33 +613,19 @@ class AppointmentService:
         if not target:
             return None
 
+        # _load_data() đã tự hủy lịch quá hạn -> chỉ cần đọc lại trạng thái
         current_payment_status = target.get("payment_status", "pending_payment")
-        exp_str = target.get("payment_qr_expires_at")
-        remaining_seconds = 0
-        is_expired = False
-
-        if current_payment_status == "pending_payment" and exp_str:
-            try:
-                exp_dt = datetime.fromisoformat(exp_str)
-                diff = (exp_dt - datetime.now()).total_seconds()
-                if diff <= 0:
-                    is_expired = True
-                    target["payment_status"] = "expired"
-                    cls._save_data(data)
-                    current_payment_status = "expired"
-                    remaining_seconds = 0
-                else:
-                    remaining_seconds = int(diff)
-            except Exception:
-                pass
-        elif current_payment_status == "expired":
-            is_expired = True
-            remaining_seconds = 0
-        elif current_payment_status == "paid":
-            remaining_seconds = 0
-            is_expired = False
+        is_expired = current_payment_status == "expired"
+        is_cancelled = target.get("status") == "cancelled"
+        remaining_seconds = (
+            cls._remaining_seconds(target)
+            if current_payment_status == "pending_payment" and not is_cancelled
+            else 0
+        )
 
         return {
+            "is_cancelled": is_cancelled,
+            "cancel_reason": target.get("cancel_reason", ""),
             "appointment_id": appointment_id,
             "queue_number": target.get("queue_number", 1),
             "queue_code": target.get("queue_code", "STT-01"),
@@ -591,7 +651,10 @@ class AppointmentService:
 
     @classmethod
     def regenerate_payment_qr(cls, appointment_id: str) -> Optional[Dict[str, Any]]:
-        """Tạo lại mã VietQR mới và gia hạn thêm 10 phút khi mã cũ hết hạn."""
+        """
+        Lấy lại mã VietQR của lịch hẹn còn trong hạn 10 phút (KHÔNG gia hạn thêm).
+        Lịch đã quá hạn sẽ bị tự động hủy -> khách phải đặt lịch mới.
+        """
         data = cls._load_data()
         target = None
         for item in data:
@@ -601,25 +664,12 @@ class AppointmentService:
         if not target:
             return None
 
-        # Nếu đã thanh toán thì không cần tạo lại
         if target.get("payment_status") == "paid":
             return target
+        if target.get("status") == "cancelled" or target.get("payment_status") == "expired":
+            raise ValueError("Lịch hẹn đã bị hủy do quá 10 phút chưa thanh toán. Vui lòng đặt lịch mới!")
 
-        amount = int(target.get("payment_amount") or cls.SERVICE_PRICING.get(target.get("service_title"), cls.DEFAULT_SERVICE_PRICE))
-        memo = f"PAWDERM {target['id']}"
-        expires_at = datetime.now() + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
-
-        target["payment_status"] = "pending_payment"
-        target["payment_qr_expires_at"] = expires_at.isoformat()
-        target["payment_memo"] = memo
-        target["payment_qr_url"] = cls.generate_vietqr_url(amount, memo)
-        target["bank_info"] = {
-            "bank_id": VIETQR_BANK_ID,
-            "account_no": VIETQR_ACCOUNT_NO,
-            "account_name": VIETQR_ACCOUNT_NAME
-        }
-
-        cls._save_data(data)
+        # Mã QR luôn được dựng lại từ đúng số tiền của gói dịch vụ trong _normalize_item
         return target
 
     @classmethod
@@ -727,6 +777,11 @@ class AppointmentService:
             if item.get("id") == appointment_id:
                 item["status"] = new_status
                 now_iso = datetime.now().isoformat()
+                if new_status == "cancelled" and item.get("payment_status") != "paid":
+                    # Hủy lịch chưa thanh toán -> vô hiệu mã QR, không còn nhận chuyển khoản
+                    item["payment_status"] = "expired"
+                    item["remaining_seconds"] = 0
+                    item["cancel_reason"] = "Lịch hẹn đã được hủy"
                 if new_status == "in_progress":
                     item["called_at"] = now_iso
                 elif new_status == "completed":

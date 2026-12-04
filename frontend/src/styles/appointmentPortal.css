@@ -1035,6 +1035,44 @@
   gap: 6px;
 }
 
+/* Nút hủy lịch hẹn (đỏ nhẹ) trong modal QR & thẻ phiếu STT */
+:root body .qr-md-btn-cancel {
+  color: #dc2626;
+  border-color: #fecaca;
+  background: #fff;
+}
+:root body .qr-md-btn-cancel:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #dc2626;
+}
+
+/* Đồng hồ tự hủy & trạng thái đã hủy trên thẻ phiếu STT */
+:root body .apt-bk-qr-countdown {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-secondary, #475569);
+  text-align: center;
+}
+:root body .apt-bk-qr-countdown strong {
+  color: #ea580c;
+  font-variant-numeric: tabular-nums;
+}
+:root body .apt-bk-cancelled-box {
+  text-align: center;
+  padding: 18px 14px;
+  border: 1px dashed #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.55;
+}
+:root body .apt-bk-cancelled-box h4 {
+  margin: 6px 0 4px;
+  font-size: 15px;
+  color: #b91c1c;
+}
+
 /* --- Component: HistoryTab.jsx --- */
 :root body .hst-tb-block-1 {
   border-bottom: 1px solid var(--border-subtle);
