@@ -1,7 +1,7 @@
 /**
  * PawDerm AI - Dịch vụ Chẩn đoán AI & Theo dõi Diễn tiến Bệnh (Diagnosis Service)
  */
-import { API_BASE_URL, supabase } from './apiConfig';
+import { API_BASE_URL, getAuthHeaders } from './apiConfig';
 
 export const diagnosisService = {
   /**
@@ -10,6 +10,7 @@ export const diagnosisService = {
   async runDiagnosis(formData) {
     const res = await fetch(`${API_BASE_URL}/diagnose`, {
       method: 'POST',
+      headers: getAuthHeaders(),
       body: formData
     });
     if (!res.ok) {
@@ -27,23 +28,14 @@ export const diagnosisService = {
       let url = `${API_BASE_URL}/history?`;
       if (userId) url += `user_id=${userId}&`;
       if (petId) url += `pet_id=${petId}&`;
-      const res = await fetch(url);
+      const res = await fetch(url, { headers: getAuthHeaders() });
       if (res.ok) {
         const d = await res.json();
         return d.records || [];
       }
     } catch (err) {
-      console.warn('History API offline, fallback:', err);
+      console.warn('Không tải được lịch sử chẩn đoán:', err);
     }
-
-    let query = supabase
-      .from('diagnosis_records')
-      .select('*, pets(name, species, breed, avatar)')
-      .order('created_at', { ascending: false });
-
-    if (userId) query = query.eq('user_id', userId);
-    if (petId) query = query.eq('pet_id', petId);
-    const { data } = await query;
-    return data || [];
+    return [];
   }
 };

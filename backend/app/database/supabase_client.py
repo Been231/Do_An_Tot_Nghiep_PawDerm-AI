@@ -18,7 +18,16 @@ load_dotenv(backend_dir / ".env")
 load_dotenv(root_dir / ".env")
 
 _SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
-_SUPABASE_KEY: str = os.getenv("SUPABASE_ANON_KEY") or os.getenv("SUPABASE_KEY", "")
+# Ưu tiên SECRET / service_role key (chỉ đặt trên server, KHÔNG bao giờ đưa vào frontend):
+# backend là nơi duy nhất truy cập DB, nên có thể bật RLS chặn toàn bộ truy cập bằng anon key.
+# Chưa cấu hình thì tạm dùng anon key như trước để không làm gián đoạn hệ thống.
+_SUPABASE_KEY: str = (
+    os.getenv("SUPABASE_SERVICE_KEY")
+    or os.getenv("SUPABASE_ANON_KEY")
+    or os.getenv("SUPABASE_KEY", "")
+)
+if not os.getenv("SUPABASE_SERVICE_KEY"):
+    print("[WARN] Chua dat SUPABASE_SERVICE_KEY: backend dang dung anon key (khong the bat RLS).")
 
 # Kiểm tra cấu hình
 if not _SUPABASE_URL or _SUPABASE_URL == "https://xxxx.supabase.co":

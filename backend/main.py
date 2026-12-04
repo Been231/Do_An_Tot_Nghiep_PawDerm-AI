@@ -43,13 +43,15 @@ DEFAULT_ORIGINS = [
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
+    "https://do-an-tot-nghiep-paw-derm-ai.vercel.app",
 ]
 extra_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=DEFAULT_ORIGINS + extra_origins,
-    allow_origin_regex=r"https://.*\.(vercel\.app|hf\.space)",
+    # Chỉ các bản preview của chính project này trên Vercel (không mở cho mọi *.vercel.app)
+    allow_origin_regex=r"https://do-an-tot-nghiep-paw-derm-ai(-[a-z0-9-]+)?\.vercel\.app",
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["*"],

@@ -6,7 +6,7 @@
  *  - KHÔNG truy vấn trực tiếp cột password trên Supabase từ trình duyệt.
  *  - Đăng ký bắt buộc xác thực Gmail thật bằng mã OTP.
  */
-import { API_BASE_URL, supabase, saveAuthToken, clearAuthToken, getAuthHeaders } from './apiConfig';
+import { API_BASE_URL, saveAuthToken, clearAuthToken, getAuthHeaders } from './apiConfig';
 
 /** Gọi API JSON, ném lỗi với thông điệp tiếng Việt từ backend (detail). */
 async function postJson(path, body) {
@@ -75,7 +75,7 @@ export const authService = {
     }
 
     if (password === '123' && OFFLINE_DEMO_USERS[username]) {
-      return { success: true, user: OFFLINE_DEMO_USERS[username], offline: true };
+      return { success: true, user: { ...OFFLINE_DEMO_USERS[username], offline: true }, offline: true };
     }
     throw new Error('Không kết nối được máy chủ. Vui lòng kiểm tra Backend đang chạy!');
   },
@@ -171,21 +171,14 @@ export const authService = {
    * Cập nhật thông tin cá nhân hoặc phòng khám Bác sĩ
    */
   async updateProfile(userId, updates) {
-    try {
-      const res = await fetch(`${API_BASE_URL}/auth/profile`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, updates })
-      });
-      if (res.ok) return await res.json();
-    } catch (e) {
-      console.warn(e);
-    }
-    // Fallback: chỉ cập nhật các trường hồ sơ không nhạy cảm
-    // eslint-disable-next-line no-unused-vars
-    const { password, role, status, ...safeUpdates } = updates || {};
-    await supabase.from('users').update(safeUpdates).eq('id', userId);
-    return { success: true };
+    const res = await fetch(`${API_BASE_URL}/auth/profile`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ user_id: userId, updates })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || 'Không cập nhật được hồ sơ!');
+    return data;
   },
 
   /**
@@ -195,7 +188,7 @@ export const authService = {
   async updateMyProfile(userId, updates) {
     const res = await fetch(`${API_BASE_URL}/auth/profile`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ user_id: userId, updates })
     }).catch(() => {
       throw new Error('Không kết nối được máy chủ. Vui lòng thử lại sau!');
