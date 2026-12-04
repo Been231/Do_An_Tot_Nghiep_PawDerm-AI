@@ -140,8 +140,8 @@ def delete_admin_transaction(appointment_id: str):
 @router.get("/slot-availability")
 def get_slot_availability(date: Optional[str] = Query(None)):
     """Kiểm tra tình trạng số người đã đặt và chỗ còn lại cho 4 khung giờ khám trong ngày."""
-    from datetime import datetime
-    target_date = (date or datetime.now().strftime("%Y-%m-%d")).strip()
+    from datetime import datetime, timezone, timedelta
+    target_date = (date or datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")).strip()
     slots = AppointmentService.get_slot_availability(target_date)
     return {
         "success": True,

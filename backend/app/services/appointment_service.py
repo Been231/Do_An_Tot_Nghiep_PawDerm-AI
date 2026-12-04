@@ -312,7 +312,7 @@ class AppointmentService:
         """
         # Chỉ đưa các lịch hẹn ĐÃ THANH TOÁN (và chưa hủy) vào hàng đợi của Bác sĩ
         data = [a for a in cls._load_data() if a.get("payment_status") == "paid" and a.get("status") != "cancelled"]
-        today_str = datetime.now().strftime("%Y-%m-%d")
+        today_str = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")  # ngày theo giờ Việt Nam
         
         # Lọc theo ngày:
         # - Khi chọn 'all': chỉ hiện từ hôm nay trở lên, hoặc các ca quá khứ đã khám xong (completed/confirmed)
@@ -356,7 +356,7 @@ class AppointmentService:
     def get_doctor_queue_summary(cls, date: Optional[str] = None) -> Dict[str, Any]:
         """Thống kê hàng đợi bốc số dành cho Bác sĩ trực phòng khám (chỉ tính ca đã thanh toán)."""
         data = [a for a in cls._load_data() if a.get("payment_status") == "paid" and a.get("status") != "cancelled"]
-        today_str = datetime.now().strftime("%Y-%m-%d")
+        today_str = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")  # ngày theo giờ Việt Nam
 
         if date and date.strip() == "all":
             day_items = [
