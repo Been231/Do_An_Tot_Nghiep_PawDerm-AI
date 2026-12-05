@@ -672,9 +672,6 @@ export default function AppointmentBookingTab({
                 />
                 <span className="vn-date-display" aria-hidden="true">{formatDateVN(appointmentDate) || 'dd/mm/yyyy'}</span>
                 </div>
-                <span className="apt-bk-text-9">
-                  {appointmentDate === todayStr ? `Hôm nay (${formatDateVN(todayStr)}) — Khóa tự động các ca đã qua` : `Ngày hẹn: ${formatDateVN(appointmentDate)}`}
-                </span>
               </div>
 
               <div>
@@ -690,9 +687,6 @@ export default function AppointmentBookingTab({
                  
                   required
                 />
-                <span className="apt-bk-text-9">
-                  Để Bác sĩ gọi điện xác nhận & tư vấn
-                </span>
               </div>
             </div>
 
@@ -740,14 +734,12 @@ export default function AppointmentBookingTab({
                 <label className="apt-bk-text-10">
                   Khung giờ khám bệnh viện *
                 </label>
-                <span className={`apt-bk-flex-row-10 ${loadingSlots ? 'is-loading' : 'is-ready'}`}>
-                  <Clock size={12} />
-                  {loadingSlots
-                    ? 'Đang đồng bộ chỗ trống...'
-                    : appointmentDate === todayStr
-                      ? `Giờ hiện tại: ${currentTimeStr} • Tự động chọn ca gần nhất`
-                      : `Đặt trước cho ngày ${appointmentDate}`}
-                </span>
+                {loadingSlots && (
+                  <span className="apt-bk-flex-row-10 is-loading">
+                    <Clock size={12} />
+                    Đang đồng bộ chỗ trống...
+                  </span>
+                )}
               </div>
 
               <div className="apt-bk-grid-6">
