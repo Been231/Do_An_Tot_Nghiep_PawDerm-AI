@@ -1,3 +1,9 @@
+-- #############################################################################
+-- ⚠️ CẢNH BÁO: KHÔNG CHẠY FILE NÀY TRÊN SUPABASE ĐANG CÓ DỮ LIỆU THẬT!
+-- File chứa DROP TABLE public.diseases và public.appointments -> MẤT toàn bộ lịch hẹn & giao dịch.
+-- Chỉ dùng để khởi tạo một database MỚI. Muốn XEM dữ liệu, dùng: backend/database/xem_du_lieu.sql
+-- #############################################################################
+
 -- ============================================================================
 -- PAWDERM AI — THIẾT KẾ CƠ SỞ DỮ LIỆU QUAN HỆ CHUẨN HÓA (POSTGRESQL / SUPABASE)
 -- Kiến trúc tinh gọn gồm 5 bảng cốt lõi & 4 lớp bệnh học (4 Classes):
