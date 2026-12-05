@@ -76,8 +76,8 @@ app.include_router(appointments_module.router)
 app.include_router(media_module.router)
 
 
-# Các API danh sách trả ảnh tổn thương dạng base64 (~200 KB/ảnh, lịch sử 47 lần quét ~7,6 MB).
-# Thay bằng đường dẫn /api/media/... để trình duyệt chỉ tải ảnh đang hiển thị và lưu đệm lâu dài.
+# Ảnh tổn thương trong JSON: đổi base64 (~200 KB/ảnh) và đường dẫn tương đối /api/media/... do backend
+# tạo sẵn thành đường dẫn đầy đủ tới máy chủ này, để trình duyệt chỉ tải ảnh đang hiển thị và lưu đệm.
 # Bỏ qua API xuất dữ liệu huấn luyện (cần giữ nguyên ảnh để huấn luyện ngoại tuyến).
 _KEEP_INLINE_IMAGES = ("/api/media", "/api/admin/dataset/export")
 
@@ -86,12 +86,12 @@ _KEEP_INLINE_IMAGES = ("/api/media", "/api/admin/dataset/export")
 async def externalize_inline_images(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path
-    if (request.method != "GET" or not path.startswith("/api/") or path.startswith(_KEEP_INLINE_IMAGES)
+    if (not path.startswith("/api/") or path.startswith(_KEEP_INLINE_IMAGES)
             or "application/json" not in response.headers.get("content-type", "")):
         return response
     body = b"".join([chunk async for chunk in response.body_iterator])
     headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
-    if b"data:image/" in body:
+    if b"data:image/" in body or b'"/api/media/' in body:
         try:
             proto = request.headers.get("x-forwarded-proto") or request.url.scheme
             host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc

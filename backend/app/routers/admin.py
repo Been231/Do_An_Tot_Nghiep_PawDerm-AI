@@ -166,7 +166,7 @@ def get_admin_dataset(only_corrected: bool = Query(False)):
     Quản lý hình ảnh người dùng tải lên.
     Nếu only_corrected = True: Lọc ra các ca Bác sĩ xác nhận SAI để chuẩn bị Retrain.
     """
-    dataset = SupabaseService.get_dataset_records(only_corrected=only_corrected)
+    dataset = SupabaseService.get_dataset_records(only_corrected=only_corrected, include_images=False)
     return {"success": True, "dataset": dataset, "count": len(dataset)}
 
 
