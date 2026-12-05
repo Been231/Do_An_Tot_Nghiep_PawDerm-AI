@@ -20,6 +20,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, List, Optional
 from app.database.supabase_service import get_supabase_client
+from app.core.media import media_path, is_diagnosis_id, is_inline_or_media
 from app.core.config import (
     VIETQR_BANK_ID,
     VIETQR_ACCOUNT_NO,
@@ -129,6 +130,12 @@ class AppointmentService:
             item["queue_code"] = f"STT-{idx:02d}"
         elif not item.get("queue_code"):
             item["queue_code"] = f"STT-{item['queue_number']:02d}"
+
+        # Ảnh AI đính kèm: đã có mã hồ sơ AI thì luôn lấy ảnh từ hồ sơ gốc qua /api/media
+        # (lịch cũ có thể còn bản sao base64 trong exam_record -> không gửi kèm nữa)
+        if is_diagnosis_id(item.get("ai_diagnosis_id")) and (
+                not item.get("ai_image_url") or is_inline_or_media(item.get("ai_image_url"))):
+            item["ai_image_url"] = media_path(item.get("ai_diagnosis_id"))
 
         # Đảm bảo trường AI luôn tồn tại
         if "ai_disease_name" not in item:
@@ -795,6 +802,9 @@ class AppointmentService:
                 sup_payload["created_at"] = created.isoformat()
             if not cls._exam_col_missing:
                 sup_payload["exam_record"] = {k: item.get(k) for k in EXAM_RECORD_KEYS if k in item}
+                # Đã có mã hồ sơ AI -> không lưu bản sao ảnh (base64 ~200 KB) trong lịch hẹn, ảnh lấy từ hồ sơ gốc
+                if is_diagnosis_id(item.get("ai_diagnosis_id")) and is_inline_or_media(item.get("ai_image_url")):
+                    sup_payload["exam_record"].pop("ai_image_url", None)
             try:
                 client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
             except Exception as e_up:
@@ -1081,7 +1091,7 @@ class AppointmentService:
             if not client:
                 return
             res = client.table("diagnosis_records").select(
-                "id, disease_name_vi, confidence, probabilities, severity, image_url, created_at"
+                "id, disease_name_vi, confidence, probabilities, severity, created_at"
             ).in_("id", ids).execute()
             by_id = {str(r.get("id")): r for r in (res.data or [])}
         except Exception as e:
@@ -1092,7 +1102,7 @@ class AppointmentService:
             if not rec:
                 continue
             if not a.get("ai_image_url"):
-                a["ai_image_url"] = rec.get("image_url") or ""
+                a["ai_image_url"] = media_path(rec.get("id"))
             if not a.get("ai_disease_name"):
                 a["ai_disease_name"] = rec.get("disease_name_vi") or ""
             if not a.get("ai_confidence"):
@@ -1139,10 +1149,12 @@ class AppointmentService:
                     pet_profile = res.data[0]
                 if pet_profile.get("id"):
                     hres = client.table("diagnosis_records").select(
-                        "id, disease_name_vi, confidence, probabilities, severity, image_url, "
+                        "id, disease_name_vi, confidence, probabilities, severity, "
                         "clinical_notes, review_status, doctor_corrected_disease, created_at"
                     ).eq("pet_id", pet_profile["id"]).order("created_at", desc=True).limit(12).execute()
                     ai_history = hres.data or []
+                    for h in ai_history:
+                        h["image_url"] = media_path(h.get("id"))
         except Exception as e:
             print("Ghi chú tải hồ sơ thú cưng cho phòng khám:", e)
 

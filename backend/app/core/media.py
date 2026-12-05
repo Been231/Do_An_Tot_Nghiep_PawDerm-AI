@@ -23,6 +23,21 @@ _EXT = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp
 MIME_BY_EXT = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 
 
+def media_path(record_id: Any) -> str:
+    """Đường dẫn tương đối tới ảnh của một hồ sơ quét AI (middleware đổi thành đường dẫn đầy đủ)."""
+    return f"/api/media/diagnosis/{record_id}"
+
+
+def is_diagnosis_id(value: Any) -> bool:
+    return bool(_UUID_RE.match(str(value or "")))
+
+
+def is_inline_or_media(value: Any) -> bool:
+    """Ảnh dạng base64 hoặc đường dẫn /api/media (không cần lưu kèm lịch hẹn khi đã có mã hồ sơ AI)."""
+    v = str(value or "")
+    return v.startswith("data:image/") or "/api/media/" in v
+
+
 def parse_data_url(value: str) -> Optional[Tuple[str, bytes]]:
     """data:image/jpeg;base64,... -> (mime, bytes). None nếu không phải ảnh base64 hợp lệ."""
     m = _DATA_URL_RE.match(value or "")
@@ -85,7 +100,9 @@ def externalize_images(obj: Any, base: str) -> Any:
         return obj
     out = {}
     for k, v in obj.items():
-        if isinstance(v, str) and v.startswith("data:image/") and k in ("image_url", "ai_image_url"):
+        if isinstance(v, str) and k in ("image_url", "ai_image_url") and v.startswith("/api/media/"):
+            out[k] = f"{base}{v}"  # đường dẫn tương đối do backend tạo sẵn -> đường dẫn đầy đủ
+        elif isinstance(v, str) and v.startswith("data:image/") and k in ("image_url", "ai_image_url"):
             record_id = obj.get("id") if k == "image_url" else obj.get("ai_diagnosis_id")
             out[k] = _media_url(base, v, record_id)
         else:

@@ -27,6 +27,7 @@ except ImportError:
     from backend.app.data.disease_kb import DISEASE_DATABASE, CORE_DISEASE_KEYS, normalize_disease_key
 
 from app.core.security import hash_password, verify_password, is_hashed, sanitize_user
+from app.core.media import media_path
 
 def get_supabase_client() -> Optional[Client]:
     """
@@ -56,6 +57,8 @@ class SupabaseService:
     PET_COLS = "id, user_id, name, species, breed, age, weight, notes, created_at"
     DISEASE_COLS = "disease_key, name_vi, name_en, cause, clinical_symptoms, severity_level, is_zoonotic, zoonotic_warning, home_first_aid, emergency_signs"
     DIAGNOSIS_COLS = "id, user_id, pet_id, disease_key, disease_name_vi, confidence, probabilities, severity, clinical_notes, image_url, review_status, doctor_name, doctor_corrected_disease, doctor_notes, reviewed_at, created_at"
+    # Dùng cho danh sách: KHÔNG kéo cột ảnh base64 (~200 KB/ảnh), ảnh tải riêng qua /api/media/diagnosis/<id>
+    DIAGNOSIS_LIST_COLS = DIAGNOSIS_COLS.replace("image_url, ", "")
 
     # ──────────────────────────────────────────────────────────────────────────
     # 1. QUẢN LÝ NGƯỜI DÙNG & PHÂN QUYỀN (Khách hàng, Bác sĩ, Admin)
@@ -511,7 +514,7 @@ class SupabaseService:
         client = get_supabase_client()
         if client:
             try:
-                query = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_COLS}, pets(name, species, breed)").order("created_at", desc=True)
+                query = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_LIST_COLS}, pets(name, species, breed)").order("created_at", desc=True)
                 if user_id:
                     query = query.eq("user_id", user_id)
                 if pet_id:
@@ -519,6 +522,7 @@ class SupabaseService:
                 res = query.execute()
                 if res.data:
                     for r in res.data:
+                        r["image_url"] = media_path(r.get("id"))
                         norm_k = normalize_disease_key(r.get("disease_key", ""), r.get("disease_name_vi", ""))
                         r["disease_key"] = norm_k
                         r["disease_name_vi"] = DISEASE_DATABASE.get(norm_k, {}).get("name_vi", r.get("disease_name_vi") or "Da khỏe mạnh")
@@ -681,9 +685,11 @@ class SupabaseService:
         raw_list = []
         if client:
             try:
-                res = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_COLS}, pets(species, breed, age, weight)").order("created_at", desc=True).limit(50).execute()
+                res = client.table("diagnosis_records").select(f"{cls.DIAGNOSIS_LIST_COLS}, pets(species, breed, age, weight)").order("created_at", desc=True).limit(50).execute()
                 if res.data:
                     raw_list = res.data
+                    for r in raw_list:
+                        r["image_url"] = media_path(r.get("id"))
             except Exception as e:
                 print(f"⚠️ Lỗi lấy hàng đợi bác sĩ từ Supabase: {e}")
 
@@ -1059,7 +1065,7 @@ class SupabaseService:
     # 6. QUẢN LÝ TẬP DỮ LIỆU AI (DATASET RETRAIN) & DASHBOARD ADMIN
     # ──────────────────────────────────────────────────────────────────────────
     @classmethod
-    def get_dataset_records(cls, only_corrected: bool = False) -> List[Dict[str, Any]]:
+    def get_dataset_records(cls, only_corrected: bool = False, include_images: bool = True) -> List[Dict[str, Any]]:
         """
         Lấy danh sách hình ảnh đã tải lên để phục vụ Active Learning.
         - Đồng bộ 100% với doctor_reviews_store.json để các ca Bác sĩ thẩm định (agreed / corrected)
@@ -1073,12 +1079,16 @@ class SupabaseService:
             try:
                 res = (
                     client.table("diagnosis_records")
-                    .select("id, image_url, disease_key, disease_name_vi, confidence, review_status, doctor_name, doctor_corrected_disease, doctor_notes, created_at")
+                    .select(("id, image_url, " if include_images else "id, ")
+                            + "disease_key, disease_name_vi, confidence, review_status, doctor_name, doctor_corrected_disease, doctor_notes, created_at")
                     .order("created_at", desc=True)
                     .execute()
                 )
                 if res.data:
                     records = res.data
+                    if not include_images:
+                        for r in records:
+                            r["image_url"] = media_path(r.get("id"))
             except Exception as e:
                 print(f"⚠️ Lỗi lấy dataset: {e}")
 
