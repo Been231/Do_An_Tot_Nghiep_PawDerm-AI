@@ -220,7 +220,7 @@ def get_yolo_model():
     
     if _yolo_model is None:
         try:
-            from ultralytics import YOLO
+            from ultralytics import YOLO  # type: ignore  # tùy chọn: chỉ có khi chạy local; server dùng ONNX
             _yolo_model = YOLO(YOLO_MODEL_PATH)
             print(f"✅ Đã nạp thành công mô hình YOLOv8 Chuyên khoa từ: {YOLO_MODEL_PATH}")
         except ImportError:
@@ -237,7 +237,7 @@ def get_coco_model():
     
     if _coco_model is None:
         try:
-            from ultralytics import YOLO
+            from ultralytics import YOLO  # type: ignore  # tùy chọn: chỉ có khi chạy local; server dùng ONNX
             _coco_model = YOLO(COCO_MODEL_PATH)
             print(f"✅ Đã nạp thành công mô hình COCO Gatekeeper từ: {COCO_MODEL_PATH}")
         except Exception as e:
@@ -289,7 +289,7 @@ def get_cls_model():
         return None
     if _cls_model is None:
         try:
-            from ultralytics import YOLO
+            from ultralytics import YOLO  # type: ignore  # tùy chọn: chỉ có khi chạy local; server dùng ONNX
             _cls_model = YOLO(IMAGENET_CLS_PATH)
             print("✅ Đã nạp bộ phân loại ImageNet Gatekeeper")
         except ImportError:
