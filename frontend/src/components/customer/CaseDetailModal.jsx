@@ -209,7 +209,7 @@ export default function CaseDetailModal({
               <div className="cd-actions">
                 {hasExamResult && onViewExam && (
                   <button type="button" className="btn-primary-gradient cd-action-btn" onClick={() => onViewExam(linkedAppointment.id)}>
-                    <FileText size={15} /> Xem kết quả khám &amp; đơn thuốc
+                    <FileText size={15} /> Xem kết quả khám và đơn thuốc
                   </button>
                 )}
                 {hasActiveBooking && (

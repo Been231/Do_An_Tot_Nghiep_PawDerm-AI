@@ -163,7 +163,7 @@ export default function DoctorAppointmentQueue({ onOpenExam }) {
             <span>🏥</span> Hàng đợi khám bệnh viện theo số thứ tự (STT)
           </h2>
           <p className="doc-q-text-1">
-            Gọi bệnh nhân theo <strong>số thứ tự</strong> → khám tại <strong>Phòng khám</strong> (hỏi bệnh, khám, xét nghiệm, chẩn đoán, kê đơn) → <strong>hoàn tất & in phiếu</strong>.
+            Gọi bệnh nhân theo <strong>số thứ tự</strong> → khám tại <strong>Phòng khám</strong> (hỏi bệnh, khám, xét nghiệm, chẩn đoán, kê đơn) → <strong>hoàn tất và in phiếu</strong>.
           </p>
         </div>
 

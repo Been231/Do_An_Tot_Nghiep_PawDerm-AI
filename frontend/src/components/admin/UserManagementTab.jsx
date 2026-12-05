@@ -27,7 +27,7 @@ export default function UserManagementTab({
     role: 'doctor',
     status: 'active',
     send_email: true,
-    specialty: 'Da liễu & Ký sinh trùng thú y',
+    specialty: 'Da liễu và Ký sinh trùng thú y',
     clinic_name: 'Bệnh viện Thú Y PawDerm Đà Nẵng'
   });
 
@@ -77,7 +77,7 @@ export default function UserManagementTab({
       setEmailFormData({
         template_type: 'custom',
         subject: `📅 [PawDerm AI] Thông báo lịch trực và phân công phòng khám - BS. ${docName}`,
-        message: `Kính gửi Bác sĩ ${docName},\n\nBan quản trị xin gửi thông báo phân công lịch trực hội chẩn tuần này của Bác sĩ tại ${emailTargetDoctor.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'}.\n\nChuyên khoa phụ trách: ${emailTargetDoctor.specialty || 'Da liễu & Ký sinh trùng thú y'}.\n\nNếu cần thay đổi lịch trực, Quý Bác sĩ vui lòng phản hồi lại email này trước 12h.\n\nTrân trọng!`,
+        message: `Kính gửi Bác sĩ ${docName},\n\nBan quản trị xin gửi thông báo phân công lịch trực hội chẩn tuần này của Bác sĩ tại ${emailTargetDoctor.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'}.\n\nChuyên khoa phụ trách: ${emailTargetDoctor.specialty || 'Da liễu và Ký sinh trùng thú y'}.\n\nNếu cần thay đổi lịch trực, Quý Bác sĩ vui lòng phản hồi lại email này trước 12h.\n\nTrân trọng!`,
         password: ''
       });
     } else {
@@ -139,7 +139,7 @@ export default function UserManagementTab({
       role: defaultRole,
       status: 'active',
       send_email: defaultRole === 'doctor',
-      specialty: defaultRole === 'doctor' ? 'Da liễu & Ký sinh trùng thú y' : '',
+      specialty: defaultRole === 'doctor' ? 'Da liễu và Ký sinh trùng thú y' : '',
       clinic_name: defaultRole === 'doctor' ? 'Bệnh viện Thú Y PawDerm Đà Nẵng' : ''
     });
     setShowCreateModal(true);
@@ -155,7 +155,7 @@ export default function UserManagementTab({
       email: u.email || '',
       role: u.role || 'customer',
       status: u.status || 'active',
-      specialty: u.specialty || 'Da liễu & Ký sinh trùng thú y',
+      specialty: u.specialty || 'Da liễu và Ký sinh trùng thú y',
       clinic_name: u.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'
     });
     setShowCreateModal(true);
@@ -275,7 +275,7 @@ export default function UserManagementTab({
           <thead>
             <tr>
               <th>Tài khoản</th>
-              <th>Họ tên & liên hệ</th>
+              <th>Họ tên và liên hệ</th>
               <th>Vai trò</th>
               <th>Đơn vị / chuyên khoa</th>
               <th>Trạng thái</th>
@@ -305,7 +305,7 @@ export default function UserManagementTab({
                   {u.role === 'doctor' ? (
                     <div>
                       <strong>{u.clinic_name || 'Bệnh viện Thú Y PawDerm Đà Nẵng'}</strong>
-                      <div className="text-muted small">{u.specialty || 'Da liễu & Ký sinh trùng thú y'}</div>
+                      <div className="text-muted small">{u.specialty || 'Da liễu và Ký sinh trùng thú y'}</div>
                     </div>
                   ) : u.role === 'admin' ? (
                     <span className="text-muted">Ban quản trị hệ thống</span>
@@ -349,7 +349,7 @@ export default function UserManagementTab({
                       className="btn-sm adm-usr-flex-row-3"
                       onClick={() => openEditModal(u)}
                      
-                      title="Chỉnh sửa vai trò & thông tin"
+                      title="Chỉnh sửa vai trò và thông tin"
                     >
                       <Edit2 size={13} /> Sửa
                     </button>
@@ -487,7 +487,7 @@ export default function UserManagementTab({
                     <input
                       type="text"
                       className="custom-input"
-                      placeholder="Da liễu & Ký sinh trùng thú y"
+                      placeholder="Da liễu và Ký sinh trùng thú y"
                       value={formData.specialty}
                       onChange={(e) => setFormData({ ...formData, specialty: e.target.value })}
                     />
@@ -515,7 +515,7 @@ export default function UserManagementTab({
                       onChange={(e) => setFormData({ ...formData, send_email: e.target.checked })}
                       style={{ width: '18px', height: '18px', accentColor: '#ea580c' }}
                     />
-                    <span>✉️ Tự động gửi thông tin tài khoản & mật khẩu qua Email cho Bác sĩ</span>
+                    <span>✉️ Tự động gửi thông tin tài khoản và mật khẩu qua Email cho Bác sĩ</span>
                   </label>
                   <small style={{ display: 'block', color: '#7c2d12', marginTop: '4px', fontSize: '12px', paddingLeft: '26px' }}>
                     (Hệ thống sẽ gửi email chứa username, mật khẩu và link truy cập cổng bác sĩ tới địa chỉ email ở trên)
@@ -591,7 +591,7 @@ export default function UserManagementTab({
                   disabled={sendingEmail}
                 >
                   <option value="custom">✏️ Soạn thư thông báo tùy chỉnh</option>
-                  <option value="credentials">🔑 Cấp lại / Gửi thông tin tài khoản & Mật khẩu</option>
+                  <option value="credentials">🔑 Cấp lại / Gửi thông tin tài khoản và mật khẩu</option>
                   <option value="review_request">🐾 Yêu cầu tham gia hội chẩn ca bệnh mới</option>
                   <option value="schedule">📅 Thông báo phân công lịch trực phòng khám</option>
                 </select>

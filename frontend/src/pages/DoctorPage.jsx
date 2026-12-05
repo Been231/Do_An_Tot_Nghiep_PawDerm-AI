@@ -72,7 +72,7 @@ export default function DoctorPage({ currentUser, onProfileUpdated }) {
   // Form cập nhật hồ sơ bác sĩ
   const [showProfileEdit, setShowProfileEdit] = useState(false);
   const [clinicName, setClinicName] = useState(currentUser?.clinic_name || 'Bệnh viện Thú Y PawCare TP.HCM');
-  const [specialty, setSpecialty] = useState(currentUser?.specialty || 'Chuyên khoa Da liễu & Ký sinh trùng thú nhỏ');
+  const [specialty, setSpecialty] = useState(currentUser?.specialty || 'Chuyên khoa Da liễu và Ký sinh trùng thú nhỏ');
   const [updatingProfile, setUpdatingProfile] = useState(false);
 
   useEffect(() => {

@@ -167,7 +167,7 @@ export default function DoctorCaseDetail({
           </div>
 
           <div className="form-group mb-3">
-            <label className="input-label">Nhận xét lâm sàng & hướng xử trí:</label>
+            <label className="input-label">Nhận xét lâm sàng và hướng xử trí:</label>
             <textarea 
               className="custom-textarea" 
               rows="3"

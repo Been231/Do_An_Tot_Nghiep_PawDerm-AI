@@ -37,8 +37,8 @@ const HOSPITAL_INFO = {
 
 // Gói khám tại viện (tên phải trùng SERVICE_PRICING ở backend/app/services/appointment_service.py)
 export const SERVICE_GENERAL = 'Khám da liễu tổng quát (đối chiếu kết quả AI)';
-export const SERVICE_DEEP = 'Khám chuyên sâu & soi tươi tìm nấm, ghẻ';
-export const SERVICE_ACUTE = 'Khám & xử lý viêm da cấp, dị ứng';
+export const SERVICE_DEEP = 'Khám chuyên sâu và soi tươi tìm nấm, ghẻ';
+export const SERVICE_ACUTE = 'Khám và xử lý viêm da cấp, dị ứng';
 export const SERVICE_FOLLOW_UP = 'Tái khám theo hẹn của bác sĩ';
 const BOOKING_SERVICES = [
   { title: SERVICE_GENERAL, price: '200.000đ', amount: 200000, when: 'Khám lần đầu hoặc đã quét ảnh AI.', desc: 'Bác sĩ khám trực tiếp, đối chiếu kết quả AI, chẩn đoán và kê đơn.' },
@@ -172,7 +172,7 @@ export default function AppointmentBookingTab({
     {
       id: '450f4a18-97c6-401b-968e-bc76fe460e1e',
       full_name: 'BS. CKII Nguyễn Thị Mai Hương',
-      specialty: 'Chuyên khoa Da liễu & Ký sinh trùng thú y'
+      specialty: 'Chuyên khoa Da liễu và Ký sinh trùng thú y'
     }
   ]);
 
@@ -526,7 +526,7 @@ export default function AppointmentBookingTab({
             <div className="apt-bk-flex-row-1">
               <span className="apt-bk-text-1">🏥</span>
               <h2 className="apt-bk-text-2">
-                Bệnh viện thú y PawDerm — Trung tâm khám & da liễu thú cưng
+                Bệnh viện thú y PawDerm — Trung tâm khám da liễu thú cưng
               </h2>
             </div>
             <p className="apt-bk-text-3">
@@ -879,7 +879,7 @@ export default function AppointmentBookingTab({
             {/* Ô NHẬP MÔ TẢ & GHI CHÚ */}
             <div className="mb-4">
               <label className="apt-bk-text-8">
-                Nội dung mô tả & Ghi chú gửi Bác sĩ khám sơ bộ
+                Mô tả triệu chứng và ghi chú gửi bác sĩ
               </label>
               <textarea
                 rows={3}
@@ -899,7 +899,7 @@ export default function AppointmentBookingTab({
 
             >
               <QrCode size={18} />
-              <span>{submitting ? 'Đang khởi tạo mã VietQR & số STT...' : 'Đặt lịch & nhận mã VietQR'}</span>
+              <span>{submitting ? 'Đang khởi tạo mã VietQR và số STT...' : 'Đặt lịch và nhận mã VietQR'}</span>
             </button>
           </form>
         </div>
@@ -916,7 +916,7 @@ export default function AppointmentBookingTab({
                   <QrCode size={20} className="apt-bk-text-5" />
                   <div>
                     <h3 className="apt-bk-text-15">
-                      Phiếu số thứ tự & thanh toán VietQR
+                      Phiếu số thứ tự và thanh toán VietQR
                     </h3>
                     <span className="apt-bk-text-7">
                       Mã lịch hẹn: <strong>#{activePaymentAppointment.id}</strong>
@@ -940,7 +940,7 @@ export default function AppointmentBookingTab({
                   <strong>{activePaymentAppointment.doctor_name || doctorName}</strong>
                 </div>
                 <div className="apt-bk-flex-between-5">
-                  <span className="apt-bk-text-16">Ngày & Ca khám:</span>
+                  <span className="apt-bk-text-16">Ngày và ca khám:</span>
                   <strong className="apt-bk-text-17">
                     {formatDateVN(activePaymentAppointment.appointment_date)} ({activePaymentAppointment.appointment_time})
                   </strong>
@@ -965,7 +965,7 @@ export default function AppointmentBookingTab({
                 <div className="apt-bk-card-box-13">
                   <CheckCircle2 size={42} className="apt-bk-text-19" />
                   <h4 className="apt-bk-text-20">
-                    Đã thanh toán & giữ chỗ thành công!
+                    Đã thanh toán và giữ chỗ thành công!
                   </h4>
                   <p className="apt-bk-text-21">
                     Số thứ tự <strong>{activePaymentAppointment.queue_code}</strong> đã được chuyển thẳng vào màn hình trực của Bác sĩ. Bạn có thể theo dõi trạng thái gọi khám và kết quả Bác sĩ tại mục <strong>Lịch sử</strong>.
@@ -1035,7 +1035,7 @@ export default function AppointmentBookingTab({
                   className="apt-bk-flex-between-10"
                 >
                   <History size={16} />
-                  <span>Xem lịch đặt khám & kết quả</span>
+                  <span>Xem lịch đặt khám và kết quả</span>
                   <ArrowRight size={15} />
                 </button>
               )}
@@ -1047,7 +1047,7 @@ export default function AppointmentBookingTab({
                   <QrCode size={22} />
                 </div>
                 <div>
-                  <h3 className="apt-bk-text-24">Cổng cấp số STT & VietQR</h3>
+                  <h3 className="apt-bk-text-24">Cổng cấp số STT và VietQR</h3>
                   <span className="apt-bk-text-7">Mã QR giữ chỗ sẽ hiển thị tại đây ngay sau khi đặt lịch</span>
                 </div>
               </div>
@@ -1057,7 +1057,7 @@ export default function AppointmentBookingTab({
                   <strong>1. Chọn ca khám khả dụng:</strong> Các khung giờ đã qua trong ngày sẽ tự động khóa và tự nhảy sang khung giờ gần nhất.
                 </div>
                 <div className="apt-bk-block-6">
-                  <strong>2. Quét mã VietQR trong 10 phút:</strong> Hệ thống tạo mã QR tự động kèm số tiền & nội dung chuyển khoản chuẩn.
+                  <strong>2. Quét mã VietQR trong 10 phút:</strong> Hệ thống tạo mã QR tự động kèm số tiền và nội dung chuyển khoản chuẩn.
                 </div>
                 <div>
                   <strong>3. Theo dõi tại mục Lịch sử:</strong> Toàn bộ lịch sử đặt khám, trạng thái gọi số STT và kết quả Bác sĩ được lưu trữ tập trung tại trang <strong>Lịch sử</strong>.

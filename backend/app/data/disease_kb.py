@@ -41,7 +41,7 @@ DISEASE_DATABASE: Dict[str, Dict[str, Any]] = {
         ],
         "clinic_recommendations": [
             {
-                "title": "Soi Tươi Vi Nấm & Đèn Wood",
+                "title": "Soi Tươi Vi Nấm và Đèn Wood",
                 "icon": "🔬",
                 "desc": "Soi mẫu da dưới kính hiển vi và chiếu đèn Wood huỳnh quang định danh chủng nấm.",
                 "action_label": "Đặt lịch khám",
@@ -125,7 +125,7 @@ DISEASE_DATABASE: Dict[str, Dict[str, Any]] = {
         ],
         "clinic_recommendations": [
             {
-                "title": "Khám Viêm Da & Diệt Ký Sinh Trùng",
+                "title": "Khám Viêm Da và Diệt Ký Sinh Trùng",
                 "icon": "🩺",
                 "desc": "Xét nghiệm tế bào học dịch tiết (Cytology) và xử lý triệt để ổ viêm da mủ, ve rận.",
                 "action_label": "Đặt lịch khám",
@@ -158,7 +158,7 @@ DISEASE_DATABASE: Dict[str, Dict[str, Any]] = {
         ],
         "clinic_recommendations": [
             {
-                "title": "Gói Kiểm Tra Sức Khỏe & Phòng Ve Rận",
+                "title": "Gói Kiểm Tra Sức Khỏe và Phòng Ve Rận",
                 "icon": "✨",
                 "desc": "Thăm khám định kỳ, vệ sinh tai, cắt móng và nhỏ gáy phòng ký sinh trùng.",
                 "action_label": "Đặt lịch chăm sóc",

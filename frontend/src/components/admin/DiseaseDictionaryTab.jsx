@@ -20,7 +20,7 @@ export default function DiseaseDictionaryTab({
         <div>
           <h2>Từ điển bệnh da liễu ({diseases.length} nhóm)</h2>
           <p className="card-subtitle">
-            Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng & danh mục chuẩn cho Bác sĩ
+            Thêm, sửa, xóa thông tin chi tiết các bệnh da liễu hiển thị cho Khách hàng và danh mục chuẩn cho Bác sĩ
           </p>
         </div>
         <button className="btn-primary-gradient" onClick={() => onOpenDiseaseModal()}>

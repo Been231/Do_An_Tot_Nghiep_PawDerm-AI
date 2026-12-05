@@ -285,7 +285,7 @@ export default function AdminPage({ currentUser }) {
             onClick={() => setAdminTab('dataset')}
           >
             <Database size={17} />
-            <span>Kho ảnh & huấn luyện AI</span>
+            <span>Kho ảnh và huấn luyện AI</span>
           </button>
           <button
             type="button"
@@ -293,7 +293,7 @@ export default function AdminPage({ currentUser }) {
             onClick={() => setAdminTab('payments')}
           >
             <CreditCard size={17} />
-            <span>Giao dịch & đối soát VietQR</span>
+            <span>Giao dịch và đối soát VietQR</span>
           </button>
         </nav>
 

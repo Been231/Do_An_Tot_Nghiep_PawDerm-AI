@@ -170,7 +170,7 @@ export default function HistoryTab({
       <div className="card-header flex-between flex-wrap gap-3 hst-tb-block-1">
         <div>
           <h2 className="hst-tb-text-1">
-            🏥 Lịch hẹn &amp; Kết quả khám
+            🏥 Lịch hẹn và kết quả khám
           </h2>
           <p className="card-subtitle hst-tb-block-2">
             Lịch khám tại Bệnh viện PawDerm, số thứ tự STT, thanh toán và kết quả bác sĩ gửi về sau khi khám xong
@@ -452,12 +452,12 @@ export default function HistoryTab({
                     >
                       <div className="hst-tb-flex-row-12">
                         <Stethoscope size={16} />
-                        <span>KẾT QUẢ KHÁM &amp; CHẨN ĐOÁN CỦA BÁC SĨ</span>
+                        <span>KẾT QUẢ KHÁM VÀ CHẨN ĐOÁN CỦA BÁC SĨ</span>
                         <button
                           type="button"
                           onClick={() => printHospitalMedicalSlip(apt)}
                           className="btn-export-pdf compact"
-                          title="In hoặc lưu PDF Phiếu kết quả khám & Chỉ định của Bác sĩ"
+                          title="In hoặc lưu PDF Phiếu kết quả khám và chỉ định của Bác sĩ"
                         >
                           <Printer size={13} />
                           <span>In phiếu kết quả khám</span>
@@ -485,7 +485,7 @@ export default function HistoryTab({
 
                       {apt.doctor_advice && (
                         <div className="hst-tb-card-box-8">
-                          <strong className="hst-tb-text-18">💡 Lời dặn &amp; Hướng dẫn điều trị:</strong>{' '}
+                          <strong className="hst-tb-text-18">💡 Lời dặn và hướng dẫn điều trị:</strong>{' '}
                           {apt.doctor_advice}
                         </div>
                       )}

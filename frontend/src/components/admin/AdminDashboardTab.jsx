@@ -108,7 +108,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
         <div className="card metric-box adm-db-block-2">
           <span className="metric-icon-bg bg-primary-soft"><ClipboardCheck size={20} color="#1D4ED8" /></span>
           <div className="metric-info">
-            <span className="metric-title">Ca đã khám & kê đơn</span>
+            <span className="metric-title">Ca đã khám và kê đơn</span>
             <strong className="metric-number adm-db-text-4">{completedAppointments}</strong>
             <span className="metric-sub adm-db-text-4">
               Bác sĩ hoàn tất bệnh án

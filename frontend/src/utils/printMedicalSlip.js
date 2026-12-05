@@ -100,7 +100,7 @@ function header(apt) {
     <div class="brand">
       <h2>${HOSPITAL_NAME}</h2>
       <p>Đ/c: ${esc(apt.hospital_address || DEFAULT_ADDRESS)}</p>
-      <p>Hotline: ${esc(apt.hospital_phone || DEFAULT_PHONE)} — Chuyên khoa Da liễu &amp; Ký sinh trùng</p>
+      <p>Hotline: ${esc(apt.hospital_phone || DEFAULT_PHONE)} — Chuyên khoa Da liễu và Ký sinh trùng</p>
     </div>
     <div class="motto">
       <h3>Cộng hòa xã hội chủ nghĩa Việt Nam</h3>
@@ -209,7 +209,7 @@ export function printHospitalMedicalSlip(apt) {
   ${patientBlock(apt, exam)}
 
   <div class="sec">
-    <div class="sec-t">II. Hỏi bệnh &amp; khám</div>
+    <div class="sec-t">II. Hỏi bệnh và khám</div>
     <div><strong>Lý do khám:</strong> ${esc(exam.reason || apt.notes || '—')}</div>
     <div class="grid3">
       <div><strong>Thời gian mắc:</strong> ${esc(exam.symptom_duration || '—')}</div>
@@ -221,7 +221,7 @@ export function printHospitalMedicalSlip(apt) {
   </div>
 
   <div class="sec">
-    <div class="sec-t">III. Hình ảnh &amp; sàng lọc AI</div>
+    <div class="sec-t">III. Hình ảnh và sàng lọc AI</div>
     ${apt.ai_disease_name ? `
       <div class="ai-row">
         ${apt.ai_image_url ? `<img src="${esc(apt.ai_image_url)}" alt="Ảnh tổn thương"/>` : ''}
@@ -244,7 +244,7 @@ export function printHospitalMedicalSlip(apt) {
   </div>
 
   <div class="sec">
-    <div class="sec-t">V. Điều trị &amp; lời dặn</div>
+    <div class="sec-t">V. Điều trị và lời dặn</div>
     ${prescriptionTable(exam, apt)}
     ${apt.doctor_advice ? `<div class="advice"><strong>Lời dặn của bác sĩ:</strong><br/>${nl2br(apt.doctor_advice)}</div>` : ''}
     ${followUp(exam)}

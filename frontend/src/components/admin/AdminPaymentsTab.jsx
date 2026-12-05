@@ -174,7 +174,7 @@ export default function AdminPaymentsTab() {
         <div>
           <h2 className="adm-pay-flex-row-1">
             <CreditCard size={20} className="adm-pay-text-1" />
-            <span>Quản lý giao dịch & doanh thu VietQR</span>
+            <span>Quản lý giao dịch và doanh thu VietQR</span>
           </h2>
           <p className="adm-pay-text-2">
             Admin xem lại toàn bộ lịch sử thanh toán, doanh thu viện, biên lai điện tử và kiểm soát trạng thái giao dịch theo thời gian thực.
@@ -406,9 +406,9 @@ export default function AdminPaymentsTab() {
             <table className="custom-table adm-pay-text-15">
               <thead>
                 <tr className="adm-pay-card-box-5">
-                  <th className="adm-pay-block-6">Mã lịch & STT</th>
+                  <th className="adm-pay-block-6">Mã lịch và STT</th>
                   <th className="adm-pay-block-6">Khách hàng</th>
-                  <th className="adm-pay-block-6">Thú cưng & dịch vụ</th>
+                  <th className="adm-pay-block-6">Thú cưng và dịch vụ</th>
                   <th className="adm-pay-block-6">Lịch hẹn</th>
                   <th className="adm-pay-block-6">Số tiền</th>
                   <th className="adm-pay-block-6">Trạng thái</th>
@@ -466,7 +466,7 @@ export default function AdminPaymentsTab() {
                       </div>
                       {(tx.status === 'completed' || tx.status === 'in_progress' || tx.payment_status === 'paid') && (
                         <div className="adm-pay-text-21" style={{ marginTop: '4px' }}>
-                          {tx.status === 'completed' ? 'Đã khám & kê đơn' : tx.status === 'in_progress' ? 'Bác sĩ đang khám' : 'Đang chờ gọi số'}
+                          {tx.status === 'completed' ? 'Đã khám và kê đơn' : tx.status === 'in_progress' ? 'Bác sĩ đang khám' : 'Đang chờ gọi số'}
                         </div>
                       )}
                     </td>
@@ -489,7 +489,7 @@ export default function AdminPaymentsTab() {
                             disabled={actionLoading === tx.appointment_id}
                             className="btn-admin-confirm"
                             title={tx.status === 'cancelled'
-                              ? 'Xác nhận thủ công & mở lại lịch (nếu ca còn chỗ)'
+                              ? 'Xác nhận thủ công và mở lại lịch (nếu ca còn chỗ)'
                               : 'Xác nhận thủ công khi SePay không tự ghi nhận được'}
                           >
                             <Check size={12} />

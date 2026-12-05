@@ -355,7 +355,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
           onClick={() => setActiveSubTab('history')}
         >
           <ClipboardList size={16} />
-          <span>Lịch hẹn & Kết quả khám</span>
+          <span>Lịch hẹn và kết quả khám</span>
           {unseenResults > 0 && activeSubTab !== 'history' && (
             <span className="sub-tab-badge" title={`${unseenResults} kết quả khám mới`}>{unseenResults}</span>
           )}
@@ -456,7 +456,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       {activeSubTab === 'history' && (
         !currentUser ? (
           <GuestPromptCard
-            title="Lịch hẹn & kết quả khám"
+            title="Lịch hẹn và kết quả khám"
             desc="Đăng nhập để theo dõi lịch khám tại viện, số thứ tự, kết quả chẩn đoán và đơn thuốc bác sĩ gửi về sau khi khám."
             onRequireAuth={onRequireAuth}
           />

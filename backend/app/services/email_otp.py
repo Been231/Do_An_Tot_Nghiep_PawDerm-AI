@@ -277,7 +277,7 @@ def send_custom_email(
     html_content: str,
     plain_content: str = ""
 ) -> Dict[str, Any]:
-    """Gửi email tùy biến (HTML & Plain text) qua SMTP Google tới bất kỳ địa chỉ email nào."""
+    """Gửi email tùy biến (HTML và plain text) qua SMTP Google tới bất kỳ địa chỉ email nào."""
     to_email = normalize_email(to_email)
     if not is_valid_email(to_email):
         return {"success": False, "error": f"Địa chỉ email '{to_email}' không hợp lệ!"}
@@ -333,11 +333,11 @@ def send_doctor_welcome_email(
     doctor_name: str,
     username: str,
     password: str = "",
-    specialty: str = "Da liễu & Ký sinh trùng thú y",
+    specialty: str = "Da liễu và Ký sinh trùng thú y",
     clinic_name: str = "Bệnh viện Thú Y PawDerm Đà Nẵng",
     login_url: str = ""
 ) -> Dict[str, Any]:
-    """Gửi thư chào mừng & thông tin tài khoản khi Quản trị viên cấp quyền cho Bác sĩ."""
+    """Gửi thư chào mừng và thông tin tài khoản khi Quản trị viên cấp quyền cho Bác sĩ."""
     login_url = (login_url or os.getenv("FRONTEND_URL") or "https://do-an-tot-nghiep-paw-derm-ai.vercel.app").strip()
     subject = f"🩺 [PawDerm AI] Thông báo cấp tài khoản Bác sĩ Thú Y: {doctor_name}"
     
@@ -345,7 +345,7 @@ def send_doctor_welcome_email(
       <div style="background:#fff;border-radius:10px;padding:14px 18px;margin:16px 0;border-left:4px solid #ea580c;box-shadow:0 1px 3px rgba(0,0,0,0.05)">
         <p style="margin:6px 0"><strong>Tên đăng nhập:</strong> <code style="color:#ea580c;font-size:15px;background:#fef3c7;padding:2px 8px;border-radius:4px">@{username}</code></p>
         <p style="margin:6px 0"><strong>Mật khẩu khởi tạo:</strong> <code style="background:#f1f5f9;padding:2px 8px;border-radius:4px;font-size:15px;font-weight:bold">{password if password else '(Giữ nguyên mật khẩu hiện tại)'}</code></p>
-        <p style="margin:6px 0"><strong>Chuyên khoa:</strong> {specialty or 'Da liễu & Ký sinh trùng thú y'}</p>
+        <p style="margin:6px 0"><strong>Chuyên khoa:</strong> {specialty or 'Da liễu và Ký sinh trùng thú y'}</p>
         <p style="margin:6px 0"><strong>Đơn vị công tác:</strong> {clinic_name or 'Bệnh viện Thú Y PawDerm Đà Nẵng'}</p>
       </div>
     """
@@ -355,7 +355,7 @@ def send_doctor_welcome_email(
                 border-radius:16px;background:#f8fafc;border:1px solid #e2e8f0;color:#1e293b">
       <div style="text-align:center;margin-bottom:20px">
         <h2 style="color:#ea580c;margin:0">🐾 PAWDERM AI CLINICAL PORTAL</h2>
-        <p style="color:#64748b;font-size:14px;margin:4px 0">Hệ Thống Chẩn Đoán & Quản Lý Bệnh Ngoài Da Thú Cưng</p>
+        <p style="color:#64748b;font-size:14px;margin:4px 0">Hệ Thống Chẩn Đoán và Quản Lý Bệnh Ngoài Da Thú Cưng</p>
       </div>
       
       <p>Kính gửi <strong>{doctor_name}</strong>,</p>

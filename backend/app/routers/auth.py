@@ -20,7 +20,7 @@ MIN_PASSWORD_LENGTH = 6
 
 @router.post("/login")
 def login(payload: Dict[str, Any] = Body(...)):
-    """Đăng nhập tài khoản bằng Tên đăng nhập hoặc Gmail & cấp phát JWT Access Token."""
+    """Đăng nhập tài khoản bằng Tên đăng nhập hoặc Gmail và cấp phát JWT Access Token."""
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
     if not username or not password:
@@ -72,7 +72,7 @@ def get_active_doctors():
             "id": u.get("id"),
             "username": u.get("username"),
             "full_name": u.get("full_name") or u.get("username"),
-            "specialty": u.get("specialty") or "Chuyên khoa Da liễu & Ký sinh trùng thú y",
+            "specialty": u.get("specialty") or "Chuyên khoa Da liễu và Ký sinh trùng thú y",
             "clinic_name": u.get("clinic_name") or "Bệnh viện Thú Y PawDerm Đà Nẵng",
             "phone": u.get("phone") or ""
         }
