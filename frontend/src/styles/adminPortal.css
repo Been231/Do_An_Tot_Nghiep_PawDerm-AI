@@ -1289,3 +1289,10 @@
 .adm-confirm-reasons label { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--border-subtle); border-radius: 8px; cursor: pointer; font-size: 13.5px; }
 .adm-confirm-reasons label.on { border-color: var(--primary-teal); background: var(--primary-teal-light); }
 .adm-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+/* Bảng tài khoản: cột thao tác căn trái, nút xếp cố định để thẳng hàng giữa các dòng */
+.admin-saas-main table.user-table th:last-child,
+.admin-saas-main table.user-table td:last-child { text-align: left; }
+.admin-saas-main .user-table .table-actions.user-actions { justify-content: flex-start !important; }
+.admin-saas-main .user-table .user-actions .btn-lock,
+.admin-saas-main .user-table .user-actions .btn-unlock { min-width: 86px; }

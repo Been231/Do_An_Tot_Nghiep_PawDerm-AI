@@ -3676,3 +3676,15 @@
 /* ===== Lịch sử quét AI ===== */
 .ai-hs-disclaimer { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: var(--info-light); border: 1px solid var(--info-border); color: var(--text-body); font-size: 13px; line-height: 1.5; }
 .ai-hs-disclaimer svg { flex-shrink: 0; margin-top: 2px; color: var(--info); }
+
+/* Nhãn trạng thái dạng viên thuốc, không xuống dòng (trước đây chỉ có màu nền nên bị vỡ thành nhiều khúc) */
+.badge-success, .badge-warning, .badge-danger, .badge-pending {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-full, 999px);
+  font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+}
+.badge-role { white-space: nowrap; }
+
+/* Thẻ thống kê bấm được (Tổng quan quản trị) */
+.metric-box.metric-link { cursor: pointer; transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.metric-box.metric-link:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+.metric-box.metric-link:focus-visible { outline: 2px solid var(--primary-teal); outline-offset: 2px; }

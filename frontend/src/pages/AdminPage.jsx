@@ -60,6 +60,18 @@ export default function AdminPage({ currentUser }) {
   // State Quản lý Dataset Retrain
   const [dataset, setDataset] = useState([]);
   const [onlyCorrected, setOnlyCorrected] = useState(false);
+  // Bộ lọc ban đầu của tab Giao dịch khi mở từ thẻ thống kê
+  const [paymentsFilter, setPaymentsFilter] = useState('all');
+
+  const navigateFromDashboard = (tab, filter) => {
+    if (tab === 'users') setUserRoleFilter(filter || 'all');
+    if (tab === 'dataset') {
+      setOnlyCorrected(filter === 'corrected');
+      loadDataset(filter === 'corrected');
+    }
+    if (tab === 'payments') setPaymentsFilter(filter || 'all');
+    setAdminTab(tab);
+  };
   const [loadingDataset, setLoadingDataset] = useState(false);
 
   useEffect(() => {
@@ -290,7 +302,7 @@ export default function AdminPage({ currentUser }) {
           <button
             type="button"
             className={`admin-nav-item ${adminTab === 'payments' ? 'active' : ''}`}
-            onClick={() => setAdminTab('payments')}
+            onClick={() => { setPaymentsFilter('all'); setAdminTab('payments'); }}
           >
             <CreditCard size={17} />
             <span>Giao dịch và đối soát VietQR</span>
@@ -311,6 +323,7 @@ export default function AdminPage({ currentUser }) {
             metrics={metrics}
             onRefresh={loadDashboard}
             loading={loadingMetrics}
+            onNavigate={navigateFromDashboard}
           />
         )}
 
@@ -350,7 +363,7 @@ export default function AdminPage({ currentUser }) {
 
         {/* TAB 5: GIAO DỊCH & DOANH THU VIETQR */}
         {adminTab === 'payments' && (
-          <AdminPaymentsTab />
+          <AdminPaymentsTab initialStatus={paymentsFilter} />
         )}
       </div>
 
