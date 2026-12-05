@@ -1040,6 +1040,7 @@
 
 /* Nút hủy lịch hẹn (đỏ nhẹ) trong modal QR & thẻ phiếu STT */
 :root body .qr-md-btn-cancel {
+  justify-content: center;
   color: #dc2626;
   border-color: #fecaca;
   background: #fff;
