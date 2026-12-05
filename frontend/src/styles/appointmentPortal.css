@@ -1588,3 +1588,26 @@
   color: #2D3142;
   pointer-events: none;
 }
+
+/* Gợi ý gói khám đang chọn (dưới ô chọn dịch vụ) */
+:root body .apt-bk-svc-hint {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--primary-teal-light);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-main);
+}
+:root body .apt-bk-svc-hint strong {
+  color: var(--primary-teal-dark);
+}
+:root body .apt-bk-svc-hint span {
+  display: block;
+  color: var(--text-muted);
+}
+
+/* Nhãn "Đã thanh toán" bấm được để mở biên lai */
+:root body .hst-paid-btn { cursor: pointer; font-family: inherit; }
+:root body .hst-paid-btn:hover { background: #d1fae5; }
+:root body .qr-md-receipt-btn { margin-bottom: 8px; }

@@ -11,7 +11,7 @@ import os
 import re
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Query, Body, Depends, Header
-from app.services.appointment_service import AppointmentService, VALID_STATUSES
+from app.services.appointment_service import AppointmentService, VALID_STATUSES, MANUAL_PAYMENT_REASONS
 from app.core.security import require_roles, get_current_user, resolve_user_id
 
 router = APIRouter(prefix="/api/appointments", tags=["Appointments"])
@@ -123,27 +123,38 @@ def sepay_payment_webhook(
 
     data = AppointmentService._load_data()
     matched = None
+    found_id, reason = "", "Nội dung chuyển khoản không chứa mã lịch hẹn PAWDERM hợp lệ"
     for item in reversed(data):
-        if item.get("payment_status") == "paid" or item.get("status") == "cancelled":
-            continue
         apt_id = str(item.get("id") or "")
         norm_id = re.sub(r"[^A-Z0-9]", "", apt_id.upper())
-        if norm_id and norm_id in content_ids:
-            # Chế độ test: chỉ cần chuyển đúng số tiền ghi trên QR (PAYMENT_TEST_AMOUNT)
-            expected_amt = AppointmentService.qr_amount(
-                int(float(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE))
-            )
-            if amount >= expected_amt or (allow_demo_amt and amount >= 2000):
-                matched = item
-                break
+        if not norm_id or norm_id not in content_ids:
+            continue
+        found_id = apt_id
+        if item.get("payment_status") == "paid":
+            reason = f"Lịch #{apt_id} đã được thanh toán trước đó (có thể khách chuyển 2 lần)"
+            continue
+        # Chế độ test: chỉ cần chuyển đúng số tiền ghi trên QR (PAYMENT_TEST_AMOUNT)
+        expected_amt = AppointmentService.qr_amount(
+            int(float(item.get("payment_amount") or AppointmentService.DEFAULT_SERVICE_PRICE))
+        )
+        if amount >= expected_amt or (allow_demo_amt and amount >= 2000):
+            matched = item
+            break
+        reason = f"Chuyển thiếu tiền cho lịch #{apt_id}: nhận {amount:,}đ / cần {expected_amt:,}đ"
 
     if not matched:
-        return {"success": True, "matched": False, "message": "Không tìm thấy lịch hẹn khớp nội dung hoặc số tiền."}
+        AppointmentService.record_unmatched_payment(payload, reason, found_id)
+        return {"success": True, "matched": False, "message": f"Chưa ghép được giao dịch: {reason}. Đã chuyển cho admin xử lý."}
 
-    updated = AppointmentService.confirm_payment(
-        matched["id"],
-        method=f"VietQR Tự động (SePay {gateway})"
-    )
+    try:
+        # Lịch đã hết hạn QR mà tiền về muộn -> mở lại lịch nếu ca còn chỗ
+        updated = AppointmentService.confirm_payment(
+            matched["id"],
+            method=f"VietQR Tự động (SePay {gateway})"
+        )
+    except ValueError as ve:
+        AppointmentService.record_unmatched_payment(payload, f"Tiền về muộn cho lịch #{matched['id']}: {ve}", matched["id"])
+        return {"success": True, "matched": False, "message": str(ve)}
     return {
         "success": True,
         "matched": True,
@@ -162,11 +173,43 @@ def get_admin_transactions():
 
 @router.delete("/admin/transactions/{appointment_id}", dependencies=[Depends(require_roles("admin"))])
 def delete_admin_transaction(appointment_id: str):
-    """Quản trị viên xóa một bản ghi giao dịch / lịch hẹn VietQR."""
-    deleted = AppointmentService.delete_appointment(appointment_id)
+    """Quản trị viên xóa một lịch hẹn CHƯA thanh toán / hết hạn QR (lịch đã thu tiền không được xóa)."""
+    try:
+        deleted = AppointmentService.delete_appointment(appointment_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     if not deleted:
         raise HTTPException(status_code=404, detail="Không tìm thấy giao dịch lịch hẹn để xóa!")
     return {"success": True, "message": f"Đã xóa giao dịch lịch hẹn #{appointment_id} thành công."}
+
+
+@router.get("/admin/unmatched-payments", dependencies=[Depends(require_roles("admin"))])
+def get_unmatched_payments():
+    """Các khoản chuyển khoản SePay chưa ghép được vào lịch hẹn nào (sai nội dung, thiếu tiền, về muộn...)."""
+    items = AppointmentService.list_unmatched_payments()
+    return {"success": True, "payments": items, "open_count": sum(1 for x in items if x.get("status") == "unmatched")}
+
+
+@router.post("/admin/unmatched-payments/{payment_id}/assign", dependencies=[Depends(require_roles("admin"))])
+def assign_unmatched_payment(payment_id: str, payload: Dict[str, Any] = Body(...)):
+    """Admin gán khoản chuyển chưa khớp vào đúng lịch hẹn (sau khi đối chiếu) -> xác nhận thanh toán lịch đó."""
+    appointment_id = str(payload.get("appointment_id") or "").strip()
+    if not appointment_id:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn lịch hẹn cần gán khoản chuyển khoản!")
+    try:
+        updated = AppointmentService.assign_unmatched_payment(payment_id, appointment_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    return {"success": True, "appointment": updated,
+            "message": f"Đã gán khoản chuyển khoản cho lịch #{appointment_id} ({updated.get('queue_code')})."}
+
+
+@router.post("/admin/unmatched-payments/{payment_id}/ignore", dependencies=[Depends(require_roles("admin"))])
+def ignore_unmatched_payment(payment_id: str):
+    """Bỏ qua khoản tiền vào không liên quan đến lịch khám."""
+    if not AppointmentService.ignore_unmatched_payment(payment_id):
+        raise HTTPException(status_code=404, detail="Không tìm thấy khoản chuyển khoản này!")
+    return {"success": True}
 
 
 @router.get("/slot-availability")
@@ -262,11 +305,21 @@ def simulate_payment(appointment_id: str):
     }
 
 
-@router.post("/{appointment_id}/confirm-payment", dependencies=[Depends(require_roles("admin", "doctor"))])
+@router.post("/{appointment_id}/confirm-payment", dependencies=[Depends(require_roles("admin"))])
 def confirm_payment(appointment_id: str, payload: Dict[str, Any] = Body(default={})):
-    """Xác nhận thanh toán tự động (Webhook từ ngân hàng hoặc xác nhận từ Admin)."""
-    method = payload.get("payment_method", "VietQR Online")
-    updated = AppointmentService.confirm_payment(appointment_id, method=method)
+    """
+    Admin xác nhận thanh toán THỦ CÔNG (ngoại lệ khi SePay không tự ghép được).
+    Bắt buộc chọn lý do: cash | wrong_memo | not_received (+ ghi chú tùy chọn).
+    """
+    reason_key = str(payload.get("reason") or "").strip()
+    if reason_key not in MANUAL_PAYMENT_REASONS:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn lý do xác nhận thanh toán thủ công!")
+    note = str(payload.get("note") or "").strip()[:120]
+    method = f"Xác nhận thủ công: {MANUAL_PAYMENT_REASONS[reason_key]}" + (f" – {note}" if note else "")
+    try:
+        updated = AppointmentService.confirm_payment(appointment_id, method=method)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     if not updated:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")
     return {

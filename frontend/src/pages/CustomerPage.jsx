@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Home, Sparkles, Heart, Clock, CalendarCheck, LogIn, UserPlus } from 'lucide-react';
+import { Home, Sparkles, Heart, CalendarCheck, LogIn, UserPlus, ClipboardList, ScanSearch } from 'lucide-react';
 import { petService } from '../services/petService';
 import { diagnosisService } from '../services/diagnosisService';
+import { appointmentService } from '../services/appointmentService';
 
 import HomeTab from '../components/customer/HomeTab';
 import DiagnosisTab from '../components/customer/DiagnosisTab';
 import BookingTab from '../components/customer/BookingTab';
 import PetsTab from '../components/customer/PetsTab';
-import HistoryTab from '../components/customer/HistoryTab';
+import HistoryTab, { readSeenResults, hasExamResult } from '../components/customer/HistoryTab';
+import AiHistoryTab from '../components/customer/AiHistoryTab';
 import AddPetModal from '../components/customer/AddPetModal';
 
 function GuestPromptCard({ title, desc, onRequireAuth }) {
@@ -34,13 +36,14 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
     diagnose: '/diagnose',
     appointments: '/booking',
     pets: '/pets',
-    history: '/history'
+    history: '/history',
+    'ai-history': '/ai-history'
   };
   const [activeSubTab, setActiveSubTab] = useState(() => {
     const p = window.location.pathname.replace(/\/+$/, '');
     const found = Object.entries(CUSTOMER_TAB_URLS).find(([, url]) => url === p);
     return found ? found[0] : 'home';
-  }); // 'home' | 'diagnose' | 'appointments' | 'pets' | 'history'
+  }); // 'home' | 'diagnose' | 'appointments' | 'pets' | 'history' | 'ai-history'
 
   useEffect(() => {
     const targetUrl = CUSTOMER_TAB_URLS[activeSubTab] || '/home';
@@ -77,7 +80,26 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
 
   // Dữ liệu đặt lịch chuyển tiếp từ kết quả chẩn đoán AI
   const [bookingInitialData, setBookingInitialData] = useState(null);
-  const [historyInitialView, setHistoryInitialView] = useState('appointments');
+  // Phiếu khám cần cuộn tới khi mở từ Lịch sử quét AI
+  const [focusAppointmentId, setFocusAppointmentId] = useState(null);
+  // Số kết quả khám bác sĩ đã gửi về mà khách chưa xem (nhãn trên thanh menu)
+  const [unseenResults, setUnseenResults] = useState(0);
+  const refreshUnseenResults = async () => {
+    if (!currentUser?.id) {
+      setUnseenResults(0);
+      return;
+    }
+    try {
+      const apts = await appointmentService.getMyAppointments(currentUser.id);
+      const seen = readSeenResults(currentUser.id);
+      setUnseenResults((apts || []).filter(a => hasExamResult(a) && !seen.has(a.id)).length);
+    } catch {
+      /* bỏ qua: chỉ là nhãn gợi ý */
+    }
+  };
+  useEffect(() => {
+    if (activeSubTab !== 'history') refreshUnseenResults();
+  }, [currentUser, activeSubTab]);
 
   const handleBookFromDiagnosis = (data) => {
     setBookingInitialData(data);
@@ -332,8 +354,18 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
           className={`sub-tab-btn ${activeSubTab === 'history' ? 'active' : ''}`}
           onClick={() => setActiveSubTab('history')}
         >
-          <Clock size={16} />
-          <span>Lịch sử khám & AI</span>
+          <ClipboardList size={16} />
+          <span>Lịch hẹn & Kết quả khám</span>
+          {unseenResults > 0 && activeSubTab !== 'history' && (
+            <span className="sub-tab-badge" title={`${unseenResults} kết quả khám mới`}>{unseenResults}</span>
+          )}
+        </button>
+        <button 
+          className={`sub-tab-btn ${activeSubTab === 'ai-history' ? 'active' : ''}`}
+          onClick={() => setActiveSubTab('ai-history')}
+        >
+          <ScanSearch size={16} />
+          <span>Lịch sử quét AI</span>
         </button>
       </div>
 
@@ -393,10 +425,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
             onRequireAuth={onRequireAuth}
             recentDiagnosis={diagnosisResult}
             historyRecords={historyRecords}
-            onGoToHistory={(mode) => {
-              setHistoryInitialView(mode || 'appointments');
-              setActiveSubTab('history');
-            }}
+            onGoToHistory={(mode) => setActiveSubTab(mode === 'ai' ? 'ai-history' : 'history')}
           />
         )
       )}
@@ -423,22 +452,44 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
         )
       )}
 
-      {/* TAB 4: LỊCH SỬ CHẨN ĐOÁN */}
+      {/* TAB 4: LỊCH HẸN & KẾT QUẢ KHÁM */}
       {activeSubTab === 'history' && (
         !currentUser ? (
           <GuestPromptCard
-            title="Lịch sử khám & chẩn đoán AI"
-            desc="Đăng nhập để xem lại toàn bộ các lần quét bệnh bằng AI, kết quả thẩm định và đơn thuốc hướng dẫn từ bác sĩ thú y."
+            title="Lịch hẹn & kết quả khám"
+            desc="Đăng nhập để theo dõi lịch khám tại viện, số thứ tự, kết quả chẩn đoán và đơn thuốc bác sĩ gửi về sau khi khám."
             onRequireAuth={onRequireAuth}
           />
         ) : (
           <HistoryTab
             currentUser={currentUser}
-            historyRecords={historyRecords}
-            loadHistory={loadHistory}
-            initialView={historyInitialView}
             onGoToBooking={() => setActiveSubTab('appointments')}
             onBookFollowUp={handleBookFromDiagnosis}
+            focusAppointmentId={focusAppointmentId}
+            onFocusHandled={() => setFocusAppointmentId(null)}
+            onResultsSeen={() => setUnseenResults(0)}
+          />
+        )
+      )}
+
+      {/* TAB 5: LỊCH SỬ QUÉT AI */}
+      {activeSubTab === 'ai-history' && (
+        !currentUser ? (
+          <GuestPromptCard
+            title="Lịch sử quét AI"
+            desc="Đăng nhập để xem lại các lần chụp ảnh da, so sánh diễn tiến của từng bé và đặt lịch khám từ kết quả AI."
+            onRequireAuth={onRequireAuth}
+          />
+        ) : (
+          <AiHistoryTab
+            currentUser={currentUser}
+            historyRecords={historyRecords}
+            loadHistory={loadHistory}
+            onBookFromRecord={handleBookFromDiagnosis}
+            onViewExamResult={(aptId) => {
+              setFocusAppointmentId(aptId);
+              setActiveSubTab('history');
+            }}
           />
         )
       )}

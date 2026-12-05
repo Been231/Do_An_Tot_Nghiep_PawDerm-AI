@@ -7,6 +7,7 @@ import { formatDateVN } from './formatDate';
  *  - printHospitalMedicalSlip(apt): phiếu kết quả khám đầy đủ
  *      (hành chính, hỏi bệnh, khám lâm sàng, hình ảnh AI, xét nghiệm, chẩn đoán, điều trị, tái khám)
  *  - printPrescription(apt): đơn thuốc riêng để giao cho chủ nuôi / quầy thuốc
+ *  - printPaymentReceipt(apt): biên lai thu viện phí (khách hàng & quản trị viên dùng chung)
  */
 
 const HOSPITAL_NAME = 'BỆNH VIỆN THÚ Y PAWDERM ĐÀ NẴNG';
@@ -58,6 +59,16 @@ const BASE_CSS = `
   .sec { border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 13px; margin-bottom: 10px; page-break-inside: avoid; }
   .sec-t { font-family: Arial, sans-serif; font-size: 12.5px; font-weight: 700; color: #0f766e; text-transform: uppercase; border-bottom: 1px dashed #cbd5e1; padding-bottom: 3px; margin-bottom: 6px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; }
+  .page.receipt { width: 148mm; min-height: 0; padding: 10mm 11mm; }
+  .page.receipt .head { flex-direction: column; align-items: center; text-align: center; gap: 6px; }
+  .rc-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 13.5px; }
+  .rc-table td { padding: 5px 6px; border-bottom: 1px dotted #cbd5e1; vertical-align: top; }
+  .rc-table td:first-child { width: 38%; color: #374151; }
+  .rc-total { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding: 10px 12px; border: 2px solid #0f766e; border-radius: 6px; font-size: 15px; }
+  .rc-total strong { font-size: 19px; color: #0f766e; }
+  .rc-status { margin: 10px auto 0; width: fit-content; padding: 4px 14px; border-radius: 4px; font-family: Arial, sans-serif; font-weight: 700; font-size: 12.5px; }
+  .rc-status.ok { color: #047857; border: 2px solid #047857; }
+  .rc-status.wait { color: #b45309; border: 2px solid #b45309; }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; }
   .muted { color: #6b7280; }
   .warn { color: #b91c1c; font-weight: 700; }
@@ -154,7 +165,7 @@ function followUp(exam) {
   return `<div style="margin-top:6px"><strong>Hẹn tái khám:</strong> ${esc(formatDateVN(exam.follow_up_date))}${exam.follow_up_note ? ` — ${esc(exam.follow_up_note)}` : ''}</div>`;
 }
 
-function openPrintWindow(title, body) {
+function openPrintWindow(title, body, pageClass = '') {
   const win = window.open('', '_blank', 'width=900,height=960');
   if (!win) {
     alert('Vui lòng cho phép trình duyệt mở cửa sổ Pop-up để in phiếu!');
@@ -167,7 +178,7 @@ function openPrintWindow(title, body) {
       <button class="ghost" onclick="window.close()">Đóng</button>
       <button onclick="window.print()">🖨️ In / Lưu PDF</button>
     </div>
-    <div class="page">${body}</div>
+    <div class="page ${pageClass}">${body}</div>
   </body></html>`);
   win.document.close();
 }
@@ -276,3 +287,52 @@ export function printPrescription(apt) {
 
   openPrintWindow(`Đơn thuốc #${apt.id || ''}`, body);
 }
+
+const BANK_NAMES = { OCB: 'Ngân hàng TMCP Phương Đông (OCB)', MB: 'Ngân hàng TMCP Quân đội (MB)' };
+const money = (n) => `${Number(n || 0).toLocaleString('vi-VN')} VNĐ`;
+
+/**
+ * Biên lai thu viện phí khám bệnh (khổ A5).
+ * Nhận cả lịch hẹn của khách (id, bank_info...) lẫn giao dịch ở trang quản trị (appointment_id...).
+ */
+export function printPaymentReceipt(apt) {
+  if (!apt) return;
+  const id = apt.id || apt.appointment_id || '';
+  const paid = apt.payment_status === 'paid';
+  const bank = apt.bank_info || {};
+  const method = apt.payment_method || 'VietQR Online';
+  const row = (label, value) => `<tr><td>${label}</td><td>${value}</td></tr>`;
+  const body = `
+  ${header(apt)}
+  <div class="title">
+    <h1>Biên lai thu viện phí</h1>
+    <div class="meta">
+      <span>SỐ BIÊN LAI: BL-${esc(id.replace(/^APT-/, ''))}</span>
+      <span class="stt">${esc(apt.queue_code || 'STT')}</span>
+    </div>
+  </div>
+  <table class="rc-table">
+    ${row('Mã lịch hẹn', `<strong>#${esc(id)}</strong>`)}
+    ${row('Chủ nuôi', `${esc(apt.owner_name || 'Khách hàng')}${apt.phone ? ` — ${esc(apt.phone)}` : ''}`)}
+    ${row('Thú cưng', `${esc(apt.pet_name || '—')}${apt.pet_species ? ` (${esc(apt.pet_species)})` : ''}`)}
+    ${row('Dịch vụ', esc(apt.service_title || 'Khám chuyên khoa Da liễu'))}
+    ${row('Lịch khám', `${esc(apt.appointment_time || '')} · ${esc(formatDateVN(apt.appointment_date))}`)}
+    ${apt.doctor_name ? row('Bác sĩ phụ trách', esc(apt.doctor_name)) : ''}
+    ${row('Hình thức thanh toán', esc(method))}
+    ${row('Nội dung chuyển khoản', esc(apt.payment_memo || `PAWDERM ${id}`))}
+    ${bank.account_no ? row('Tài khoản nhận', `${esc(BANK_NAMES[bank.bank_id] || bank.bank_id || '')} — ${esc(bank.account_no)} (${esc(bank.account_name || '')})`) : ''}
+    ${row('Thời điểm thanh toán', paid ? esc(fmtDateTime(apt.paid_at) || '—') : '—')}
+  </table>
+  <div class="rc-total">
+    <span>Số tiền ${paid ? 'đã thu' : 'cần thanh toán'}</span>
+    <strong>${money(apt.payment_amount)}</strong>
+  </div>
+  <div class="rc-status ${paid ? 'ok' : 'wait'}">${paid ? '✓ ĐÃ THANH TOÁN' : '⏳ CHƯA THANH TOÁN'}</div>
+  <div class="muted" style="margin-top:10px;font-size:11.5px;text-align:center">
+    Biên lai điện tử do hệ thống PawDerm AI tự động lập. Vui lòng xuất trình mã lịch hẹn / số thứ tự tại quầy tiếp đón.
+    In lúc ${esc(fmtDateTime(new Date().toISOString()))}.
+  </div>`;
+
+  openPrintWindow(`Biên lai #${id}`, body, 'receipt');
+}
+
