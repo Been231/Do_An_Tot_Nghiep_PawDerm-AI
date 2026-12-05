@@ -271,7 +271,7 @@ export default function UserManagementTab({
 
       {/* BẢNG DANH SÁCH NGƯỜI DÙNG */}
       <div className="table-wrapper mt-2">
-        <table className="custom-table">
+        <table className="custom-table user-table">
           <thead>
             <tr>
               <th>Tài khoản</th>
@@ -323,27 +323,8 @@ export default function UserManagementTab({
                   )}
                 </td>
                 <td>
-                  <div className="table-actions">
-                    {u.role === 'doctor' && u.status === 'pending_approval' && (
-                      <button 
-                        className="btn-sm btn-approve-doc"
-                        onClick={() => handleApproveDoctor(u)}
-                      >
-                        <CheckCircle size={14} /> Duyệt
-                      </button>
-                    )}
-
-                    {u.role === 'doctor' && (
-                      <button
-                        type="button"
-                        className="btn-sm btn-email-doc"
-                        onClick={() => openEmailModal(u)}
-                        title={`Gửi email trực tiếp cho BS. ${u.full_name || u.username}`}
-                      >
-                        <Mail size={13} /> Gửi email
-                      </button>
-                    )}
-
+                  {/* Thứ tự cố định: Sửa -> Khóa/Mở khóa -> nút riêng của bác sĩ, để các cột nút thẳng hàng giữa các dòng */}
+                  <div className="table-actions user-actions">
                     <button
                       type="button"
                       className="btn-sm adm-usr-flex-row-3"
@@ -364,6 +345,26 @@ export default function UserManagementTab({
                         ) : (
                           <><Lock size={14} /> Khóa TK</>
                         )}
+                      </button>
+                    )}
+
+                    {u.role === 'doctor' && (
+                      <button
+                        type="button"
+                        className="btn-sm btn-email-doc"
+                        onClick={() => openEmailModal(u)}
+                        title={`Gửi email trực tiếp cho BS. ${u.full_name || u.username}`}
+                      >
+                        <Mail size={13} /> Email
+                      </button>
+                    )}
+
+                    {u.role === 'doctor' && u.status === 'pending_approval' && (
+                      <button 
+                        className="btn-sm btn-approve-doc"
+                        onClick={() => handleApproveDoctor(u)}
+                      >
+                        <CheckCircle size={14} /> Duyệt
                       </button>
                     )}
                   </div>

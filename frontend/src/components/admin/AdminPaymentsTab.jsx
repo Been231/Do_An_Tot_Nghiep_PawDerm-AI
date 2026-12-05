@@ -9,10 +9,10 @@ import '../../styles/adminPortal.css';
 import { formatDateVN } from '../../utils/formatDate';
 import { printPaymentReceipt } from '../../utils/printMedicalSlip';
 
-export default function AdminPaymentsTab() {
+export default function AdminPaymentsTab({ initialStatus = 'all' }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'paid' | 'pending_payment' | 'expired'
+  const [statusFilter, setStatusFilter] = useState(initialStatus); // 'all' | 'paid' | 'pending_payment' | 'expired' | 'examined'
   const [dateFilter, setDateFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoading, setActionLoading] = useState(null);
@@ -146,7 +146,9 @@ export default function AdminPaymentsTab() {
 
   const filteredTransactions = transactions.filter((tx) => {
     // 1. Lọc theo trạng thái
-    if (statusFilter !== 'all' && tx.payment_status !== statusFilter) {
+    if (statusFilter === 'examined') {
+      if (!(tx.status === 'completed' || tx.status === 'confirmed')) return false;
+    } else if (statusFilter !== 'all' && tx.payment_status !== statusFilter) {
       return false;
     }
     // 2. Lọc theo ngày khám
@@ -302,6 +304,13 @@ export default function AdminPaymentsTab() {
             onClick={() => setStatusFilter('expired')}
           >
             Hết hạn QR ({transactions.filter(t => t.payment_status === 'expired').length})
+          </button>
+          <button
+            type="button"
+            className={`btn-filter-pill ${statusFilter === 'examined' ? 'active' : ''}`}
+            onClick={() => setStatusFilter('examined')}
+          >
+            Đã khám ({transactions.filter(t => t.status === 'completed' || t.status === 'confirmed').length})
           </button>
         </div>
 

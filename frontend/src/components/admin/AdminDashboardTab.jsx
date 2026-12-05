@@ -2,7 +2,15 @@ import React from 'react';
 import { RefreshCw, Users, ScanSearch, Stethoscope, Target, CalendarCheck, ClipboardCheck, Wallet } from 'lucide-react';
 import '../../styles/adminPortal.css';
 
-export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
+export default function AdminDashboardTab({ metrics, onRefresh, loading, onNavigate }) {
+  // Thẻ thống kê bấm được: mở đúng tab quản trị kèm bộ lọc tương ứng
+  const link = (tab, filter, hint) => (onNavigate ? {
+    role: 'button',
+    tabIndex: 0,
+    title: hint,
+    onClick: () => onNavigate(tab, filter),
+    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNavigate(tab, filter); } }
+  } : {});
   const totalUsers = metrics?.total_users ?? 0;
   const totalCustomers = metrics?.total_customers ?? 0;
   const totalDoctors = metrics?.total_doctors ?? 0;
@@ -47,7 +55,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
 
       {/* HÀNG 1: CHỈ SỐ CỐT LÕI AI & NGƯỜI DÙNG */}
       <div className="dashboard-metric-grid mb-3">
-        <div className="card metric-box">
+        <div className="card metric-box metric-link" {...link('users', 'all', 'Xem danh sách tài khoản')}>
           <span className="metric-icon-bg bg-primary-soft"><Users size={20} color="#1D4ED8" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng tài khoản</span>
@@ -58,7 +66,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
           </div>
         </div>
 
-        <div className="card metric-box">
+        <div className="card metric-box metric-link" {...link('dataset', 'all', 'Xem kho ảnh chẩn đoán AI')}>
           <span className="metric-icon-bg bg-orange-soft"><ScanSearch size={20} color="#C2410C" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng ca chẩn đoán AI</span>
@@ -69,7 +77,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
           </div>
         </div>
 
-        <div className="card metric-box">
+        <div className="card metric-box metric-link" {...link('users', 'doctor', 'Xem danh sách bác sĩ')}>
           <span className="metric-icon-bg bg-teal-soft"><Stethoscope size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Bác sĩ chuyên khoa</span>
@@ -80,7 +88,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
           </div>
         </div>
 
-        <div className="card metric-box">
+        <div className="card metric-box metric-link" {...link('dataset', 'corrected', 'Xem các ca bác sĩ đính chính nhãn')}>
           <span className="metric-icon-bg bg-warning-soft"><Target size={20} color="#B45309" /></span>
           <div className="metric-info">
             <span className="metric-title">Mẫu khó chờ Retrain</span>
@@ -94,7 +102,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
 
       {/* HÀNG 2: CHỈ SỐ LỊCH HẸN KHÁM VIỆN & DOANH THU VIETQR */}
       <div className="dashboard-metric-grid mb-4">
-        <div className="card metric-box adm-db-block-1">
+        <div className="card metric-box metric-link adm-db-block-1" {...link('payments', 'all', 'Xem tất cả lịch hẹn và giao dịch')}>
           <span className="metric-icon-bg bg-teal-soft"><CalendarCheck size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng lịch hẹn khám</span>
@@ -105,7 +113,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
           </div>
         </div>
 
-        <div className="card metric-box adm-db-block-2">
+        <div className="card metric-box metric-link adm-db-block-2" {...link('payments', 'examined', 'Xem các ca đã khám')}>
           <span className="metric-icon-bg bg-primary-soft"><ClipboardCheck size={20} color="#1D4ED8" /></span>
           <div className="metric-info">
             <span className="metric-title">Ca đã khám và kê đơn</span>
@@ -116,7 +124,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
           </div>
         </div>
 
-        <div className="card metric-box adm-db-block-3">
+        <div className="card metric-box metric-link adm-db-block-3" {...link('payments', 'paid', 'Xem các giao dịch đã thanh toán')}>
           <span className="metric-icon-bg adm-db-card-box-1"><Wallet size={20} color="#0F766E" /></span>
           <div className="metric-info">
             <span className="metric-title">Tổng doanh thu VietQR</span>
@@ -124,7 +132,7 @@ export default function AdminDashboardTab({ metrics, onRefresh, loading }) {
               {totalRevenue.toLocaleString('vi-VN')} VNĐ
             </strong>
             <span className="metric-sub adm-db-text-5">
-              Thu từ {paidAppointments} giao dịch đặt lịch khám thành công (200.000đ / ca)
+              Thu từ {paidAppointments} giao dịch đặt lịch khám đã thanh toán
             </span>
           </div>
         </div>
