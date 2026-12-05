@@ -69,3 +69,6 @@ Thumbs.db
 
 # Ban dump Supabase chua du lieu nguoi dung (khong commit)
 backend/database/supabase_full_sync.sql
+
+# File tạm để tải lên Google Drive cho notebook Colab (dataset + mô hình cũ)
+colab_upload/
