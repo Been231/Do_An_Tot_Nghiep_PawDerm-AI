@@ -60,6 +60,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
   const [newPetSpecies, setNewPetSpecies] = useState('Chó 🐶');
   const [newPetWeight, setNewPetWeight] = useState('4.5 kg');
   const [newPetNotes, setNewPetNotes] = useState('');
+  const [editingPetId, setEditingPetId] = useState(null); // null = thêm mới, có id = đang sửa
 
   // State Chẩn đoán AI
   const [selectedSymptoms, setSelectedSymptoms] = useState(['Không có']);
@@ -120,6 +121,33 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
     }
   };
 
+  const resetPetForm = () => {
+    setEditingPetId(null);
+    setNewPetName('');
+    setNewPetSpecies('Chó 🐶');
+    setNewPetWeight('4.5 kg');
+    setNewPetNotes('');
+  };
+
+  const openAddPetForm = () => {
+    resetPetForm();
+    setShowAddPetModal(true);
+  };
+
+  const closePetModal = () => {
+    setShowAddPetModal(false);
+    resetPetForm();
+  };
+
+  const handleOpenEditPet = (pet) => {
+    setEditingPetId(pet.id);
+    setNewPetName(pet.name || '');
+    setNewPetSpecies(pet.species?.includes('Mèo') ? 'Mèo 🐱' : 'Chó 🐶');
+    setNewPetWeight(pet.weight || '');
+    setNewPetNotes(pet.notes || '');
+    setShowAddPetModal(true);
+  };
+
   const handleAddPet = async (e) => {
     e.preventDefault();
     if (!currentUser) {
@@ -128,6 +156,23 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       return;
     }
     if (!newPetName.trim()) return;
+    if (editingPetId) {
+      try {
+        const res = await petService.updatePet(editingPetId, {
+          name: newPetName.trim(),
+          species: newPetSpecies,
+          weight: newPetWeight.trim() || 'Chưa rõ cân nặng',
+          notes: newPetNotes.trim()
+        });
+        if (res.pet) {
+          setPets(pets.map(p => (p.id === editingPetId ? { ...p, ...res.pet } : p)));
+        }
+        closePetModal();
+      } catch (err) {
+        alert('Lỗi cập nhật thú cưng: ' + err.message);
+      }
+      return;
+    }
     try {
       const res = await petService.createPet(currentUser.id, {
         name: newPetName.trim(),
@@ -141,10 +186,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
         setPets([res.pet, ...pets]);
         setSelectedPetId(res.pet.id);
       }
-      setShowAddPetModal(false);
-      setNewPetName('');
-      setNewPetWeight('4.5 kg');
-      setNewPetNotes('');
+      closePetModal();
     } catch (err) {
       alert('Lỗi tạo thú cưng: ' + err.message);
     }
@@ -256,7 +298,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
     if (!currentUser) {
       onRequireAuth?.('login');
     } else {
-      setShowAddPetModal(true);
+      openAddPetForm();
     }
   };
 
@@ -376,8 +418,9 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
         ) : (
           <PetsTab
             pets={pets}
-            onOpenAddPetModal={() => setShowAddPetModal(true)}
+            onOpenAddPetModal={openAddPetForm}
             handleDeletePet={handleDeletePet}
+            onEditPet={handleOpenEditPet}
             onSelectPetToDiagnose={(id) => {
               setSelectedPetId(id);
               setActiveSubTab('diagnose');
@@ -409,8 +452,9 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
       {currentUser && (
         <AddPetModal
           show={showAddPetModal}
-          onClose={() => setShowAddPetModal(false)}
+          onClose={closePetModal}
           onSubmit={handleAddPet}
+          isEditing={Boolean(editingPetId)}
           petName={newPetName}
           setPetName={setNewPetName}
           species={newPetSpecies}

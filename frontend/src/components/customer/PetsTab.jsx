@@ -1,10 +1,11 @@
 import React from 'react';
-import { Plus, Trash2, Camera } from 'lucide-react';
+import { Plus, Trash2, Camera, Pencil } from 'lucide-react';
 
 export default function PetManagementTab({
   pets,
   onOpenAddPetModal,
   handleDeletePet,
+  onEditPet,
   onSelectPetToDiagnose
 }) {
   return (
@@ -28,6 +29,13 @@ export default function PetManagementTab({
                 <h3 className="pet-name">{p.name}</h3>
                 <span className="pet-species-tag">{p.species || 'Thú cưng'}</span>
               </div>
+              <button
+                className="btn-icon-edit"
+                onClick={() => onEditPet(p)}
+                title="Sửa hồ sơ bé này"
+              >
+                <Pencil size={16} />
+              </button>
               <button 
                 className="btn-icon-delete" 
                 onClick={() => handleDeletePet(p.id)} 

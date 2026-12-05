@@ -11,7 +11,8 @@ export default function AddPetModal({
   weight,
   setWeight,
   notes,
-  setNotes
+  setNotes,
+  isEditing = false
 }) {
   if (!show) return null;
 
@@ -19,7 +20,7 @@ export default function AddPetModal({
     <div className="modal-backdrop">
       <div className="modal-box card animate-scaleUp">
         <div className="flex-between mb-3">
-          <h3>🐾 Thêm hồ sơ thú cưng</h3>
+          <h3>{isEditing ? '✏️ Sửa hồ sơ thú cưng' : '🐾 Thêm hồ sơ thú cưng'}</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
         </div>
 
@@ -73,7 +74,7 @@ export default function AddPetModal({
 
           <div className="modal-actions">
             <button type="button" className="btn-outline-action" onClick={onClose}>Hủy</button>
-            <button type="submit" className="btn-primary-gradient">Lưu hồ sơ</button>
+            <button type="submit" className="btn-primary-gradient">{isEditing ? 'Lưu thay đổi' : 'Lưu hồ sơ'}</button>
           </div>
         </form>
       </div>

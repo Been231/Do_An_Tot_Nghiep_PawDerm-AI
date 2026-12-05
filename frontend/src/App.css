@@ -1310,6 +1310,20 @@
   color: var(--danger);
 }
 
+.btn-icon-edit {
+  background: transparent;
+  color: var(--text-light);
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-icon-edit:hover {
+  background: var(--primary-teal-light);
+  color: var(--primary-teal-dark);
+}
+
 .pet-attributes-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
