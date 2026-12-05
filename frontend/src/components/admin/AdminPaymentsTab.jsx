@@ -7,6 +7,7 @@ import {
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/adminPortal.css';
 import { formatDateVN } from '../../utils/formatDate';
+import { printPaymentReceipt } from '../../utils/printMedicalSlip';
 
 export default function AdminPaymentsTab() {
   const [data, setData] = useState(null);
@@ -16,16 +17,33 @@ export default function AdminPaymentsTab() {
   const [searchTerm, setSearchTerm] = useState('');
   const [actionLoading, setActionLoading] = useState(null);
   const [selectedReceipt, setSelectedReceipt] = useState(null);
+  // Xác nhận thủ công: lịch đang xác nhận + lý do
+  const [confirmTx, setConfirmTx] = useState(null);
+  const [confirmReason, setConfirmReason] = useState('cash');
+  const [confirmNote, setConfirmNote] = useState('');
+  // Chuyển khoản SePay chưa khớp
+  const [unmatched, setUnmatched] = useState([]);
+  const [assignTarget, setAssignTarget] = useState({});
 
   useEffect(() => {
     loadTransactions();
   }, []);
+
+  const loadUnmatched = async () => {
+    try {
+      const res = await appointmentService.getUnmatchedPayments();
+      setUnmatched((res.payments || []).filter(p => p.status === 'unmatched'));
+    } catch (e) {
+      console.warn('Lỗi tải chuyển khoản chưa khớp:', e);
+    }
+  };
 
   const loadTransactions = async () => {
     setLoading(true);
     try {
       const res = await appointmentService.getAdminTransactions();
       setData(res);
+      loadUnmatched();
     } catch (e) {
       console.warn('Lỗi tải giao dịch viện:', e);
     } finally {
@@ -33,13 +51,52 @@ export default function AdminPaymentsTab() {
     }
   };
 
-  const handleSimulatePayment = async (aptId) => {
-    if (!window.confirm(`Xác nhận đã nhận chuyển khoản VietQR cho lịch hẹn #${aptId}?`)) return;
+  const openConfirm = (tx) => {
+    setConfirmTx(tx);
+    setConfirmReason('cash');
+    setConfirmNote('');
+  };
+
+  const submitConfirm = async () => {
+    const aptId = confirmTx.appointment_id;
     setActionLoading(aptId);
     try {
-      await appointmentService.simulatePayment(aptId);
+      const res = await appointmentService.confirmPaymentManual(aptId, confirmReason, confirmNote.trim());
+      setConfirmTx(null);
       await loadTransactions();
-      alert(`Đã xác nhận đối soát thanh toán cho lịch hẹn #${aptId}.`);
+      alert(`Đã xác nhận thanh toán cho lịch hẹn #${aptId} (${res.appointment?.queue_code || ''}).`);
+    } catch (e) {
+      alert('Không xác nhận được: ' + e.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleAssign = async (pay) => {
+    const aptId = assignTarget[pay.id] ?? pay.suggested_appointment_id;
+    if (!aptId) {
+      alert('Hãy chọn lịch hẹn cần gán khoản chuyển khoản này.');
+      return;
+    }
+    if (!window.confirm(`Gán khoản ${Number(pay.amount || 0).toLocaleString('vi-VN')}đ ("${pay.content}") vào lịch #${aptId}?\nHãy chắc chắn đã đối chiếu đúng người chuyển.`)) return;
+    setActionLoading(`pay-${pay.id}`);
+    try {
+      const res = await appointmentService.assignUnmatchedPayment(pay.id, aptId);
+      await loadTransactions();
+      alert(res.message || 'Đã gán khoản chuyển khoản.');
+    } catch (e) {
+      alert('Không gán được: ' + e.message);
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const handleIgnore = async (pay) => {
+    if (!window.confirm(`Bỏ qua khoản ${Number(pay.amount || 0).toLocaleString('vi-VN')}đ ("${pay.content}")? Dùng khi đây không phải tiền khám.`)) return;
+    setActionLoading(`pay-${pay.id}`);
+    try {
+      await appointmentService.ignoreUnmatchedPayment(pay.id);
+      await loadUnmatched();
     } catch (e) {
       alert('Lỗi: ' + e.message);
     } finally {
@@ -64,7 +121,7 @@ export default function AdminPaymentsTab() {
     const headers = ['Mã lịch hẹn', 'STT', 'Khách hàng', 'SĐT', 'Thú cưng', 'Ngày khám', 'Ca khám', 'Số tiền (VNĐ)', 'Nội dung CK', 'Trạng thái TT'];
     const csvRows = [headers.join(',')];
     filteredTransactions.forEach((tx) => {
-      const statusLabel = tx.payment_status === 'paid' ? 'Đã thanh toán' : tx.payment_status === 'expired' ? 'Hết hạn QR' : 'Chờ đối soát';
+      const statusLabel = tx.payment_status === 'paid' ? 'Đã thanh toán' : tx.payment_status === 'expired' ? 'Hết hạn QR' : 'Chờ khách thanh toán';
       const vals = [
         tx.appointment_id, tx.queue_code || '', tx.owner_name || '', tx.phone || '',
         tx.pet_name || '', formatDateVN(tx.appointment_date), tx.appointment_time || '',
@@ -82,7 +139,7 @@ export default function AdminPaymentsTab() {
   };
 
   const handlePrintReceipt = () => {
-    window.print();
+    printPaymentReceipt(selectedReceipt);
   };
 
   const transactions = data?.transactions || [];
@@ -151,7 +208,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-1">
           <span className="metric-icon-bg adm-pay-card-box-1"><Wallet size={20} color="#0F766E" /></span>
           <div className="metric-info">
-            <span className="metric-title">Tổng doanh thu đã đối soát</span>
+            <span className="metric-title">Tổng doanh thu đã thu</span>
             <strong className="metric-number adm-pay-text-4">
               {(data?.total_revenue || 0).toLocaleString('vi-VN')} VNĐ
             </strong>
@@ -173,7 +230,7 @@ export default function AdminPaymentsTab() {
         <div className="card metric-box adm-pay-block-3">
           <span className="metric-icon-bg bg-warning-soft"><Clock size={20} color="#B45309" /></span>
           <div className="metric-info">
-            <span className="metric-title">Chờ đối soát thủ công</span>
+            <span className="metric-title">Chờ khách quét QR</span>
             <strong className="metric-number text-warning">{data?.pending_count || 0}</strong>
             <span className="metric-sub">Giữ chỗ 10 phút / phiên</span>
           </div>
@@ -237,7 +294,7 @@ export default function AdminPaymentsTab() {
             className={`btn-filter-pill ${statusFilter === 'pending_payment' ? 'active' : ''}`}
             onClick={() => setStatusFilter('pending_payment')}
           >
-            Chờ đối soát ({transactions.filter(t => t.payment_status === 'pending_payment').length})
+            Chờ thanh toán ({transactions.filter(t => t.payment_status === 'pending_payment').length})
           </button>
           <button
             type="button"
@@ -278,6 +335,56 @@ export default function AdminPaymentsTab() {
           </div>
         </div>
       </div>
+
+      {/* 4b. CHUYỂN KHOẢN SEPAY CHƯA KHỚP: ngoại lệ duy nhất admin cần xử lý tay */}
+      {unmatched.length > 0 && (
+        <div className="adm-unmatched">
+          <div className="adm-unmatched-head">
+            <AlertTriangle size={16} />
+            <strong>Chuyển khoản chưa khớp ({unmatched.length})</strong>
+            <span>Tiền đã vào tài khoản nhưng hệ thống không tự ghép được vào lịch hẹn. Đối chiếu rồi gán vào đúng lịch hoặc bỏ qua.</span>
+          </div>
+          <table className="adm-unmatched-table">
+            <thead>
+              <tr><th>Thời gian</th><th>Số tiền</th><th>Nội dung chuyển khoản</th><th>Lý do chưa khớp</th><th>Gán vào lịch hẹn</th><th></th></tr>
+            </thead>
+            <tbody>
+              {unmatched.map((pay) => {
+                const options = transactions.filter(tx => tx.payment_status !== 'paid');
+                const value = assignTarget[pay.id] ?? pay.suggested_appointment_id ?? '';
+                const busy = actionLoading === `pay-${pay.id}`;
+                return (
+                  <tr key={pay.id}>
+                    <td className="adm-nowrap">{pay.transaction_date || (pay.created_at ? new Date(pay.created_at).toLocaleString('vi-VN') : '—')}</td>
+                    <td className="adm-nowrap"><strong>{Number(pay.amount || 0).toLocaleString('vi-VN')}đ</strong></td>
+                    <td>{pay.content || '—'}{pay.reference_code ? <div className="adm-unmatched-ref">Mã GD: {pay.reference_code}</div> : null}</td>
+                    <td className="adm-unmatched-reason">{pay.reason}</td>
+                    <td>
+                      <select className="custom-select adm-unmatched-select" value={value}
+                        onChange={(e) => setAssignTarget(t => ({ ...t, [pay.id]: e.target.value }))}>
+                        <option value="">— Chọn lịch hẹn —</option>
+                        {options.map(tx => (
+                          <option key={tx.appointment_id} value={tx.appointment_id}>
+                            #{tx.appointment_id} · {tx.owner_name} · {tx.pet_name} · {(tx.payment_amount || 0).toLocaleString('vi-VN')}đ{tx.payment_status === 'expired' ? ' · hết hạn' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="adm-nowrap">
+                      <button type="button" className="btn-admin-confirm" disabled={busy} onClick={() => handleAssign(pay)}>
+                        <Check size={12} /> <span>{busy ? '...' : 'Gán'}</span>
+                      </button>{' '}
+                      <button type="button" className="btn-filter-pill" disabled={busy} onClick={() => handleIgnore(pay)}>
+                        Bỏ qua
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {/* 5. BẢNG DANH SÁCH GIAO DỊCH */}
       <div className="card table-card adm-pay-card-box-4">
@@ -353,7 +460,7 @@ export default function AdminPaymentsTab() {
                           </span>
                         ) : (
                           <span className="adm-status-badge pending">
-                            <Clock size={12} /> Chờ đối soát
+                            <Clock size={12} /> Chờ thanh toán
                           </span>
                         )}
                       </div>
@@ -378,26 +485,30 @@ export default function AdminPaymentsTab() {
                         {tx.payment_status !== 'paid' && (
                           <button
                             type="button"
-                            onClick={() => handleSimulatePayment(tx.appointment_id)}
+                            onClick={() => openConfirm(tx)}
                             disabled={actionLoading === tx.appointment_id}
                             className="btn-admin-confirm"
-                            title="Xác nhận đối soát thủ công đã nhận chuyển khoản VietQR"
+                            title={tx.status === 'cancelled'
+                              ? 'Xác nhận thủ công & mở lại lịch (nếu ca còn chỗ)'
+                              : 'Xác nhận thủ công khi SePay không tự ghi nhận được'}
                           >
                             <Check size={12} />
                             <span>{actionLoading === tx.appointment_id ? '...' : 'Xác nhận'}</span>
                           </button>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteTransaction(tx.appointment_id)}
-                          disabled={actionLoading === `del-${tx.appointment_id}`}
-                          className="btn-admin-delete"
-                          title="Xóa bản ghi giao dịch / lịch hẹn này"
-                        >
-                          <Trash2 size={12} />
-                          <span>{actionLoading === `del-${tx.appointment_id}` ? '...' : 'Xóa'}</span>
-                        </button>
+                        {tx.payment_status !== 'paid' && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTransaction(tx.appointment_id)}
+                            disabled={actionLoading === `del-${tx.appointment_id}`}
+                            className="btn-admin-delete"
+                            title="Xóa lịch chưa thanh toán / hết hạn QR (lịch đã thu tiền không được xóa)"
+                          >
+                            <Trash2 size={12} />
+                            <span>{actionLoading === `del-${tx.appointment_id}` ? '...' : 'Xóa'}</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -407,6 +518,43 @@ export default function AdminPaymentsTab() {
           </div>
         )}
       </div>
+
+      {/* ===================== MODAL XÁC NHẬN THANH TOÁN THỦ CÔNG ===================== */}
+      {confirmTx && (
+        <div className="modal-overlay adm-pay-flex-between-4" onClick={(e) => { if (e.target === e.currentTarget) setConfirmTx(null); }}>
+          <div className="modal-content animate-scaleUp adm-confirm-modal">
+            <h3>Xác nhận thanh toán thủ công</h3>
+            <p className="adm-confirm-sub">
+              Lịch <strong>#{confirmTx.appointment_id}</strong> · {confirmTx.owner_name} · {confirmTx.pet_name} ·{' '}
+              <strong>{(confirmTx.payment_amount || 0).toLocaleString('vi-VN')}đ</strong>
+            </p>
+            <p className="adm-confirm-warn">
+              Chỉ dùng khi SePay không tự ghi nhận được. Bình thường khách chuyển khoản đúng nội dung thì hệ thống tự xác nhận trong vài giây.
+              {confirmTx.status === 'cancelled' && ' Lịch này đã hết hạn QR: xác nhận sẽ mở lại lịch và cấp số thứ tự mới nếu ca còn chỗ.'}
+            </p>
+            <div className="adm-confirm-reasons">
+              {[
+                ['cash', 'Khách trả tiền mặt tại quầy'],
+                ['wrong_memo', 'Khách chuyển khoản sai nội dung (đã đối chiếu sao kê ngân hàng)'],
+                ['not_received', 'Chuyển khoản đúng nhưng SePay chưa ghi nhận (đã đối chiếu sao kê)']
+              ].map(([key, label]) => (
+                <label key={key} className={confirmReason === key ? 'on' : ''}>
+                  <input type="radio" name="confirm-reason" checked={confirmReason === key} onChange={() => setConfirmReason(key)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <input className="custom-input" placeholder="Ghi chú (không bắt buộc), ví dụ: mã giao dịch ngân hàng"
+              value={confirmNote} maxLength={120} onChange={(e) => setConfirmNote(e.target.value)} />
+            <div className="adm-confirm-actions">
+              <button type="button" className="btn-filter-pill" onClick={() => setConfirmTx(null)}>Hủy</button>
+              <button type="button" className="btn-primary-gradient" disabled={actionLoading === confirmTx.appointment_id} onClick={submitConfirm}>
+                {actionLoading === confirmTx.appointment_id ? 'Đang xác nhận...' : 'Xác nhận đã thu tiền'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ===================== MODAL BIÊN LAI / HÓA ĐƠN ĐIỆN TỬ ===================== */}
       {selectedReceipt && (

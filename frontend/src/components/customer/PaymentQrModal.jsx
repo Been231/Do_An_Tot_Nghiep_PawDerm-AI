@@ -6,6 +6,7 @@ import {
 import { appointmentService } from '../../services/appointmentService';
 import '../../styles/appointmentPortal.css';
 import { formatDateVN } from '../../utils/formatDate';
+import { printPaymentReceipt } from '../../utils/printMedicalSlip';
 
 export default function PaymentQrModal(props) {
   const { isOpen, appointment } = props;
@@ -277,6 +278,17 @@ function PaymentQrModalContent({
               </div>
             </div>
 
+            <button
+              type="button"
+              onClick={() => printPaymentReceipt({
+                ...appointment,
+                payment_status: 'paid',
+                paid_at: appointment.paid_at || new Date().toISOString()
+              })}
+              className="btn-outline-action qr-md-btn-box-1 qr-md-receipt-btn"
+            >
+              🧾 Xem / In biên lai
+            </button>
             <button
               onClick={onClose}
               className="btn-primary-gradient qr-md-btn-box-1"

@@ -34,6 +34,19 @@ const HOSPITAL_INFO = {
   hours: '8h-17h (Tất cả các ngày trong tuần)'
 };
 
+
+// Gói khám tại viện (tên phải trùng SERVICE_PRICING ở backend/app/services/appointment_service.py)
+export const SERVICE_GENERAL = 'Khám da liễu tổng quát (đối chiếu kết quả AI)';
+export const SERVICE_DEEP = 'Khám chuyên sâu & soi tươi tìm nấm, ghẻ';
+export const SERVICE_ACUTE = 'Khám & xử lý viêm da cấp, dị ứng';
+export const SERVICE_FOLLOW_UP = 'Tái khám theo hẹn của bác sĩ';
+const BOOKING_SERVICES = [
+  { title: SERVICE_GENERAL, price: '200.000đ', amount: 200000, when: 'Khám lần đầu hoặc đã quét ảnh AI.', desc: 'Bác sĩ khám trực tiếp, đối chiếu kết quả AI, chẩn đoán và kê đơn.' },
+  { title: SERVICE_DEEP, price: '350.000đ', amount: 350000, when: 'Rụng lông thành mảng, nghi nấm hoặc ghẻ.', desc: 'Khám kèm soi tươi dưới kính hiển vi tìm nấm sợi, ký sinh trùng ghẻ.' },
+  { title: SERVICE_ACUTE, price: '300.000đ', amount: 300000, when: 'Da lở loét, chảy dịch, ngứa dữ dội.', desc: 'Khám và xử lý tại chỗ: sát khuẩn vùng da tổn thương, giảm ngứa, ngăn bội nhiễm.' },
+  { title: SERVICE_FOLLOW_UP, price: '150.000đ', amount: 150000, when: 'Chỉ chọn khi bác sĩ đã hẹn tái khám.', desc: 'Kiểm tra mức độ lành da và điều chỉnh phác đồ điều trị.' }
+];
+
 export default function AppointmentBookingTab({
   currentUser,
   pets = [],
@@ -145,7 +158,9 @@ export default function AppointmentBookingTab({
     const initialToday = formatDateYMD(new Date());
     return getRecommendedSlot(initialToday, {}, new Date()) || TIME_SLOTS[0];
   });
-  const [serviceTitle, setServiceTitle] = useState('Khám da liễu chuyên sâu & soi tươi vi nấm');
+  const [serviceTitle, setServiceTitle] = useState(SERVICE_GENERAL);
+  // Khách đã tự chọn gói thì không tự đổi gói theo kết quả AI nữa
+  const [serviceTouched, setServiceTouched] = useState(false);
   const [doctorName, setDoctorName] = useState('BS. CKII Nguyễn Thị Mai Hương');
   const [notes, setNotes] = useState('');
   const [attachedAIDiagnosis, setAttachedAIDiagnosis] = useState(null);
@@ -170,12 +185,15 @@ export default function AppointmentBookingTab({
     }).catch(() => {});
   }, []);
 
-  const SERVICES = [
-    { title: 'Khám da liễu chuyên sâu & soi tươi vi nấm', price: '350.000đ', amount: 350000, desc: 'Soi kính hiển vi tìm nấm sợi, ký sinh trùng ghẻ và vi khuẩn gây tổn thương da' },
-    { title: 'Khám sơ bộ & tư vấn sau chẩn đoán AI', price: '200.000đ', amount: 200000, desc: 'Bác sĩ đối chiếu trực tiếp kết quả quét AI và kê đơn điều trị phù hợp' },
-    { title: 'Xử lý viêm da cấp tính & dị ứng ngoài da', price: '300.000đ', amount: 300000, desc: 'Sát khuẩn vùng da lở loét, giảm ngứa cấp tốc và ngăn bội nhiễm lan rộng' },
-    { title: 'Tái khám & điều chỉnh phác đồ da liễu', price: '150.000đ', amount: 150000, desc: 'Kiểm tra tình trạng lành da, phòng tái phát và điều chỉnh liều thuốc' }
-  ];
+  const SERVICES = BOOKING_SERVICES;
+  const selectedService = SERVICES.find(s => s.title === serviceTitle);
+
+  // Kết quả AI đính kèm là nấm / ghẻ -> gợi ý gói có soi tươi (trừ khi khách đã tự chọn hoặc đang đặt tái khám)
+  useEffect(() => {
+    if (serviceTouched || !attachedAIDiagnosis || serviceTitle === SERVICE_FOLLOW_UP) return;
+    const name = String(attachedAIDiagnosis.ai_disease_name || '').toLowerCase();
+    if (name.includes('nấm') || name.includes('ghẻ')) setServiceTitle(SERVICE_DEEP);
+  }, [attachedAIDiagnosis]);
 
   // Tự động đính kèm kết quả AI bệnh lý gần nhất nếu có
   useEffect(() => {
@@ -256,8 +274,8 @@ export default function AppointmentBookingTab({
       if (initialBookingData.notes) {
         setNotes(initialBookingData.notes);
       }
-      // Gói khám: mặc định "Khám sơ bộ sau chẩn đoán AI"; đặt lịch tái khám thì chọn gói "Tái khám"
-      setServiceTitle(initialBookingData.service_title || 'Khám sơ bộ & tư vấn sau chẩn đoán AI');
+      // Gói khám: mặc định "Khám tổng quát"; đặt lịch tái khám thì chọn gói "Tái khám"
+      setServiceTitle(initialBookingData.service_title || SERVICE_GENERAL);
       // Ngày hẹn tái khám do bác sĩ chỉ định (bỏ qua nếu đã qua ngày)
       if (initialBookingData.appointment_date && initialBookingData.appointment_date >= formatDateYMD(new Date())) {
         setAppointmentDate(initialBookingData.appointment_date);
@@ -705,7 +723,7 @@ export default function AppointmentBookingTab({
                 <select
                   className="clean-input-pill apt-bk-card-box-6"
                   value={serviceTitle}
-                  onChange={(e) => setServiceTitle(e.target.value)}
+                  onChange={(e) => { setServiceTitle(e.target.value); setServiceTouched(true); }}
                 >
                   {SERVICES.map((s, idx) => (
                     <option key={idx} value={s.title}>
@@ -713,6 +731,12 @@ export default function AppointmentBookingTab({
                     </option>
                   ))}
                 </select>
+                {selectedService && (
+                  <div className="apt-bk-svc-hint">
+                    <strong>Phù hợp khi:</strong> {selectedService.when}
+                    <span>{selectedService.desc}</span>
+                  </div>
+                )}
               </div>
 
               <div>

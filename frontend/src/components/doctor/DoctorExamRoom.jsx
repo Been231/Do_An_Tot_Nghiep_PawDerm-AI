@@ -508,7 +508,7 @@ export default function DoctorExamRoom({ appointmentId, currentUser, onBack, onO
               <div className="dx-done">
                 <CheckCircle2 size={18} />
                 <div>
-                  <strong>Ca khám đã hoàn tất</strong> lúc {fmtDateTime(apt.completed_at || apt.confirmed_at) || '—'}. Kết quả đã gửi về mục Lịch sử khám của chủ nuôi.
+                  <strong>Ca khám đã hoàn tất</strong> lúc {fmtDateTime(apt.completed_at || apt.confirmed_at) || '—'}. Kết quả đã gửi về mục Lịch hẹn &amp; Kết quả khám của chủ nuôi.
                   <div className="dx-muted sm">Có thể sửa các bước trước và bấm “Lưu cập nhật” nếu cần điều chỉnh bệnh án.</div>
                 </div>
               </div>

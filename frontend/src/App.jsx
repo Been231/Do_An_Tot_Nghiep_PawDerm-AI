@@ -87,10 +87,10 @@ export default function App() {
   const realRole = currentUser?.role || 'guest';
   const activeRole = currentUser ? realRole : 'customer';
 
-  // Đồng bộ URL sạch (/home, /diagnose, /booking, /pets, /history, /doctor/..., /admin/...) & RBAC Route Guard
+  // Đồng bộ URL sạch (/home, /diagnose, /booking, /pets, /history, /ai-history, /doctor/..., /admin/...) & RBAC Route Guard
   useEffect(() => {
     const defaultPath = activeRole === 'admin' ? '/admin/dashboard' : activeRole === 'doctor' ? '/doctor/appointments' : '/home';
-    const customerPaths = ['/home', '/diagnose', '/booking', '/pets', '/history'];
+    const customerPaths = ['/home', '/diagnose', '/booking', '/pets', '/history', '/ai-history'];
     const enforceRoute = () => {
       const p = window.location.pathname.replace(/\/+$/, '') || '/';
       const isAdminPath = p === '/admin' || p.startsWith('/admin/');

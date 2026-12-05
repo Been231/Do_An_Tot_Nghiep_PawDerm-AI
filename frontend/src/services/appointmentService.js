@@ -122,6 +122,59 @@ export const appointmentService = {
   },
 
   /**
+   * Admin xác nhận thanh toán THỦ CÔNG (bắt buộc lý do: cash | wrong_memo | not_received)
+   */
+  async confirmPaymentManual(appointmentId, reason, note = '') {
+    const res = await fetch(`${API_BASE_URL}/appointments/${encodeURIComponent(appointmentId)}/confirm-payment`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ reason, note })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không thể xác nhận thanh toán');
+    }
+    return await res.json();
+  },
+
+  /**
+   * Các khoản chuyển khoản SePay chưa ghép được vào lịch hẹn nào
+   */
+  async getUnmatchedPayments() {
+    const res = await fetch(`${API_BASE_URL}/appointments/admin/unmatched-payments`, { headers: getAuthHeaders() });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không tải được danh sách chuyển khoản chưa khớp');
+    }
+    return await res.json();
+  },
+
+  async assignUnmatchedPayment(paymentId, appointmentId) {
+    const res = await fetch(`${API_BASE_URL}/appointments/admin/unmatched-payments/${encodeURIComponent(paymentId)}/assign`, {
+      method: 'POST',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ appointment_id: appointmentId })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không gán được khoản chuyển khoản');
+    }
+    return await res.json();
+  },
+
+  async ignoreUnmatchedPayment(paymentId) {
+    const res = await fetch(`${API_BASE_URL}/appointments/admin/unmatched-payments/${encodeURIComponent(paymentId)}/ignore`, {
+      method: 'POST',
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không bỏ qua được khoản chuyển khoản');
+    }
+    return await res.json();
+  },
+
+  /**
    * Kích hoạt mô phỏng thanh toán thành công (dành cho Demo Thuyết minh Hội đồng)
    */
   async simulatePayment(appointmentId) {

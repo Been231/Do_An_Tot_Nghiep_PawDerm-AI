@@ -14,6 +14,7 @@ Quản lý lịch hẹn khám tại Bệnh viện Thú Y PawDerm:
 import os
 import re
 import json
+import time
 import uuid
 import urllib.parse
 from datetime import datetime, timedelta, timezone
@@ -28,6 +29,15 @@ from app.core.config import (
 )
 
 APPOINTMENTS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "appointments_store.json")
+# Bản sao dự phòng các khoản chuyển khoản SePay chưa ghép được vào lịch hẹn nào
+UNMATCHED_PAYMENTS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "unmatched_payments.json")
+
+# Lý do admin xác nhận thanh toán thủ công (ghi vào payment_method để hiện trên biên lai / CSV)
+MANUAL_PAYMENT_REASONS = {
+    "cash": "Tiền mặt tại quầy",
+    "wrong_memo": "Chuyển khoản sai nội dung (đã đối chiếu sao kê)",
+    "not_received": "Chuyển khoản đúng nhưng SePay chưa ghi nhận (đã đối chiếu sao kê)",
+}
 
 # Thứ tự ưu tiên sắp xếp 4 ca khám trong ngày
 SLOT_ORDER = {
@@ -75,12 +85,18 @@ class AppointmentService:
     MAX_SLOT_CAPACITY = 12
 
     # Bảng giá dịch vụ khám bệnh viện PawDerm
+    # Gói khám đang bán (tên phải trùng SERVICES ở frontend/src/components/customer/BookingTab.jsx)
+    SERVICE_GENERAL = "Khám da liễu tổng quát (đối chiếu kết quả AI)"
     SERVICE_PRICING = {
+        SERVICE_GENERAL: 200000,
+        "Khám chuyên sâu & soi tươi tìm nấm, ghẻ": 350000,
+        "Khám & xử lý viêm da cấp, dị ứng": 300000,
+        "Tái khám theo hẹn của bác sĩ": 150000,
+        # Tương thích ngược các lịch cũ
         "Khám da liễu chuyên sâu & soi tươi vi nấm": 350000,
         "Khám sơ bộ & tư vấn sau chẩn đoán AI": 200000,
         "Xử lý viêm da cấp tính & dị ứng ngoài da": 300000,
         "Tái khám & điều chỉnh phác đồ da liễu": 150000,
-        # Tương thích ngược các lịch cũ
         "Khám da liễu chuyên sâu & Soi tươi vi nấm": 350000,
         "Khám sơ bộ & Hội chẩn sau kết quả AI": 200000,
         "Cấp cứu viêm da lở loét & Dị ứng cấp": 300000,
@@ -359,7 +375,7 @@ class AppointmentService:
         """
         Thông báo tiến trình khám cho chủ nuôi, sinh từ chính lịch hẹn:
           - Bác sĩ gọi số (in_progress)  -> "Đến lượt khám" (mời vào phòng khám)
-          - Bác sĩ hoàn tất ca khám      -> "Đã có kết quả khám" (xem ở Lịch sử khám)
+          - Bác sĩ hoàn tất ca khám      -> "Đã có kết quả khám" (xem ở mục Lịch hẹn & Kết quả khám)
           - Vắng mặt khi gọi số (no_show) -> "Bạn đã lỡ lượt gọi"
         id gắn với thời điểm sự kiện nên mỗi lần gọi lại là một thông báo mới.
         """
@@ -394,7 +410,7 @@ class AppointmentService:
                     "type": "success",
                     "kind": "completed",
                     "title": f"Đã có kết quả khám của bé {pet}",
-                    "message": f"Bác sĩ kết luận: {diag}. Xem đơn thuốc và in phiếu tại Lịch sử khám.{extra}",
+                    "message": f"Bác sĩ kết luận: {diag}. Xem đơn thuốc và in phiếu tại mục Lịch hẹn & Kết quả khám.{extra}",
                     "created_at": at,
                 })
             elif status == "no_show" and a.get("no_show_at"):
@@ -635,16 +651,18 @@ class AppointmentService:
         queue_number = cls._next_queue_number(data, app_date, app_time)
         queue_code = f"STT-{queue_number:02d}"
 
-        # Mã lịch theo ngày giờ Việt Nam; số thứ tự = lớn nhất trong ngày + 1 (không trùng kể cả khi đã xóa lịch cũ)
+        # Mã lịch theo ngày giờ Việt Nam: APT-YYYYMMDD-HHMMSS
         date_tag = now_dt.strftime('%Y%m%d')
         prefix = f"APT-{date_tag}-"
-        seqs = [
-            int(str(a.get("id"))[len(prefix):])
-            for a in data
-            if str(a.get("id", "")).startswith(prefix) and str(a.get("id"))[len(prefix):].isdigit()
-        ]
-        new_id = f"{prefix}{(max(seqs) + 1 if seqs else 1):03d}"
-        service_title = payload.get("service_title") or "Khám da liễu chuyên sâu & Soi tươi vi nấm"
+        # Đuôi mã = giờ-phút-giây tạo lịch (HHMMSS). Trùng giây thì chờ sang giây kế tiếp thật
+        # (không "mượn trước" số của tương lai), nên mã luôn đi sau đồng hồ và mã của lịch đã xóa
+        # không bao giờ bị cấp lại (tránh SePay ghép nhầm khoản chuyển muộn của lịch cũ vào lịch mới).
+        existing_ids = {str(a.get("id")) for a in data}
+        new_id = f"{prefix}{now_dt.strftime('%H%M%S')}"
+        while new_id in existing_ids:
+            time.sleep(0.25)
+            new_id = f"{prefix}{datetime.now(timezone(timedelta(hours=7))).strftime('%H%M%S')}"
+        service_title = payload.get("service_title") or cls.SERVICE_GENERAL
         if service_title not in cls.SERVICE_PRICING:
             raise ValueError("Gói dịch vụ khám không hợp lệ! Vui lòng chọn lại gói khám.")
         # Giá luôn do máy chủ quyết định theo gói dịch vụ (không tin số tiền client gửi lên)
@@ -879,6 +897,28 @@ class AppointmentService:
                 break
         if not target:
             return None
+        if target.get("payment_status") == "paid":
+            return target  # đã thanh toán rồi (SePay gửi lại webhook / admin bấm 2 lần)
+
+        # Lịch đã bị hủy (hết hạn QR / khách tự hủy) mà tiền về muộn: mở lại lịch nếu còn hợp lệ,
+        # tránh trạng thái "đã thu tiền nhưng ca khám đã hủy" (có doanh thu mà không vào hàng đợi bác sĩ).
+        if target.get("status") == "cancelled":
+            today_vn = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
+            app_date, slot = target.get("appointment_date"), target.get("appointment_time")
+            if str(app_date or "") < today_vn:
+                raise ValueError(f"Lịch hẹn #{appointment_id} đã qua ngày khám ({app_date}), không thể mở lại. "
+                                 "Hãy hướng dẫn khách đặt lịch mới hoặc hoàn tiền.")
+            booked = sum(1 for a in data if a is not target and a.get("appointment_date") == app_date
+                         and a.get("appointment_time") == slot and cls._is_active_booking(a))
+            if booked >= cls.MAX_SLOT_CAPACITY:
+                raise ValueError(f"Ca {slot} ngày {app_date} đã đủ {cls.MAX_SLOT_CAPACITY} chỗ, không thể mở lại "
+                                 f"lịch #{appointment_id}. Hãy đặt lịch mới cho khách ở ca khác hoặc hoàn tiền.")
+            # Số thứ tự cũ có thể đã được cấp cho người khác -> cấp số mới
+            q = cls._next_queue_number([a for a in data if a is not target], app_date, slot)
+            target["queue_number"] = q
+            target["queue_code"] = f"STT-{q:02d}"
+            target["status"] = "pending"
+            target["cancel_reason"] = ""
 
         target["payment_status"] = "paid"
         target["paid_at"] = datetime.now().isoformat()
@@ -886,6 +926,117 @@ class AppointmentService:
         cls._save_data(data)
         cls._sync_appointment_to_supabase(target)
         return target
+
+    # ------------------------------------------------------------------
+    # Chuyển khoản SePay chưa ghép được vào lịch hẹn (để admin xử lý tay)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _read_unmatched_file() -> List[Dict[str, Any]]:
+        try:
+            if os.path.exists(UNMATCHED_PAYMENTS_FILE):
+                with open(UNMATCHED_PAYMENTS_FILE, "r", encoding="utf-8") as f:
+                    return json.load(f)
+        except Exception:
+            pass
+        return []
+
+    @staticmethod
+    def _write_unmatched_file(items: List[Dict[str, Any]]) -> None:
+        try:
+            os.makedirs(os.path.dirname(UNMATCHED_PAYMENTS_FILE), exist_ok=True)
+            with open(UNMATCHED_PAYMENTS_FILE, "w", encoding="utf-8") as f:
+                json.dump(items, f, ensure_ascii=False, indent=2)
+        except Exception as e:
+            print("Lỗi lưu unmatched_payments.json:", e)
+
+    @classmethod
+    def record_unmatched_payment(cls, payload: Dict[str, Any], reason: str, suggested_id: str = "") -> Dict[str, Any]:
+        """Lưu một khoản tiền vào từ SePay mà hệ thống không tự ghép được (SePay gửi lại thì không tạo bản trùng)."""
+        item = {
+            "id": str(payload.get("id") or payload.get("referenceCode") or uuid.uuid4()),
+            "gateway": str(payload.get("gateway") or ""),
+            "account_number": str(payload.get("accountNumber") or payload.get("subAccount") or ""),
+            "amount": int(payload.get("transferAmount") or 0),
+            "content": str(payload.get("content") or payload.get("description") or ""),
+            "reference_code": str(payload.get("referenceCode") or ""),
+            "transaction_date": str(payload.get("transactionDate") or ""),
+            "reason": reason,
+            "suggested_appointment_id": suggested_id,
+            "status": "unmatched",
+            "resolved_appointment_id": "",
+            "resolved_at": None,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        items = cls._read_unmatched_file()
+        if not any(x.get("id") == item["id"] for x in items):
+            items.append(item)
+            cls._write_unmatched_file(items)
+        try:
+            client = get_supabase_client()
+            if client:
+                client.table("unmatched_payments").upsert(item, on_conflict="id").execute()
+        except Exception as e:
+            print("Ghi chú lưu unmatched_payments lên Supabase (đã chạy migration chưa?):", e)
+        return item
+
+    @classmethod
+    def list_unmatched_payments(cls) -> List[Dict[str, Any]]:
+        """Danh sách khoản chuyển chưa khớp (ưu tiên Supabase, dự phòng file cục bộ)."""
+        items = None
+        try:
+            client = get_supabase_client()
+            if client:
+                res = client.table("unmatched_payments").select("*").order("created_at", desc=True).execute()
+                if isinstance(res.data, list):
+                    items = res.data
+        except Exception as e:
+            print("Ghi chú đọc unmatched_payments:", e)
+        if items is None:
+            items = sorted(cls._read_unmatched_file(), key=lambda x: x.get("created_at") or "", reverse=True)
+        return items
+
+    @classmethod
+    def _update_unmatched(cls, payment_id: str, changes: Dict[str, Any]) -> bool:
+        found = False
+        items = cls._read_unmatched_file()
+        for x in items:
+            if str(x.get("id")) == str(payment_id):
+                x.update(changes)
+                found = True
+        if found:
+            cls._write_unmatched_file(items)
+        try:
+            client = get_supabase_client()
+            if client:
+                res = client.table("unmatched_payments").update(changes).eq("id", payment_id).execute()
+                found = found or bool(res.data)
+        except Exception as e:
+            print("Ghi chú cập nhật unmatched_payments:", e)
+        return found
+
+    @classmethod
+    def assign_unmatched_payment(cls, payment_id: str, appointment_id: str) -> Dict[str, Any]:
+        """Admin gán một khoản chuyển chưa khớp vào đúng lịch hẹn -> xác nhận thanh toán lịch đó."""
+        pay = next((x for x in cls.list_unmatched_payments() if str(x.get("id")) == str(payment_id)), None)
+        if not pay:
+            raise ValueError("Không tìm thấy khoản chuyển khoản này!")
+        if pay.get("status") != "unmatched":
+            raise ValueError("Khoản chuyển khoản này đã được xử lý trước đó.")
+        ref = pay.get("reference_code") or pay.get("id")
+        updated = cls.confirm_payment(appointment_id, method=f"VietQR SePay (admin gán giao dịch {ref})")
+        if not updated:
+            raise ValueError(f"Không tìm thấy lịch hẹn #{appointment_id}!")
+        cls._update_unmatched(payment_id, {
+            "status": "resolved",
+            "resolved_appointment_id": appointment_id,
+            "resolved_at": datetime.now(timezone.utc).isoformat(),
+        })
+        return updated
+
+    @classmethod
+    def ignore_unmatched_payment(cls, payment_id: str) -> bool:
+        """Đánh dấu khoản chuyển không liên quan đến lịch khám (vd: tiền vào khác)."""
+        return cls._update_unmatched(payment_id, {"status": "ignored", "resolved_at": datetime.now(timezone.utc).isoformat()})
 
     @classmethod
     def call_patient(cls, appointment_id: str) -> Optional[Dict[str, Any]]:
@@ -1163,9 +1314,13 @@ class AppointmentService:
     def delete_appointment(cls, appointment_id: str) -> bool:
         """Quản trị viên xóa một lịch hẹn / giao dịch VietQR khỏi hệ thống và Supabase."""
         data = cls._load_data()
-        new_data = [item for item in data if item.get("id") != appointment_id]
-        if len(new_data) == len(data):
+        target = next((item for item in data if item.get("id") == appointment_id), None)
+        if not target:
             return False
+        if target.get("payment_status") == "paid":
+            raise ValueError("Không thể xóa lịch đã thanh toán: đây là chứng từ thu tiền. "
+                             "Chỉ xóa được lịch chưa thanh toán hoặc đã hết hạn QR.")
+        new_data = [item for item in data if item.get("id") != appointment_id]
         cls._save_data(new_data)
         try:
             client = get_supabase_client()
@@ -1198,6 +1353,7 @@ class AppointmentService:
                 "owner_name": item.get("owner_name"),
                 "phone": item.get("phone"),
                 "pet_name": item.get("pet_name"),
+                "pet_species": item.get("pet_species"),
                 "service_title": item.get("service_title"),
                 "appointment_date": item.get("appointment_date"),
                 "appointment_time": item.get("appointment_time"),
@@ -1212,7 +1368,8 @@ class AppointmentService:
                 "doctor_name": item.get("doctor_name", "BS. CKII Nguyễn Thị Mai Hương"),
                 "ai_disease_name": item.get("ai_disease_name", ""),
                 "ai_confidence": item.get("ai_confidence", 0),
-                "doctor_pre_diagnosis": item.get("doctor_pre_diagnosis", "")
+                "doctor_pre_diagnosis": item.get("doctor_pre_diagnosis", ""),
+                "bank_info": item.get("bank_info") or cls.bank_info()
             })
 
         return {

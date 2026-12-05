@@ -285,6 +285,26 @@ VALUES
 );
 
 -- ============================================================================
+-- 5b. CHUYỂN KHOẢN SEPAY CHƯA KHỚP (admin gán vào lịch hẹn hoặc bỏ qua)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.unmatched_payments (
+    id                       TEXT PRIMARY KEY,
+    gateway                  TEXT DEFAULT '',
+    account_number           TEXT DEFAULT '',
+    amount                   NUMERIC NOT NULL DEFAULT 0,
+    content                  TEXT DEFAULT '',
+    reference_code           TEXT DEFAULT '',
+    transaction_date         TEXT DEFAULT '',
+    reason                   TEXT DEFAULT '',
+    suggested_appointment_id TEXT DEFAULT '',
+    status                   TEXT NOT NULL DEFAULT 'unmatched',  -- 'unmatched' | 'resolved' | 'ignored'
+    resolved_appointment_id  TEXT DEFAULT '',
+    resolved_at              TIMESTAMPTZ,
+    created_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_unmatched_payments_status ON public.unmatched_payments(status);
+
+-- ============================================================================
 -- 6. BẬT ROW LEVEL SECURITY (RLS): CHẶN TRUY CẬP TRỰC TIẾP BẰNG ANON KEY
 -- ============================================================================
 -- Backend FastAPI dùng SUPABASE_SERVICE_KEY (service_role bỏ qua RLS) nên vẫn đọc ghi bình thường.
@@ -294,3 +314,4 @@ ALTER TABLE IF EXISTS public.pets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.diseases ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.diagnosis_records ENABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE IF EXISTS public.unmatched_payments ENABLE ROW LEVEL SECURITY;

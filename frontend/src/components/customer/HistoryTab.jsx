@@ -1,49 +1,37 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ChevronLeft, ChevronRight, Eye, Search, CalendarCheck, Sparkles,
-  CreditCard, QrCode, RefreshCw, Clock, Stethoscope, Plus, Printer, CalendarPlus
+  Search, CreditCard, QrCode, RefreshCw, Clock, Stethoscope, Plus, Printer, CalendarPlus, FileText
 } from 'lucide-react';
-import CaseDetailModal, { ReviewBadge } from './CaseDetailModal';
 import PaymentQrModal from './PaymentQrModal';
 import { appointmentService } from '../../services/appointmentService';
-import { printHospitalMedicalSlip, printPrescription } from '../../utils/printMedicalSlip';
+import { printHospitalMedicalSlip, printPrescription, printPaymentReceipt } from '../../utils/printMedicalSlip';
 import '../../styles/profileHistory.css';
 import '../../styles/appointmentPortal.css';
 import { formatDateVN } from '../../utils/formatDate';
-
-const PAGE_SIZE_OPTIONS = [5, 10, 20];
+import { SERVICE_FOLLOW_UP } from './BookingTab';
 
 const HOSPITAL_ADDRESS = '1A Lê Thị Xuyến, quận Thanh Khuê, Đà Nẵng';
 
-/** Tạo dãy số trang gọn: 1 … 4 5 6 … 12 */
-function buildPageList(current, total) {
-  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-  const pages = new Set([1, total, current - 1, current, current + 1]);
-  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
-  const out = [];
-  sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push('…');
-    out.push(p);
-  });
-  return out;
-}
+// Kết quả khám khách đã xem (để gắn nhãn "Mới" cho kết quả chưa xem)
+const seenKey = (userId) => `pawderm_seen_results_${userId}`;
+export const readSeenResults = (userId) => {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(seenKey(userId)) || '[]'));
+  } catch {
+    return new Set();
+  }
+};
+export const hasExamResult = (apt) =>
+  (apt.status === 'completed' || apt.status === 'confirmed') && Boolean(apt.doctor_pre_diagnosis);
 
 export default function HistoryTab({
   currentUser,
-  historyRecords = [],
-  loadHistory,
-  initialView = 'appointments',
   onGoToBooking,
-  onBookFollowUp
+  onBookFollowUp,
+  focusAppointmentId,
+  onFocusHandled,
+  onResultsSeen
 }) {
-  // Chuyển đổi giữa 2 phân mục: 'appointments' (Lịch sử đặt khám bệnh viện) | 'ai' (Lịch sử quét AI)
-  const [activeMode, setActiveMode] = useState(initialView || 'appointments');
-
-  useEffect(() => {
-    if (initialView) {
-      setActiveMode(initialView);
-    }
-  }, [initialView]);
 
   // ================= STATE LỊCH SỬ ĐẶT KHÁM BỆNH VIỆN =================
   const [appointments, setAppointments] = useState([]);
@@ -67,7 +55,7 @@ export default function HistoryTab({
     if (!onBookFollowUp) return;
     onBookFollowUp({
       pet: { id: apt.pet_id || '', name: apt.pet_name, species: apt.pet_species },
-      service_title: 'Tái khám & điều chỉnh phác đồ da liễu',
+      service_title: SERVICE_FOLLOW_UP,
       appointment_date: apt.exam?.follow_up_date || '',
       notes: `Tái khám theo hẹn của ${apt.doctor_name || 'bác sĩ'} (phiếu #${apt.id}, chẩn đoán: ${apt.doctor_pre_diagnosis || '—'}).`,
       ai_diagnosis_id: apt.ai_diagnosis_id,
@@ -103,10 +91,10 @@ export default function HistoryTab({
   // Tự cập nhật trạng thái khi còn lịch đang chờ / đang được gọi khám (bác sĩ gọi số, trả kết quả)
   const hasActiveVisit = appointments.some(a => ['pending', 'in_progress', 'no_show'].includes(a.status) && a.payment_status === 'paid');
   useEffect(() => {
-    if (!hasActiveVisit || activeMode !== 'appointments') return undefined;
+    if (!hasActiveVisit) return undefined;
     const timer = setInterval(() => loadMyAppointments(true), 10000);
     return () => clearInterval(timer);
-  }, [hasActiveVisit, activeMode, currentUser]);
+  }, [hasActiveVisit, currentUser]);
 
   const handleCancelAppointment = async (apt) => {
     if (!window.confirm(`Bạn có chắc chắn muốn hủy lịch hẹn khám #${apt.id} (${apt.queue_code || 'STT'}) cho bé "${apt.pet_name}" không?`)) {
@@ -129,7 +117,7 @@ export default function HistoryTab({
   const filteredAppointments = useMemo(() => {
     const kw = aptKeyword.trim().toLowerCase();
     return appointments.filter((apt) => {
-      if (aptStatusFilter !== 'all' && apt.status !== aptStatusFilter) return false;
+      if (aptStatusFilter === 'completed' ? !hasExamResult(apt) : aptStatusFilter !== 'all' && apt.status !== aptStatusFilter) return false;
       if (!kw) return true;
       const hay = `${apt.id || ''} ${apt.queue_code || ''} ${apt.pet_name || ''} ${apt.service_title || ''} ${apt.doctor_name || ''} ${apt.appointment_date || ''} ${formatDateVN(apt.appointment_date)}`.toLowerCase();
       return hay.includes(kw);
@@ -140,73 +128,110 @@ export default function HistoryTab({
     });
   }, [appointments, aptKeyword, aptStatusFilter, todayISO]);
 
-  // ================= STATE LỊCH SỬ CHẨN ĐOÁN AI =================
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [selectedRecord, setSelectedRecord] = useState(null);
-
-  const filtered = useMemo(() => {
-    const kw = keyword.trim().toLowerCase();
-    return historyRecords.filter((r) => {
-      const status = r.review_status === 'agreed' || r.review_status === 'corrected' ? r.review_status : 'pending';
-      if (statusFilter !== 'all' && status !== statusFilter) return false;
-      if (!kw) return true;
-      const hay = `${r.pets?.name || r.pet_name || ''} ${r.disease_name_vi || ''} ${r.disease_name_en || ''}`.toLowerCase();
-      return hay.includes(kw);
-    });
-  }, [historyRecords, keyword, statusFilter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-
-  useEffect(() => setPage(1), [keyword, statusFilter, pageSize]);
+  // ================= KẾT QUẢ KHÁM MỚI NHẤT & NHÃN "MỚI" =================
+  const results = useMemo(() => appointments
+    .filter(hasExamResult)
+    .sort((a, b) => String(b.completed_at || b.confirmed_at || b.appointment_date || '')
+      .localeCompare(String(a.completed_at || a.confirmed_at || a.appointment_date || ''))), [appointments]);
+  // Chụp lại danh sách "đã xem" lúc mở tab, nên nhãn Mới vẫn hiện trong lần xem này
+  const [seenAtOpen, setSeenAtOpen] = useState(() => readSeenResults(currentUser?.id));
+  useEffect(() => setSeenAtOpen(readSeenResults(currentUser?.id)), [currentUser]);
   useEffect(() => {
-    if (page > totalPages) setPage(totalPages);
-  }, [page, totalPages]);
+    if (!currentUser?.id || results.length === 0) return;
+    const seen = readSeenResults(currentUser.id);
+    results.forEach((r) => seen.add(r.id));
+    localStorage.setItem(seenKey(currentUser.id), JSON.stringify([...seen]));
+    onResultsSeen?.();
+  }, [results, currentUser]);
+  const [showAllResults, setShowAllResults] = useState(false);
+  const shownResults = showAllResults ? results : results.slice(0, 3);
 
-  const start = (page - 1) * pageSize;
-  const pageRecords = filtered.slice(start, start + pageSize);
+  // Cuộn tới và làm nổi bật một phiếu (mở từ Lịch sử quét AI / khối kết quả)
+  const [highlightId, setHighlightId] = useState(null);
+  const scrollToAppointment = (id) => {
+    setAptKeyword('');
+    setAptStatusFilter('all');
+    setHighlightId(id);
+    setTimeout(() => {
+      document.getElementById(`apt-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    setTimeout(() => setHighlightId(null), 3500);
+  };
+  useEffect(() => {
+    if (!focusAppointmentId || loadingApts) return;
+    if (appointments.some(a => a.id === focusAppointmentId)) {
+      scrollToAppointment(focusAppointmentId);
+      onFocusHandled?.();
+    }
+  }, [focusAppointmentId, appointments, loadingApts]);
 
   return (
     <div className="history-section card">
-      {/* HEADER CHUNG & CHUYỂN ĐỔI 2 TAB LỊCH SỬ */}
       <div className="card-header flex-between flex-wrap gap-3 hst-tb-block-1">
         <div>
           <h2 className="hst-tb-text-1">
-            📜 Lịch sử khám &amp; hồ sơ AI
+            🏥 Lịch hẹn &amp; Kết quả khám
           </h2>
           <p className="card-subtitle hst-tb-block-2">
-            Theo dõi lịch sử đặt lịch khám tại Bệnh viện PawDerm, số thứ tự STT, kết quả Bác sĩ và lịch sử quét AI
+            Lịch khám tại Bệnh viện PawDerm, số thứ tự STT, thanh toán và kết quả bác sĩ gửi về sau khi khám xong
           </p>
-        </div>
-
-        <div className="hst-tb-flex-row-1">
-          <button
-            type="button"
-            onClick={() => setActiveMode('appointments')}
-            className={`hst-tb-flex-row-2 ${activeMode === 'appointments' ? 'is-active' : 'is-inactive'}`}
-          >
-            <CalendarCheck size={15} />
-            <span>🏥 Lịch đặt khám ({appointments.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveMode('ai')}
-            className={`hst-tb-flex-row-2 ${activeMode === 'ai' ? 'is-active' : 'is-inactive'}`}
-          >
-            <Sparkles size={15} />
-            <span>🔬 Lịch sử chẩn đoán AI ({historyRecords.length})</span>
-          </button>
         </div>
       </div>
 
       {/* =====================================================================
           PHÂN MỤC 1: LỊCH SỬ ĐẶT LỊCH KHÁM BỆNH VIỆN CỦA KHÁCH HÀNG
       ===================================================================== */}
-      {activeMode === 'appointments' ? (
-        <div className="appointment-history-panel animate-fadeIn">
+      <div className="appointment-history-panel animate-fadeIn">
+          {/* KẾT QUẢ KHÁM MỚI NHẤT DO BÁC SĨ GỬI VỀ */}
+          {results.length > 0 && (
+            <div className="hst-results">
+              <div className="hst-results-head">
+                <FileText size={16} />
+                <strong>Kết quả khám mới nhất</strong>
+                <span className="hst-results-count">{results.length} ca đã có kết quả</span>
+              </div>
+              <div className="hst-results-list">
+                {shownResults.map((apt) => {
+                  const rxCount = (apt.exam?.prescriptions || []).filter(rx => rx.drug).length;
+                  const isNew = !seenAtOpen.has(apt.id);
+                  return (
+                    <div key={apt.id} className={`hst-result-card ${isNew ? 'is-new' : ''}`}>
+                      <div className="hst-result-top">
+                        <span className="hst-result-pet">🐾 {apt.pet_name}</span>
+                        {isNew && <span className="hst-new-badge">Mới</span>}
+                        <span className="hst-result-date">{formatDateVN(apt.appointment_date)} · {apt.doctor_name || 'Bác sĩ thú y'}</span>
+                      </div>
+                      <div className="hst-result-dx">🎯 {apt.doctor_pre_diagnosis}</div>
+                      <div className="hst-result-meta">
+                        {apt.severity_level && <span>Mức độ: {apt.severity_level.split(' - ')[0]}</span>}
+                        <span>{rxCount > 0 ? `💊 ${rxCount} thuốc` : 'Không kê thuốc'}</span>
+                        {apt.exam?.follow_up_date && <span>📅 Tái khám {formatDateVN(apt.exam.follow_up_date)}</span>}
+                      </div>
+                      <div className="hst-result-actions">
+                        <button type="button" className="btn-export-pdf compact" onClick={() => printHospitalMedicalSlip(apt)}>
+                          <Printer size={13} /> <span>In phiếu</span>
+                        </button>
+                        {rxCount > 0 && (
+                          <button type="button" className="btn-export-pdf compact" onClick={() => printPrescription(apt)}>
+                            <Printer size={13} /> <span>In đơn thuốc</span>
+                          </button>
+                        )}
+                        <button type="button" className="hst-result-link" onClick={() => scrollToAppointment(apt.id)}>
+                          Xem chi tiết →
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              {results.length > 3 && (
+                <button type="button" className="hst-result-link hst-results-more" onClick={() => setShowAllResults(v => !v)}>
+                  {showAllResults ? 'Thu gọn' : `Xem tất cả ${results.length} kết quả`}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* THANH CÔNG CỤ TÌM KIẾM & LỌC LỊCH HẸN */}
           <div className="hs-toolbar hst-tb-flex-between-1">
             <div className="hs-search hst-tb-block-3">
@@ -229,8 +254,7 @@ export default function HistoryTab({
                 <option value="pending">⏳ Chờ Bác sĩ tiếp nhận</option>
                 <option value="in_progress">🔊 Đang gọi vào phòng khám</option>
                 <option value="no_show">⚠️ Vắng mặt khi gọi số</option>
-                <option value="confirmed">🩺 Đã khám sơ bộ &amp; Có kết quả</option>
-                <option value="completed">✅ Đã hoàn thành ca khám</option>
+                <option value="completed">✅ Đã có kết quả khám</option>
                 <option value="cancelled">✕ Đã hủy lịch</option>
               </select>
 
@@ -285,7 +309,8 @@ export default function HistoryTab({
               {filteredAppointments.map((apt) => (
                 <div
                   key={apt.id}
-                  className={`card appointment-item-card animate-fadeIn hst-tb-card-box-2 card-status-${apt.status || 'pending'}`}
+                  id={`apt-card-${apt.id}`}
+                  className={`card appointment-item-card animate-fadeIn hst-tb-card-box-2 card-status-${apt.status || 'pending'} ${highlightId === apt.id ? 'is-highlight' : ''}`}
                 >
                   {/* HEADER THẺ LỊCH HẸN & THANH TOÁN VIETQR */}
                   <div className="flex-between mb-2 flex-wrap gap-2">
@@ -304,12 +329,15 @@ export default function HistoryTab({
                     <div className="hst-tb-flex-row-7">
                       {/* TRẠNG THÁI THANH TOÁN VIETQR */}
                       {apt.payment_status === 'paid' ? (
-                        <span
-                          className="hst-tb-flex-row-8"
+                        <button
+                          type="button"
+                          className="hst-tb-flex-row-8 hst-paid-btn"
+                          onClick={() => printPaymentReceipt(apt)}
+                          title="Xem / in biên lai thanh toán"
                         >
                           <CreditCard size={12} />
-                          <span>Đã thanh toán ({(apt.payment_amount || 200000).toLocaleString('vi-VN')}đ)</span>
-                        </span>
+                          <span>Đã thanh toán ({(apt.payment_amount || 200000).toLocaleString('vi-VN')}đ) · Biên lai</span>
+                        </button>
                       ) : apt.status !== 'cancelled' && apt.payment_status === 'expired' ? (
                         <button
                           type="button"
@@ -342,11 +370,9 @@ export default function HistoryTab({
                       <span
                         className={`hst-tb-card-box-3 pill-status-${apt.status || 'pending'}`}
                       >
-                        {apt.status === 'confirmed'
-                          ? '🩺 Đã khám sơ bộ'
-                          : apt.status === 'completed'
-                            ? '✅ Đã hoàn thành'
-                            : apt.status === 'cancelled'
+                        {apt.status === 'completed' || apt.status === 'confirmed'
+                          ? '✅ Đã có kết quả'
+                          : apt.status === 'cancelled'
                               ? '✕ Đã hủy lịch'
                               : apt.status === 'in_progress'
                                 ? '🔊 Đang gọi khám'
@@ -399,7 +425,7 @@ export default function HistoryTab({
                     </div>
                   )}
 
-                  {/* KẾT QUẢ KHÁM SƠ BỘ CỦA BÁC SĨ */}
+                  {/* TRẠNG THÁI GỌI KHÁM HÔM NAY */}
                   {apt.status === 'in_progress' && apt.appointment_date === todayISO && (
                     <div className="hst-called-banner" role="status">
                       <span className="hst-called-icon">📢</span>
@@ -512,7 +538,7 @@ export default function HistoryTab({
                   ) : apt.status !== 'cancelled' && (apt.status === 'pending' || apt.appointment_date !== todayISO) ? (
                     <div className="hst-tb-flex-row-13">
                       <Clock size={14} />
-                      <span>Bác sĩ đang tiếp nhận phiếu hẹn và sẽ gửi kết quả khám sơ bộ cho bạn tại đây...</span>
+                      <span>Kết quả khám sẽ hiển thị tại đây ngay khi bác sĩ hoàn tất ca khám.</span>
                     </div>
                   ) : null}
                 </div>
@@ -530,128 +556,6 @@ export default function HistoryTab({
             }}
           />
         </div>
-      ) : (
-        /* =====================================================================
-           PHÂN MỤC 2: LỊCH SỬ QUÉT & CHẨN ĐOÁN AI (BẢNG CA BỆNH)
-        ===================================================================== */
-        <div className="ai-history-panel animate-fadeIn">
-          {/* THANH CÔNG CỤ: TÌM KIẾM + LỌC */}
-          <div className="hs-toolbar">
-            <div className="hs-search">
-              <Search size={16} />
-              <input
-                id="history-search"
-                type="text"
-                placeholder="Tìm theo tên bé hoặc tên bệnh..."
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-              />
-            </div>
-            <div className="hst-tb-flex-row-14">
-              <select id="history-status-filter" className="custom-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                <option value="all">Tất cả trạng thái</option>
-                <option value="pending">⏳ Chờ duyệt</option>
-                <option value="agreed">✓ Bác sĩ đồng ý</option>
-                <option value="corrected">✏️ Bác sĩ đã sửa</option>
-              </select>
-              <button className="btn-outline-action" onClick={loadHistory}>Làm mới</button>
-            </div>
-          </div>
-
-          <div className="history-table-wrapper mt-3">
-            <table className="custom-table hs-table">
-              <thead>
-                <tr>
-                  <th>Ảnh chụp</th>
-                  <th>Thú cưng</th>
-                  <th>Kết quả AI</th>
-                  <th>Độ tin cậy</th>
-                  <th>Thẩm định bác sĩ</th>
-                  <th>Thời gian</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {pageRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="text-center py-4">
-                      {historyRecords.length === 0 ? 'Chưa có lịch sử chẩn đoán AI nào.' : 'Không tìm thấy ca bệnh phù hợp với bộ lọc.'}
-                    </td>
-                  </tr>
-                ) : (
-                  pageRecords.map((rec, i) => (
-                    <tr
-                      key={rec.id || i}
-                      className="hs-row"
-                      onClick={() => setSelectedRecord(rec)}
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === 'Enter' && setSelectedRecord(rec)}
-                      title="Bấm để xem chi tiết ca bệnh"
-                    >
-                      <td>
-                        {rec.image_url ? (
-                          <img src={rec.image_url} alt="Tổn thương" className="table-thumb" />
-                        ) : (
-                          <span className="table-thumb-placeholder">🐾</span>
-                        )}
-                      </td>
-                      <td>
-                        <strong>{rec.pets?.name || rec.pet_name || 'Bé cưng'}</strong>
-                        <div className="text-muted small">{rec.pets?.species || rec.species || 'Chó/Mèo'}</div>
-                      </td>
-                      <td>
-                        <strong className="text-primary">{rec.disease_name_vi}</strong>
-                        <div className="text-muted small">{rec.disease_name_en}</div>
-                      </td>
-                      <td>
-                        <span className="badge-confidence">{Number(rec.confidence || 0).toFixed(1)}%</span>
-                      </td>
-                      <td><ReviewBadge rec={rec} /></td>
-                      <td className="text-muted small">
-                        {rec.created_at ? new Date(rec.created_at).toLocaleDateString('vi-VN') : 'Gần đây'}
-                      </td>
-                      <td>
-                        <span className="hs-view-btn"><Eye size={14} /> Xem</span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* PHÂN TRANG */}
-          {filtered.length > 0 && (
-            <div className="hs-pagination">
-              <div className="hs-page-info">
-                Hiển thị <strong>{start + 1}–{Math.min(start + pageSize, filtered.length)}</strong> / {filtered.length} ca bệnh
-                <select className="hs-page-size" value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))} aria-label="Số dòng mỗi trang">
-                  {PAGE_SIZE_OPTIONS.map((n) => <option key={n} value={n}>{n} / trang</option>)}
-                </select>
-              </div>
-              <div className="hs-pages">
-                <button type="button" className="hs-page-btn" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="Trang trước">
-                  <ChevronLeft size={16} />
-                </button>
-                {buildPageList(page, totalPages).map((p, i) =>
-                  p === '…' ? (
-                    <span key={`gap-${i}`} className="hs-page-gap">…</span>
-                  ) : (
-                    <button key={p} type="button" className={`hs-page-btn ${p === page ? 'active' : ''}`} onClick={() => setPage(p)}>
-                      {p}
-                    </button>
-                  )
-                )}
-                <button type="button" className="hs-page-btn" disabled={page === totalPages} onClick={() => setPage(page + 1)} aria-label="Trang sau">
-                  <ChevronRight size={16} />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {selectedRecord && <CaseDetailModal record={selectedRecord} onClose={() => setSelectedRecord(null)} />}
-        </div>
-      )}
     </div>
   );
 }
