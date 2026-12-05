@@ -28,7 +28,7 @@ MODELS_DIR.mkdir(parents=True, exist_ok=True)
 # CẤU HÌNH THÔNG TIN ỨNG DỤNG & METADATA
 # -----------------------------------------------------------------------------
 APP_NAME = "PawDerm AI"
-APP_TAGLINE = "Hệ thống Trí tuệ Nhân tạo Hỗ trợ Chẩn đoán Bệnh Da liễu & Đề xuất Dịch vụ Y tế Thú cưng"
+APP_TAGLINE = "Hệ thống Trí tuệ Nhân tạo Hỗ trợ Chẩn đoán Bệnh Da liễu và Đề xuất Dịch vụ Y tế Thú cưng"
 APP_ICON = "🐾"
 API_VERSION = "2.0.0"
 

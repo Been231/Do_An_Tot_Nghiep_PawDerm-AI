@@ -235,7 +235,7 @@ export default function DatasetRetrainTab({
         <div className="card-header flex-between flex-wrap gap-2">
           <div>
             <h2 className="adm-rt-text-19">
-              Kho ảnh & mẫu huấn luyện ({dataset.length} mẫu)
+              Kho ảnh và mẫu huấn luyện ({dataset.length} mẫu)
             </h2>
             <p className="card-subtitle">
               Xem tổng hợp tất cả ảnh người dùng tải lên, lọc các ca Bác sĩ xác nhận SAI để xuất dữ liệu huấn luyện lại

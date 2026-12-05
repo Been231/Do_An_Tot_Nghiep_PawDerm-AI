@@ -26,7 +26,7 @@ export function exportMedicalReportPdf({
   const doctorName = record?.doctor_name || (record?.review_status === 'agreed' ? 'BS. CKII Nguyễn Thị Mai Hương' : 'Hội đồng Bác sĩ Da liễu PawCare');
   const doctorNotes = record?.doctor_notes || 'Tổn thương da khô se miệng viền đỏ rụng lông hình đồng xu. Đề xuất sát khuẩn xịt trị vi nấm và đeo loa chống liếm 7-14 ngày.';
   const reviewStatus = record?.review_status === 'agreed' 
-    ? 'Đã được Bác sĩ thú y thẩm định & phê duyệt'
+    ? 'Đã được Bác sĩ thú y thẩm định và phê duyệt'
     : record?.review_status === 'corrected'
     ? `Bác sĩ đã đính chính: ${record.doctor_corrected_disease || diseaseVi}`
     : 'Chờ thẩm định lâm sàng';
@@ -430,7 +430,7 @@ export function exportMedicalReportPdf({
       <div class="brand-icon">🐾</div>
       <div>
         <h1 class="brand-title">PawDerm <span>AI</span></h1>
-        <p class="brand-sub">Hệ thống Trí tuệ Nhân tạo Chẩn đoán Da liễu & Kết nối Y tế Thú cưng</p>
+        <p class="brand-sub">Hệ thống Trí tuệ Nhân tạo Chẩn đoán Da liễu và Kết nối Y tế Thú cưng</p>
       </div>
     </div>
     <div class="code-col">
@@ -520,7 +520,7 @@ export function exportMedicalReportPdf({
 
   <!-- Hướng dẫn chăm sóc -->
   <div class="first-aid-box">
-    <strong>🌿 Hướng dẫn sơ cứu & chăm sóc tại nhà:</strong>
+    <strong>🌿 Hướng dẫn sơ cứu và chăm sóc tại nhà:</strong>
     <p style="margin-top:4px;">
       ${record?.first_aid || 'Vệ sinh vùng tổn thương bằng dung dịch sát khuẩn povidone pha loãng. Tuyệt đối không để bé gãi cắn gây loét nhiễm trùng. Cách ly khỏi các thú cưng khác và đưa đến phòng khám để bác sĩ kê đơn bôi/xịt chuyên khoa.'}
     </p>

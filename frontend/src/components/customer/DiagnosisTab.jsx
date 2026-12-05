@@ -277,7 +277,7 @@ export default function DiagnosisTab({
             onClick={handleRunDiagnosis}
             disabled={analyzing}
           >
-            {analyzing ? 'Mô hình AI đang quét & phân tích...' : 'Bắt đầu chẩn đoán AI'}
+            {analyzing ? 'Mô hình AI đang quét và phân tích...' : 'Bắt đầu chẩn đoán AI'}
           </button>
         </div>
       </div>
@@ -327,7 +327,7 @@ export default function DiagnosisTab({
                 className="btn-terracotta-full dg-tab-block-3"
                 onClick={() => setShowGuideModal(false)}
               >
-                Đã hiểu & Quay lại chụp ảnh
+                Đã hiểu và quay lại chụp ảnh
               </button>
             </div>
           </div>

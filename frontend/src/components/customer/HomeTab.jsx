@@ -241,7 +241,7 @@ export default function HomeTab({
             },
             {
               num: '02', icon: <Sparkles size={26} />, color: 'teal',
-              title: 'AI Quét & Phân tích', emoji: '🤖',
+              title: 'AI Quét và phân tích', emoji: '🤖',
               text: 'YOLOv8 phân loại tổn thương, tính độ tin cậy và mức độ nghiêm trọng lâm sàng.',
             },
             {
@@ -282,7 +282,7 @@ export default function HomeTab({
         {isGuest ? (
           <div className="ht-empty-pets guest-welcome-box">
             <div className="ht-empty-art">🐶🐱</div>
-            <h4>Tạo hồ sơ thú cưng & Lưu lịch sử bệnh án</h4>
+            <h4>Tạo hồ sơ thú cưng và lưu lịch sử bệnh án</h4>
             <p>
               Đăng nhập hoặc tạo tài khoản để quản lý các bé cưng của bạn, lưu lại hình ảnh điều trị và nhận tư vấn chuyên môn từ bác sĩ thú y.
             </p>
@@ -361,7 +361,7 @@ export default function HomeTab({
           <div className="ht-tip-icon-wrap">🔬</div>
           <div>
             <span className="ht-tip-badge warning">🔍 Nhận biết sớm</span>
-            <h4 className="ht-tip-title">Dấu hiệu ghẻ Demodex & ký sinh trùng</h4>
+            <h4 className="ht-tip-title">Dấu hiệu ghẻ Demodex và ký sinh trùng</h4>
             <p className="ht-tip-body">
               Thú cưng rụng lông hình kính râm quanh mắt, kẽ ngón đỏ hoặc có mùi hôi tanh — hãy dùng PawDerm AI kiểm tra ngay để tránh ghẻ bội nhiễm toàn thân.
             </p>

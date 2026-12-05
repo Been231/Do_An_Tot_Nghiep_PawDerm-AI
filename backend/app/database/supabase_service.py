@@ -45,11 +45,11 @@ class SupabaseService:
     """
     Tầng xử lý dữ liệu tập trung cho toàn bộ ứng dụng PawDerm AI.
     Định nghĩa rõ ràng danh sách cột chuẩn cho 5 bảng cốt lõi:
-      1. users             (Tài khoản & Phân quyền)
+      1. users             (Tài khoản và phân quyền)
       2. pets              (Hồ sơ thú cưng)
       3. diseases          (Từ điển 4 nhóm bệnh chuẩn: ringworm, demodicosis, dermatitis, healthy)
-      4. diagnosis_records (Bệnh án AI & Thẩm định Active Learning)
-      5. appointments      (Lịch hẹn khám, Số thứ tự STT & VietQR)
+      4. diagnosis_records (Bệnh án AI và thẩm định Active Learning)
+      5. appointments      (Lịch hẹn khám, Số thứ tự STT và VietQR)
     """
 
     USER_COLS = "id, username, full_name, phone, email, address, role, status, specialty, clinic_name, created_at"
@@ -132,7 +132,7 @@ class SupabaseService:
                 "address": "Bệnh viện Thú Y PawCare TP.HCM",
                 "role": "doctor",
                 "status": "active",
-                "specialty": "Chuyên khoa Da liễu & Ký sinh trùng thú nhỏ",
+                "specialty": "Chuyên khoa Da liễu và Ký sinh trùng thú nhỏ",
                 "clinic_name": "Bệnh viện Thú Y PawCare TP. Hồ Chí Minh"
             },
             "admin": {
@@ -867,7 +867,7 @@ class SupabaseService:
                 "email": "bs.maihuong@pawderm.vn",
                 "role": "doctor",
                 "status": "active",
-                "specialty": "Da liễu & Ký sinh trùng thú y",
+                "specialty": "Da liễu và Ký sinh trùng thú y",
                 "clinic_name": "Bệnh viện Thú Y PawDerm Đà Nẵng",
                 "created_at": "2026-03-02T09:30:00Z"
             },
@@ -909,7 +909,7 @@ class SupabaseService:
             "address": (user_data.get("address") or "").strip(),
             "role": role,
             "status": status,
-            "specialty": (user_data.get("specialty") or ("Da liễu & Ký sinh trùng thú y" if role == "doctor" else "")).strip(),
+            "specialty": (user_data.get("specialty") or ("Da liễu và Ký sinh trùng thú y" if role == "doctor" else "")).strip(),
             "clinic_name": (user_data.get("clinic_name") or ("Bệnh viện Thú Y PawDerm Đà Nẵng" if role == "doctor" else "")).strip()
         }
 
@@ -1149,9 +1149,9 @@ class SupabaseService:
         """
         Tổng hợp số liệu thống kê hệ thống cho Dashboard Admin (Đồng bộ 100% dữ liệu thực tế):
         - Người dùng: total_users, total_customers, total_doctors, pending_doctors
-        - Chẩn đoán & Active Learning: total_diagnoses, reviewed_diagnoses, agreed_samples, retrain_ready_samples
+        - Chẩn đoán và Active Learning: total_diagnoses, reviewed_diagnoses, agreed_samples, retrain_ready_samples
         - Thống kê tần suất bệnh (top_diseases) và xu hướng 7 ngày trong tuần (weekly_trends) tính trực tiếp từ diagnosis_records
-        - Lịch hẹn & Doanh thu VietQR: total_appointments, paid_appointments, completed_appointments, total_revenue
+        - Lịch hẹn và doanh thu VietQR: total_appointments, paid_appointments, completed_appointments, total_revenue
         """
         client = get_supabase_client()
         reviews_store = cls._load_reviews_store()

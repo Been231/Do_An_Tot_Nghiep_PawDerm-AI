@@ -16,7 +16,7 @@ export default function DoctorProfileModal({
     <div className="modal-backdrop">
       <div className="modal-box card animate-scaleUp">
         <div className="flex-between mb-3">
-          <h3>🩺 Cập nhật nơi công tác & chuyên môn</h3>
+          <h3>🩺 Cập nhật nơi công tác và chuyên môn</h3>
           <button className="btn-close" onClick={onClose}>✕</button>
         </div>
 

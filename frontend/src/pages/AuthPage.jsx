@@ -76,7 +76,7 @@ export default function AuthPage({ onLoginSuccess, initialTab = 'login', isModal
             <h1 className="brand-name-text">PawDerm <span>AI</span></h1>
           </div>
           <p className="brand-slogan-text">
-            Chăm sóc da liễu cho chó & mèo bằng công nghệ AI
+            Chăm sóc da liễu cho chó và mèo bằng công nghệ AI
           </p>
         </div>
       </div>

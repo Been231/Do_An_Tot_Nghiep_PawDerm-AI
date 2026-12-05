@@ -89,10 +89,12 @@ class AppointmentService:
     SERVICE_GENERAL = "Khám da liễu tổng quát (đối chiếu kết quả AI)"
     SERVICE_PRICING = {
         SERVICE_GENERAL: 200000,
-        "Khám chuyên sâu & soi tươi tìm nấm, ghẻ": 350000,
-        "Khám & xử lý viêm da cấp, dị ứng": 300000,
+        "Khám chuyên sâu và soi tươi tìm nấm, ghẻ": 350000,
+        "Khám và xử lý viêm da cấp, dị ứng": 300000,
         "Tái khám theo hẹn của bác sĩ": 150000,
         # Tương thích ngược các lịch cũ
+        "Khám chuyên sâu & soi tươi tìm nấm, ghẻ": 350000,
+        "Khám & xử lý viêm da cấp, dị ứng": 300000,
         "Khám da liễu chuyên sâu & soi tươi vi nấm": 350000,
         "Khám sơ bộ & tư vấn sau chẩn đoán AI": 200000,
         "Xử lý viêm da cấp tính & dị ứng ngoài da": 300000,
@@ -375,7 +377,7 @@ class AppointmentService:
         """
         Thông báo tiến trình khám cho chủ nuôi, sinh từ chính lịch hẹn:
           - Bác sĩ gọi số (in_progress)  -> "Đến lượt khám" (mời vào phòng khám)
-          - Bác sĩ hoàn tất ca khám      -> "Đã có kết quả khám" (xem ở mục Lịch hẹn & Kết quả khám)
+          - Bác sĩ hoàn tất ca khám      -> "Đã có kết quả khám" (xem ở mục Lịch hẹn và kết quả khám)
           - Vắng mặt khi gọi số (no_show) -> "Bạn đã lỡ lượt gọi"
         id gắn với thời điểm sự kiện nên mỗi lần gọi lại là một thông báo mới.
         """
@@ -410,7 +412,7 @@ class AppointmentService:
                     "type": "success",
                     "kind": "completed",
                     "title": f"Đã có kết quả khám của bé {pet}",
-                    "message": f"Bác sĩ kết luận: {diag}. Xem đơn thuốc và in phiếu tại mục Lịch hẹn & Kết quả khám.{extra}",
+                    "message": f"Bác sĩ kết luận: {diag}. Xem đơn thuốc và in phiếu tại mục Lịch hẹn và kết quả khám.{extra}",
                     "created_at": at,
                 })
             elif status == "no_show" and a.get("no_show_at"):

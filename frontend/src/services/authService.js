@@ -46,7 +46,7 @@ const OFFLINE_DEMO_USERS = {
     full_name: 'BS. CKII Nguyễn Thị Mai Hương',
     role: 'doctor',
     status: 'active',
-    specialty: 'Chuyên khoa Da liễu & Ký sinh trùng thú nhỏ',
+    specialty: 'Chuyên khoa Da liễu và Ký sinh trùng thú nhỏ',
     clinic_name: 'Bệnh viện Thú Y PawCare TP. Hồ Chí Minh'
   },
   khachhang: {
@@ -101,7 +101,7 @@ export const authService = {
         id: '450f4a18-97c6-401b-968e-bc76fe460e1e',
         username: 'bacsi',
         full_name: 'BS. CKII Nguyễn Thị Mai Hương',
-        specialty: 'Chuyên khoa Da liễu & Ký sinh trùng thú y',
+        specialty: 'Chuyên khoa Da liễu và Ký sinh trùng thú y',
         clinic_name: 'Bệnh viện Thú Y PawDerm Đà Nẵng'
       }
     ];

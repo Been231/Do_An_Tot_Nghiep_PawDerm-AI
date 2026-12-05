@@ -153,7 +153,7 @@ export default function AiHistoryTab({
           <Info size={15} />
           <span>
             Kết quả AI chỉ dùng để sàng lọc, tham khảo. Chẩn đoán chính thức và đơn thuốc do bác sĩ đưa ra khi khám
-            trực tiếp, xem ở mục <strong>Lịch hẹn &amp; Kết quả khám</strong>.
+            trực tiếp, xem ở mục <strong>Lịch hẹn và kết quả khám</strong>.
           </span>
         </div>
 

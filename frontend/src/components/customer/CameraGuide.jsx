@@ -8,7 +8,7 @@ export default function CameraGuide({ imagePreview, onFileSelect, fileInputRef }
       <div className="guide-banner-header">
         <div className="guide-title">
           <Camera size={16} className="text-teal" />
-          <span>Hướng dẫn chụp ảnh rõ nét & đủ sáng</span>
+          <span>Hướng dẫn chụp ảnh rõ nét và đủ sáng</span>
         </div>
         <span className="guide-badge">Chuẩn Y Khoa</span>
       </div>

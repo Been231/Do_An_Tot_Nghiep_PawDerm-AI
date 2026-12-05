@@ -21,10 +21,10 @@ import '../../styles/doctorExam.css';
  *   4. Hoàn tất & in           -> lưu hoàn tất, in phiếu kết quả khám A4 / đơn thuốc
  */
 const STEPS = [
-  { key: 'intake', label: 'Hỏi bệnh & khám', icon: ClipboardList },
-  { key: 'imaging', label: 'Hình ảnh & AI', icon: ImageIcon },
-  { key: 'diagnosis', label: 'Chẩn đoán & đơn thuốc', icon: Stethoscope },
-  { key: 'finish', label: 'Hoàn tất & in', icon: FileCheck2 }
+  { key: 'intake', label: 'Hỏi bệnh và khám', icon: ClipboardList },
+  { key: 'imaging', label: 'Hình ảnh và AI', icon: ImageIcon },
+  { key: 'diagnosis', label: 'Chẩn đoán và đơn thuốc', icon: Stethoscope },
+  { key: 'finish', label: 'Hoàn tất và in', icon: FileCheck2 }
 ];
 const IMAGING_STEP = 1;
 const DIAGNOSIS_STEP = 2;
@@ -508,7 +508,7 @@ export default function DoctorExamRoom({ appointmentId, currentUser, onBack, onO
               <div className="dx-done">
                 <CheckCircle2 size={18} />
                 <div>
-                  <strong>Ca khám đã hoàn tất</strong> lúc {fmtDateTime(apt.completed_at || apt.confirmed_at) || '—'}. Kết quả đã gửi về mục Lịch hẹn &amp; Kết quả khám của chủ nuôi.
+                  <strong>Ca khám đã hoàn tất</strong> lúc {fmtDateTime(apt.completed_at || apt.confirmed_at) || '—'}. Kết quả đã gửi về mục Lịch hẹn và kết quả khám của chủ nuôi.
                   <div className="dx-muted sm">Có thể sửa các bước trước và bấm “Lưu cập nhật” nếu cần điều chỉnh bệnh án.</div>
                 </div>
               </div>

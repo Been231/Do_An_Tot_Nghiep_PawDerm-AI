@@ -293,7 +293,7 @@ function PaymentQrModalContent({
               onClick={onClose}
               className="btn-primary-gradient qr-md-btn-box-1"
             >
-              Hoàn tất & xem lịch hẹn
+              Hoàn tất và xem lịch hẹn
             </button>
           </div>
         ) : (
@@ -366,7 +366,7 @@ function PaymentQrModalContent({
                     className="btn-primary-gradient qr-md-flex-row-3"
                   >
                     <ArrowRight size={16} />
-                    <span>Đóng & đặt lịch mới</span>
+                    <span>Đóng và đặt lịch mới</span>
                   </button>
                 </div>
               ) : (
@@ -478,7 +478,7 @@ function PaymentQrModalContent({
                 onClick={onClose}
                 className="btn-filter-pill qr-md-text-17"
               >
-                Đóng & Thanh toán sau
+                Đóng và thanh toán sau
               </button>
 
               {!isExpired && (
