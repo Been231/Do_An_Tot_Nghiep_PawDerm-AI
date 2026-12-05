@@ -35,6 +35,26 @@ def create_pet(
     return result
 
 
+@router.put("/{pet_id}")
+def update_pet(
+    pet_id: str,
+    payload: Dict[str, Any] = Body(...),
+    claims: Dict[str, Any] = Depends(get_current_user),
+):
+    """Sửa hồ sơ thú cưng (khách hàng chỉ sửa được thú cưng của chính mình)."""
+    if claims.get("role") != "admin":
+        own_ids = {str(p.get("id")) for p in SupabaseService.get_user_pets(str(claims.get("sub")))}
+        if str(pet_id) not in own_ids:
+            raise HTTPException(status_code=403, detail="Bạn không có quyền sửa hồ sơ thú cưng này!")
+    pet_data = payload.get("pet", {})
+    if "name" in pet_data and not str(pet_data.get("name") or "").strip():
+        raise HTTPException(status_code=400, detail="Tên thú cưng không được để trống!")
+    result = SupabaseService.update_pet(pet_id, pet_data)
+    if not result.get("success"):
+        raise HTTPException(status_code=400, detail=result.get("detail", "Không cập nhật được hồ sơ thú cưng!"))
+    return result
+
+
 @router.delete("/{pet_id}")
 def delete_pet(pet_id: str, claims: Dict[str, Any] = Depends(get_current_user)):
     """Xóa hồ sơ thú cưng (khách hàng chỉ xóa được thú cưng của chính mình)."""

@@ -40,6 +40,19 @@ export const petService = {
   },
 
   /**
+   * Sửa hồ sơ thú cưng
+   */
+  async updatePet(petId, pet) {
+    const res = await fetch(`${API_BASE_URL}/pets/${petId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ pet })
+    });
+    if (!res.ok) throw await readError(res, 'Không cập nhật được hồ sơ thú cưng!');
+    return await res.json();
+  },
+
+  /**
    * Xóa hồ sơ thú cưng
    */
   async deletePet(petId) {

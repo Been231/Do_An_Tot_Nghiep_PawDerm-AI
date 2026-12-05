@@ -406,6 +406,25 @@ class SupabaseService:
         return {"success": True, "pet": payload}
 
     @classmethod
+    def update_pet(cls, pet_id: str, pet_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Cập nhật hồ sơ thú cưng (chỉ các trường được phép sửa)."""
+        editable = ("name", "species", "breed", "age", "weight", "notes")
+        changes = {k: pet_data[k] for k in editable if k in pet_data and pet_data[k] is not None}
+        if not changes:
+            return {"success": False, "detail": "Không có thông tin nào để cập nhật!"}
+        client = get_supabase_client()
+        if client:
+            try:
+                res = client.table("pets").update(changes).eq("id", pet_id).execute()
+                if res.data:
+                    return {"success": True, "pet": res.data[0]}
+            except Exception as e:
+                print(f"⚠️ Lỗi cập nhật pet: {e}")
+                return {"success": False, "detail": "Không cập nhật được hồ sơ thú cưng!"}
+        # Chế độ dữ liệu mẫu (không có DB): trả lại bản đã sửa để giao diện hiển thị
+        return {"success": True, "pet": {"id": pet_id, **changes}}
+
+    @classmethod
     def delete_pet(cls, pet_id: str) -> bool:
         """Xóa hồ sơ thú cưng."""
         client = get_supabase_client()
@@ -1256,7 +1275,8 @@ class SupabaseService:
             paid_appointments = tx_summary.get("paid_count", 0)
             total_revenue = tx_summary.get("total_revenue", 0)
             tx_list = tx_summary.get("transactions", [])
-            completed_appointments = sum(1 for t in tx_list if t.get("status") == "completed")
+            # Ca có kết luận bác sĩ: "completed" (quy trình khám mới) và "confirmed" (khám sơ bộ, quy trình cũ)
+            completed_appointments = sum(1 for t in tx_list if t.get("status") in ("completed", "confirmed"))
         except Exception as e_apt:
             print(f"⚠️ Không đọc được thống kê lịch hẹn cho dashboard: {e_apt}")
 

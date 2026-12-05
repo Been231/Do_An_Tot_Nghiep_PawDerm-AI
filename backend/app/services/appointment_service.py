@@ -424,6 +424,23 @@ class AppointmentService:
         return current_mins >= end_mins
 
     @classmethod
+    def _next_queue_number(cls, data: List[Dict[str, Any]], appointment_date: str, slot: str) -> int:
+        """STT tiếp theo của khung giờ = STT lớn nhất trong các lịch còn hiệu lực + 1."""
+        max_stt = 0
+        for a in data:
+            if (
+                a.get("appointment_date") == appointment_date
+                and a.get("appointment_time") == slot
+                and cls._is_active_booking(a)
+            ):
+                try:
+                    q_num = int(a.get("queue_number") or 0)
+                except (TypeError, ValueError):
+                    q_num = 0
+                max_stt = max(max_stt, q_num)
+        return max_stt + 1
+
+    @classmethod
     def get_slot_availability(cls, appointment_date: str) -> Dict[str, Any]:
         """Kiểm tra số người đã đặt, chỗ còn lại và trạng thái quá giờ cho 4 mốc giờ khám trong ngày."""
         data = cls._load_data()
@@ -437,6 +454,7 @@ class AppointmentService:
                 and cls._is_active_booking(a)
             )
             available = max(0, cls.MAX_SLOT_CAPACITY - booked)
+            next_q = cls._next_queue_number(data, appointment_date, slot)
             is_full = booked >= cls.MAX_SLOT_CAPACITY
             is_past = cls._is_slot_past(appointment_date, slot, now_dt)
             start_mins, end_mins = cls._parse_slot_minutes(slot)
@@ -449,8 +467,8 @@ class AppointmentService:
                 "is_selectable": (not is_full) and (not is_past),
                 "start_minutes": start_mins,
                 "end_minutes": end_mins,
-                "next_queue_number": booked + 1,
-                "next_queue_code": f"STT-{booked + 1:02d}"
+                "next_queue_number": next_q,
+                "next_queue_code": f"STT-{next_q:02d}"
             }
         return slots_info
 
@@ -487,13 +505,9 @@ class AppointmentService:
             )
 
         # 3. Tính số thứ tự bốc số (Queue Number) tăng dần trong khung giờ đó
-        max_stt = 0
-        for a in data:
-            if a.get("appointment_date") == app_date and a.get("appointment_time") == app_time:
-                q_num = a.get("queue_number")
-                if isinstance(q_num, int) and q_num > max_stt:
-                    max_stt = q_num
-        queue_number = max_stt + 1
+        #    Chỉ tính các lịch còn hiệu lực (đã thanh toán / đang chờ thanh toán trong 10 phút),
+        #    để lịch đã hủy hoặc hết hạn QR không làm số thứ tự bị nhảy cóc.
+        queue_number = cls._next_queue_number(data, app_date, app_time)
         queue_code = f"STT-{queue_number:02d}"
 
         # Mã lịch theo ngày giờ Việt Nam; số thứ tự = lớn nhất trong ngày + 1 (không trùng kể cả khi đã xóa lịch cũ)
