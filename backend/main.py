@@ -8,11 +8,14 @@ PawDerm AI - REST API Server (FastAPI Clean Architecture)
   5. Admin Router: /api/admin
 """
 
+import json
 import os
 import sys
 from pathlib import Path
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import Response
 
 # Đảm bảo thư mục backend luôn nằm trong sys.path
 backend_dir = Path(__file__).resolve().parent
@@ -28,8 +31,10 @@ from app.routers import (
     doctor as doctor_module,
     admin as admin_module,
     notifications as notifications_module,
-    appointments as appointments_module
+    appointments as appointments_module,
+    media as media_module
 )
+from app.core.media import externalize_images
 
 app = FastAPI(
     title=f"{config.APP_NAME} API Gateway",
@@ -68,6 +73,38 @@ app.include_router(doctor_module.router)
 app.include_router(admin_module.router)
 app.include_router(notifications_module.router)
 app.include_router(appointments_module.router)
+app.include_router(media_module.router)
+
+
+# Các API danh sách trả ảnh tổn thương dạng base64 (~200 KB/ảnh, lịch sử 47 lần quét ~7,6 MB).
+# Thay bằng đường dẫn /api/media/... để trình duyệt chỉ tải ảnh đang hiển thị và lưu đệm lâu dài.
+# Bỏ qua API xuất dữ liệu huấn luyện (cần giữ nguyên ảnh để huấn luyện ngoại tuyến).
+_KEEP_INLINE_IMAGES = ("/api/media", "/api/admin/dataset/export")
+
+
+@app.middleware("http")
+async def externalize_inline_images(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if (request.method != "GET" or not path.startswith("/api/") or path.startswith(_KEEP_INLINE_IMAGES)
+            or "application/json" not in response.headers.get("content-type", "")):
+        return response
+    body = b"".join([chunk async for chunk in response.body_iterator])
+    headers = {k: v for k, v in response.headers.items() if k.lower() != "content-length"}
+    if b"data:image/" in body:
+        try:
+            proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+            host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+            data = externalize_images(json.loads(body), f"{proto}://{host}")
+            body = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        except Exception as e:
+            print("Ghi chú rút gọn ảnh trong phản hồi:", e)
+    return Response(content=body, status_code=response.status_code, headers=headers)
+
+
+# Nén gzip các phản hồi lớn. Thêm SAU middleware trên để nằm ngoài cùng: nén kết quả đã rút gọn ảnh
+# (nếu nén trước, middleware trên chỉ thấy dữ liệu đã nén và không thay được ảnh base64).
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.get("/api/health", tags=["Health"])

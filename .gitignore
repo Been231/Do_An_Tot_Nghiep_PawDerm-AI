@@ -70,3 +70,7 @@ Thumbs.db
 # Ban dump Supabase chua du lieu nguoi dung (khong commit)
 backend/database/supabase_full_sync.sql
 
+
+# Dữ liệu sinh ra khi chạy backend (đệm ảnh, chuyển khoản chưa khớp)
+backend/app/data/media_cache/
+backend/app/data/unmatched_payments.json
