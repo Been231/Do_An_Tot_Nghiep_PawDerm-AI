@@ -151,6 +151,36 @@ export const appointmentService = {
   },
 
   /**
+   * Bác sĩ mở hồ sơ phòng khám: phiếu hẹn + ảnh AI + hồ sơ thú cưng + lịch sử ảnh AI + tiền sử khám
+   */
+  async getDoctorAppointmentDetail(appointmentId) {
+    const res = await fetch(`${API_BASE_URL}/appointments/doctor/${encodeURIComponent(appointmentId)}/detail`, {
+      headers: getAuthHeaders()
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Không thể tải hồ sơ ca khám');
+    }
+    return await res.json();
+  },
+
+  /**
+   * Bác sĩ lưu hồ sơ khám (finalize = true để hoàn tất ca khám)
+   */
+  async saveExam(appointmentId, examData) {
+    const res = await fetch(`${API_BASE_URL}/appointments/${encodeURIComponent(appointmentId)}/exam`, {
+      method: 'PUT',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(examData)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Lỗi khi lưu hồ sơ khám');
+    }
+    return await res.json();
+  },
+
+  /**
    * Bác sĩ thực hiện khám sơ bộ & dự đoán bệnh
    */
   async submitPreDiagnosis(appointmentId, preDiagData) {

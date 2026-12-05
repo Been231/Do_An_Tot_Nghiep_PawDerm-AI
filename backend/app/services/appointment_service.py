@@ -38,7 +38,27 @@ SLOT_ORDER = {
 }
 
 
+# Các trường hồ sơ khám mở rộng KHÔNG có cột riêng trên bảng public.appointments.
+# Chúng được gói vào một cột JSONB duy nhất `exam_record` khi đồng bộ Supabase và
+# được bung ra lại khi đọc -> không mất dữ liệu khám/ảnh AI sau khi tải lại trang.
+EXAM_RECORD_KEYS = (
+    "doctor_id", "pet_id",
+    "severity_level", "clinical_tests", "doctor_prescription_notes", "review_status",
+    "exam",  # hồ sơ khám chi tiết: hỏi bệnh, sinh hiệu, tổn thương, xét nghiệm, đơn thuốc, tái khám...
+    "called_at", "confirmed_at", "completed_at", "no_show_at", "cancel_reason",
+    "ai_disease_name", "ai_confidence", "ai_image_url", "ai_probabilities", "ai_severity",
+)
+
+# Trạng thái hợp lệ của một ca khám
+VALID_STATUSES = ("pending", "in_progress", "confirmed", "completed", "cancelled", "no_show")
+
+_UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
 class AppointmentService:
+    # Cờ: bảng Supabase chưa có cột exam_record (chưa chạy migration) -> chỉ lưu bản đầy đủ ở JSON cục bộ
+    _exam_col_missing = False
+
     HOSPITAL_ADDRESS = "1A Lê Thị Xuyến, quận Thanh Khuê, Đà Nẵng"
     HOSPITAL_PHONE = "0795477302"
     HOSPITAL_HOURS = "8h-17h"
@@ -198,7 +218,9 @@ class AppointmentService:
                 res = client.table("appointments").select("*").order("created_at", desc=True).execute()
                 if isinstance(res.data, list):
                     data = res.data
+                    local_by_id = {str(a.get("id")): a for a in cls._read_local_file()}
                     for item in data:
+                        cls._unpack_exam_record(item, local_by_id.get(str(item.get("id"))))
                         cls._normalize_item(item, data)
                     for item in cls._auto_cancel_expired(data):
                         cls._sync_appointment_to_supabase(item)
@@ -220,6 +242,41 @@ class AppointmentService:
             except Exception as e:
                 print("Lỗi đọc appointments_store.json:", e)
         return []
+
+    @classmethod
+    def _read_local_file(cls) -> List[Dict[str, Any]]:
+        """Đọc thô appointments_store.json (bản sao đầy đủ các trường khám mở rộng)."""
+        try:
+            if os.path.exists(APPOINTMENTS_FILE):
+                with open(APPOINTMENTS_FILE, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+                    return raw if isinstance(raw, list) else []
+        except Exception:
+            pass
+        return []
+
+    @staticmethod
+    def _is_empty(value: Any) -> bool:
+        return value is None or value == "" or value == [] or value == {} or value == 0 or value == 0.0
+
+    @classmethod
+    def _unpack_exam_record(cls, item: Dict[str, Any], local_item: Optional[Dict[str, Any]] = None) -> None:
+        """
+        Bung cột JSONB exam_record (Supabase) ra các trường phẳng của lịch hẹn.
+        Nếu DB chưa có cột này thì lấy bổ sung từ bản sao JSON cục bộ.
+        """
+        rec = item.pop("exam_record", None)
+        if isinstance(rec, str):
+            try:
+                rec = json.loads(rec)
+            except Exception:
+                rec = None
+        for source in (rec if isinstance(rec, dict) else None, local_item):
+            if not source:
+                continue
+            for key in EXAM_RECORD_KEYS:
+                if key in source and cls._is_empty(item.get(key)) and not cls._is_empty(source.get(key)):
+                    item[key] = source[key]
 
     @classmethod
     def _save_data(cls, data: List[Dict[str, Any]]):
@@ -294,7 +351,72 @@ class AppointmentService:
 
         matched = [a for a in data if str(a.get("user_id")) == str(user_id)]
         matched.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+        cls._hydrate_ai(matched)
         return matched
+
+    @classmethod
+    def customer_notifications(cls, user_id: str, limit: int = 20) -> List[Dict[str, Any]]:
+        """
+        Thông báo tiến trình khám cho chủ nuôi, sinh từ chính lịch hẹn:
+          - Bác sĩ gọi số (in_progress)  -> "Đến lượt khám" (mời vào phòng khám)
+          - Bác sĩ hoàn tất ca khám      -> "Đã có kết quả khám" (xem ở Lịch sử khám)
+          - Vắng mặt khi gọi số (no_show) -> "Bạn đã lỡ lượt gọi"
+        id gắn với thời điểm sự kiện nên mỗi lần gọi lại là một thông báo mới.
+        """
+        if not user_id:
+            return []
+        out: List[Dict[str, Any]] = []
+        today_vn = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
+        for a in cls._load_data():
+            if str(a.get("user_id")) != str(user_id):
+                continue
+            status = a.get("status")
+            stt = a.get("queue_code") or "STT"
+            pet = a.get("pet_name") or "bé cưng"
+            slot = f"{a.get('appointment_time') or ''}".strip()
+            # Chỉ nhắc "đến lượt khám" cho lịch của hôm nay (bỏ qua ca cũ bị bỏ dở)
+            if status == "in_progress" and a.get("called_at") and a.get("appointment_date") == today_vn:
+                out.append({
+                    "id": f"called-{a['id']}-{a['called_at']}",
+                    "type": "warning",
+                    "kind": "called",
+                    "title": f"📢 Đến lượt khám: {stt}",
+                    "message": f"Mời chủ nuôi đưa bé {pet} vào phòng khám ngay (ca {slot}).",
+                    "created_at": a["called_at"],
+                })
+            elif status in ("completed", "confirmed") and (a.get("completed_at") or a.get("confirmed_at")):
+                at = a.get("completed_at") or a.get("confirmed_at")
+                diag = a.get("doctor_pre_diagnosis") or "xem chi tiết"
+                follow = (a.get("exam") or {}).get("follow_up_date")
+                extra = f" Hẹn tái khám {follow[8:10]}/{follow[5:7]}/{follow[:4]}." if follow and len(follow) >= 10 else ""
+                out.append({
+                    "id": f"done-{a['id']}-{at}",
+                    "type": "success",
+                    "kind": "completed",
+                    "title": f"Đã có kết quả khám của bé {pet}",
+                    "message": f"Bác sĩ kết luận: {diag}. Xem đơn thuốc và in phiếu tại Lịch sử khám.{extra}",
+                    "created_at": at,
+                })
+            elif status == "no_show" and a.get("no_show_at"):
+                out.append({
+                    "id": f"noshow-{a['id']}-{a['no_show_at']}",
+                    "type": "warning",
+                    "kind": "no_show",
+                    "title": f"Bạn đã lỡ lượt gọi {stt}",
+                    "message": f"Bé {pet} chưa có mặt khi bác sĩ gọi số. Vui lòng báo quầy tiếp đón để được gọi lại.",
+                    "created_at": a["no_show_at"],
+                })
+        def _ts(n: Dict[str, Any]) -> float:
+            # Dữ liệu cũ có thể lưu giờ không kèm múi giờ -> coi là giờ Việt Nam
+            try:
+                dt = datetime.fromisoformat(str(n.get("created_at") or ""))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone(timedelta(hours=7)))
+                return dt.timestamp()
+            except ValueError:
+                return 0.0
+        out.sort(key=_ts, reverse=True)
+        return out[:limit]
 
     @classmethod
     def get_doctor_appointments(
@@ -345,11 +467,12 @@ class AppointmentService:
             d = item.get("appointment_date") or "9999-99-99"
             slot_idx = SLOT_ORDER.get(item.get("appointment_time"), 99)
             # Ca đang trong phòng khám (in_progress) ưu tiên hàng đầu trong ca
-            status_weight = 0 if item.get("status") == "in_progress" else (1 if item.get("status") == "pending" else 2)
+            status_weight = {"in_progress": 0, "pending": 1, "no_show": 2}.get(item.get("status"), 3)
             stt = item.get("queue_number") or 999
             return (d, slot_idx, status_weight, stt, item.get("created_at") or "")
 
         data.sort(key=sort_key)
+        cls._hydrate_ai(data)
         return data
 
     @classmethod
@@ -382,8 +505,10 @@ class AppointmentService:
         total_booked = len(day_items)
         paid_count = sum(1 for a in day_items if a.get("payment_status") == "paid")
         completed_count = sum(1 for a in day_items if a.get("status") in ["confirmed", "completed"])
+        no_show_count = sum(1 for a in day_items if a.get("status") == "no_show")
 
         return {
+            "no_show_count": no_show_count,
             "target_date": target_date,
             "total_booked": total_booked,
             "paid_count": paid_count,
@@ -648,7 +773,20 @@ class AppointmentService:
             created = cls._parse_dt(item.get("created_at"))
             if created:
                 sup_payload["created_at"] = created.isoformat()
-            client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
+            if not cls._exam_col_missing:
+                sup_payload["exam_record"] = {k: item.get(k) for k in EXAM_RECORD_KEYS if k in item}
+            try:
+                client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
+            except Exception as e_up:
+                if "exam_record" in sup_payload and "exam_record" in str(e_up):
+                    # Bảng chưa có cột exam_record -> lưu phần cốt lõi, hồ sơ khám đầy đủ vẫn nằm trong JSON cục bộ
+                    cls._exam_col_missing = True
+                    print("⚠️ Bảng appointments chưa có cột exam_record. Hãy chạy "
+                          "backend/database/migrations/add_exam_record.sql trên Supabase.")
+                    sup_payload.pop("exam_record", None)
+                    client.table("appointments").upsert(sup_payload, on_conflict="id").execute()
+                else:
+                    raise
         except Exception as e:
             print("Ghi chú đồng bộ Supabase appointments:", e)
 
@@ -761,66 +899,238 @@ class AppointmentService:
         if not target:
             return None
 
+        if target.get("status") in ("completed", "cancelled"):
+            return target
         target["status"] = "in_progress"
-        target["called_at"] = datetime.now().isoformat()
+        target["called_at"] = datetime.now(timezone.utc).isoformat()
         cls._save_data(data)
         cls._sync_appointment_to_supabase(target)
         return target
 
+    # ──────────────────────────────────────────────────────────────────────
+    # LUỒNG DỮ LIỆU HÌNH ẢNH: nạp lại ảnh & kết quả AI từ diagnosis_records
+    # ──────────────────────────────────────────────────────────────────────
     @classmethod
-    def submit_pre_diagnosis(cls, appointment_id: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    def _hydrate_ai(cls, items: List[Dict[str, Any]]) -> None:
         """
-        Bác sĩ khám sơ bộ & hội chẩn đối chiếu kết quả chẩn đoán AI:
-        - Lưu chẩn đoán lâm sàng của Bác sĩ (doctor_pre_diagnosis).
-        - Lưu mức độ nghiêm trọng (severity_level).
-        - Lưu các chỉ định xét nghiệm cận lâm sàng (clinical_tests).
-        - Lưu lời dặn dò y tế cho chủ nuôi (doctor_advice).
-        - Tự động đồng bộ cập nhật sang diagnosis_records & public.appointments trên Supabase!
+        Bổ sung ảnh tổn thương + kết quả AI cho các lịch hẹn có ai_diagnosis_id nhưng thiếu dữ liệu
+        (bảng appointments chỉ lưu khóa liên kết ai_diagnosis_id, ảnh gốc nằm ở diagnosis_records).
+        """
+        need = [
+            a for a in items
+            if a.get("ai_diagnosis_id") and (not a.get("ai_image_url") or not a.get("ai_disease_name"))
+        ]
+        ids = list({str(a["ai_diagnosis_id"]) for a in need if _UUID_RE.match(str(a["ai_diagnosis_id"]))})
+        if not ids:
+            return
+        try:
+            client = get_supabase_client()
+            if not client:
+                return
+            res = client.table("diagnosis_records").select(
+                "id, disease_name_vi, confidence, probabilities, severity, image_url, created_at"
+            ).in_("id", ids).execute()
+            by_id = {str(r.get("id")): r for r in (res.data or [])}
+        except Exception as e:
+            print("Ghi chú nạp ảnh AI cho lịch hẹn:", e)
+            return
+        for a in need:
+            rec = by_id.get(str(a.get("ai_diagnosis_id")))
+            if not rec:
+                continue
+            if not a.get("ai_image_url"):
+                a["ai_image_url"] = rec.get("image_url") or ""
+            if not a.get("ai_disease_name"):
+                a["ai_disease_name"] = rec.get("disease_name_vi") or ""
+            if not a.get("ai_confidence"):
+                a["ai_confidence"] = rec.get("confidence") or 0.0
+            if not a.get("ai_probabilities"):
+                a["ai_probabilities"] = rec.get("probabilities") or []
+            if not a.get("ai_severity"):
+                a["ai_severity"] = rec.get("severity") or ""
+            a["ai_scanned_at"] = rec.get("created_at")
+
+    @classmethod
+    def _find(cls, data: List[Dict[str, Any]], appointment_id: str) -> Optional[Dict[str, Any]]:
+        return next((a for a in data if str(a.get("id")) == str(appointment_id)), None)
+
+    @classmethod
+    def get_appointment_detail(cls, appointment_id: str) -> Optional[Dict[str, Any]]:
+        """
+        Hồ sơ đầy đủ cho phòng khám của Bác sĩ:
+        - Phiếu hẹn + ảnh/kết quả AI đính kèm.
+        - Hồ sơ thú cưng (giống, tuổi, cân nặng, tiền sử).
+        - Toàn bộ các lần chụp ảnh AI trước đây của bé (theo dõi diễn tiến tổn thương).
+        - Các lần khám trước tại viện (tiền sử khám, chẩn đoán, đơn thuốc cũ).
         """
         data = cls._load_data()
-        target = None
-        for item in data:
-            if item.get("id") == appointment_id:
-                target = item
-                break
-
+        target = cls._find(data, appointment_id)
         if not target:
             return None
+        cls._hydrate_ai([target])
 
-        now_iso = datetime.now().isoformat()
-        target["doctor_id"] = payload.get("doctor_id") or target.get("doctor_id") or "doc-001"
-        target["doctor_name"] = payload.get("doctor_name") or target.get("doctor_name") or "BS. CKII Nguyễn Thị Mai Hương"
-        target["doctor_pre_diagnosis"] = payload.get("doctor_pre_diagnosis") or target.get("doctor_pre_diagnosis") or "Bệnh nấm da"
-        target["severity_level"] = payload.get("severity_level") or "Trung bình - Cần đến viện soi vi nấm"
-        target["doctor_advice"] = payload.get("doctor_advice") or "Đeo loa chống liếm và đưa bé đến phòng khám đúng giờ hẹn."
-        target["clinical_tests"] = payload.get("clinical_tests") or []
-        target["doctor_prescription_notes"] = payload.get("doctor_prescription_notes") or ""
-        target["review_status"] = payload.get("review_status") or "agreed"  # 'agreed' | 'corrected'
-        target["status"] = payload.get("status") or "confirmed"
-        target["confirmed_at"] = now_iso
+        pet_profile: Dict[str, Any] = {}
+        ai_history: List[Dict[str, Any]] = []
+        try:
+            client = get_supabase_client()
+            if client:
+                pet_id = str(target.get("pet_id") or "")
+                q = client.table("pets").select("id, name, species, breed, age, weight, notes")
+                if _UUID_RE.match(pet_id):
+                    res = q.eq("id", pet_id).limit(1).execute()
+                elif _UUID_RE.match(str(target.get("user_id") or "")):
+                    res = q.eq("user_id", str(target.get("user_id"))).eq("name", str(target.get("pet_name") or "")).limit(1).execute()
+                else:
+                    res = None
+                if res and res.data:
+                    pet_profile = res.data[0]
+                if pet_profile.get("id"):
+                    hres = client.table("diagnosis_records").select(
+                        "id, disease_name_vi, confidence, probabilities, severity, image_url, "
+                        "clinical_notes, review_status, doctor_corrected_disease, created_at"
+                    ).eq("pet_id", pet_profile["id"]).order("created_at", desc=True).limit(12).execute()
+                    ai_history = hres.data or []
+        except Exception as e:
+            print("Ghi chú tải hồ sơ thú cưng cho phòng khám:", e)
+
+        # Nếu không có lịch sử AI trên DB nhưng phiếu có ảnh đính kèm -> vẫn hiển thị ảnh đó
+        if not ai_history and target.get("ai_image_url"):
+            ai_history = [{
+                "id": target.get("ai_diagnosis_id") or "attached",
+                "disease_name_vi": target.get("ai_disease_name"),
+                "confidence": target.get("ai_confidence"),
+                "probabilities": target.get("ai_probabilities") or [],
+                "severity": target.get("ai_severity"),
+                "image_url": target.get("ai_image_url"),
+                "created_at": target.get("ai_scanned_at") or target.get("created_at"),
+            }]
+
+        pet_key = (str(target.get("user_id")), str(target.get("pet_name") or "").strip().lower())
+        visit_history = [
+            {
+                "id": a.get("id"),
+                "appointment_date": a.get("appointment_date"),
+                "appointment_time": a.get("appointment_time"),
+                "service_title": a.get("service_title"),
+                "doctor_name": a.get("doctor_name"),
+                "doctor_pre_diagnosis": a.get("doctor_pre_diagnosis"),
+                "severity_level": a.get("severity_level"),
+                "doctor_advice": a.get("doctor_advice"),
+                "exam": a.get("exam") or {},
+                "status": a.get("status"),
+            }
+            for a in data
+            if str(a.get("id")) != str(appointment_id)
+            and (str(a.get("user_id")), str(a.get("pet_name") or "").strip().lower()) == pet_key
+            and a.get("doctor_pre_diagnosis")
+        ]
+        visit_history.sort(key=lambda x: x.get("appointment_date") or "", reverse=True)
+
+        return {
+            "appointment": target,
+            "pet_profile": pet_profile,
+            "ai_history": ai_history,
+            "visit_history": visit_history,
+        }
+
+    @staticmethod
+    def _prescription_text(prescriptions: Any) -> str:
+        """Chuyển bảng đơn thuốc thành văn bản (giữ tương thích trường doctor_prescription_notes cũ)."""
+        lines = []
+        for i, p in enumerate(prescriptions or [], start=1):
+            if not isinstance(p, dict) or not str(p.get("drug") or "").strip():
+                continue
+            parts = [str(p.get("drug")).strip()]
+            for key in ("dosage", "usage"):
+                if str(p.get(key) or "").strip():
+                    parts.append(str(p.get(key)).strip())
+            if str(p.get("days") or "").strip():
+                parts.append(f"{p.get('days')} ngày")
+            if str(p.get("quantity") or "").strip():
+                parts.append(f"SL: {p.get('quantity')}")
+            lines.append(f"{i}. " + " - ".join(parts))
+        return "\n".join(lines)
+
+    @classmethod
+    def save_exam(cls, appointment_id: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """
+        Bác sĩ lưu hồ sơ khám (lưu nháp hoặc hoàn tất):
+        - Hỏi bệnh, sinh hiệu, tổn thương, kết quả xét nghiệm, chẩn đoán, đơn thuốc, hẹn tái khám (exam).
+        - Kết luận chính (doctor_pre_diagnosis), mức độ, lời dặn.
+        - finalize=True: chốt ca khám (status = completed) và ghi nhận kết quả đối chiếu AI
+          sang diagnosis_records để phục vụ học chủ động (Active Learning).
+        """
+        data = cls._load_data()
+        target = cls._find(data, appointment_id)
+        if not target:
+            return None
+        if target.get("status") == "cancelled":
+            raise ValueError("Lịch hẹn đã bị hủy, không thể lưu hồ sơ khám!")
+
+        finalize = bool(payload.get("finalize"))
+        now_iso = datetime.now(timezone.utc).isoformat()
+        exam = payload.get("exam") if isinstance(payload.get("exam"), dict) else {}
+
+        target["doctor_id"] = payload.get("doctor_id") or target.get("doctor_id") or ""
+        target["doctor_name"] = payload.get("doctor_name") or target.get("doctor_name") or "Bác sĩ thú y"
+        if "doctor_pre_diagnosis" in payload:
+            target["doctor_pre_diagnosis"] = str(payload.get("doctor_pre_diagnosis") or "").strip()
+        if "severity_level" in payload:
+            target["severity_level"] = payload.get("severity_level") or ""
+        if "doctor_advice" in payload:
+            target["doctor_advice"] = str(payload.get("doctor_advice") or "").strip()
+        if "clinical_tests" in payload:
+            target["clinical_tests"] = payload.get("clinical_tests") or []
+        if exam:
+            target["exam"] = {**(target.get("exam") or {}), **exam}
+            target["doctor_prescription_notes"] = cls._prescription_text(target["exam"].get("prescriptions"))
+        elif "doctor_prescription_notes" in payload:
+            target["doctor_prescription_notes"] = payload.get("doctor_prescription_notes") or ""
+
+        # Đối chiếu với AI: đồng thuận hay hiệu chỉnh
+        ai_name = str(target.get("ai_disease_name") or "").strip()
+        diag = str(target.get("doctor_pre_diagnosis") or "").strip()
+        if payload.get("review_status") in ("agreed", "corrected"):
+            target["review_status"] = payload["review_status"]
+        elif ai_name and diag:
+            target["review_status"] = "agreed" if diag == ai_name else "corrected"
+
+        if finalize:
+            if not diag:
+                raise ValueError("Vui lòng nhập chẩn đoán của bác sĩ trước khi hoàn tất ca khám!")
+            target["status"] = "completed"
+            target["confirmed_at"] = target.get("confirmed_at") or now_iso
+            target["completed_at"] = now_iso
+        elif target.get("status") in ("pending", "no_show"):
+            # Bác sĩ đã bắt đầu ghi hồ sơ -> bệnh nhân đang trong phòng khám
+            target["status"] = "in_progress"
+            target["called_at"] = target.get("called_at") or now_iso
 
         cls._save_data(data)
         cls._sync_appointment_to_supabase(target)
 
-        # Đồng bộ sang Supabase / doctor_reviews_store nếu có liên kết AI
         ai_rec_id = target.get("ai_diagnosis_id")
-        if ai_rec_id:
+        if finalize and ai_rec_id and target.get("review_status") in ("agreed", "corrected"):
             try:
                 from app.database.supabase_service import SupabaseService
-                rev_status = payload.get("review_status") or "agreed"
-                corrected_dis = target["doctor_pre_diagnosis"] if rev_status == "corrected" else ""
+                rev_status = target["review_status"]
                 SupabaseService.submit_doctor_review(
                     record_id=ai_rec_id,
                     doctor_id=target["doctor_id"],
                     doctor_name=target["doctor_name"],
                     review_status=rev_status,
-                    corrected_disease=corrected_dis,
-                    notes=f"Hội chẩn trực tiếp tại viện qua lịch hẹn #{target.get('id')}: {target.get('doctor_advice')}"
+                    corrected_disease=diag if rev_status == "corrected" else "",
+                    notes=f"Chẩn đoán trực tiếp tại phòng khám (phiếu #{target.get('id')}): {diag}"
                 )
             except Exception as e_rev:
                 print("Lỗi đồng bộ sang diagnosis_records:", e_rev)
 
         return target
+
+    @classmethod
+    def submit_pre_diagnosis(cls, appointment_id: str, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        """Tương thích API cũ: lưu kết luận khám và chốt ca (giống save_exam với finalize)."""
+        return cls.save_exam(appointment_id, {**payload, "finalize": True})
 
     @classmethod
     def update_status(cls, appointment_id: str, new_status: str) -> bool:
@@ -829,7 +1139,7 @@ class AppointmentService:
         for item in data:
             if item.get("id") == appointment_id:
                 item["status"] = new_status
-                now_iso = datetime.now().isoformat()
+                now_iso = datetime.now(timezone.utc).isoformat()  # lưu kèm múi giờ, đồng bộ với call_patient / save_exam
                 if new_status == "cancelled" and item.get("payment_status") != "paid":
                     # Hủy lịch chưa thanh toán -> vô hiệu mã QR, không còn nhận chuyển khoản
                     item["payment_status"] = "expired"
@@ -839,6 +1149,11 @@ class AppointmentService:
                     item["called_at"] = now_iso
                 elif new_status == "completed":
                     item["completed_at"] = now_iso
+                elif new_status == "no_show":
+                    item["no_show_at"] = now_iso
+                elif new_status == "pending":
+                    # Gọi lại bệnh nhân vắng mặt -> quay lại hàng chờ, giữ nguyên STT
+                    item["no_show_at"] = None
                 cls._save_data(data)
                 cls._sync_appointment_to_supabase(item)
                 return True

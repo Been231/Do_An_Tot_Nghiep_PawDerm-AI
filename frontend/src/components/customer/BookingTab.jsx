@@ -250,12 +250,18 @@ export default function AppointmentBookingTab({
         setSelectedPetId(initialBookingData.pet.id);
       } else if (initialBookingData.pet?.name) {
         setCustomPetName(initialBookingData.pet.name);
+        if (initialBookingData.pet.species) setCustomPetSpecies(initialBookingData.pet.species);
         setSelectedPetId('custom');
       }
       if (initialBookingData.notes) {
         setNotes(initialBookingData.notes);
       }
-      setServiceTitle('Khám sơ bộ & Hội chẩn sau kết quả AI');
+      // Gói khám: mặc định "Khám sơ bộ sau chẩn đoán AI"; đặt lịch tái khám thì chọn gói "Tái khám"
+      setServiceTitle(initialBookingData.service_title || 'Khám sơ bộ & tư vấn sau chẩn đoán AI');
+      // Ngày hẹn tái khám do bác sĩ chỉ định (bỏ qua nếu đã qua ngày)
+      if (initialBookingData.appointment_date && initialBookingData.appointment_date >= formatDateYMD(new Date())) {
+        setAppointmentDate(initialBookingData.appointment_date);
+      }
       if (initialBookingData.ai_disease_name || initialBookingData.diseaseName) {
         setAttachedAIDiagnosis({
           ai_diagnosis_id: initialBookingData.ai_diagnosis_id || '',

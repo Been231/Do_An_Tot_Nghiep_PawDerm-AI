@@ -1,46 +1,29 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  CalendarCheck, Clock, MapPin, Phone, Stethoscope, AlertCircle, CheckCircle2,
-  Send, RefreshCw, User, ChevronRight, X, Sparkles, CreditCard, Play, Eye,
-  Maximize2, ArrowRight, ShieldCheck, Tag, FileText, Check, ChevronDown, Printer
+  RefreshCw, Sparkles, CreditCard, Play, Maximize2, Stethoscope, Printer, FileText,
+  DoorOpen, UserX, RotateCcw, Eye
 } from 'lucide-react';
 import { appointmentService } from '../../services/appointmentService';
-import { printHospitalMedicalSlip } from '../../utils/printMedicalSlip';
+import { printHospitalMedicalSlip, printPrescription } from '../../utils/printMedicalSlip';
 import '../../styles/doctorPortal.css';
+import '../../styles/doctorExam.css';
 import { formatDateVN } from '../../utils/formatDate';
 
-// Danh sách 4 nhóm bệnh da liễu cốt lõi chuẩn của hệ thống AI
-const CLINICAL_DISEASE_OPTIONS = [
-  'Bệnh nấm da',
-  'Bệnh ghẻ da',
-  'Viêm da & Ve rận',
-  'Da khỏe mạnh'
-];
+// Ngày theo giờ máy (YYYY-MM-DD), tránh lệch ngày do toISOString() dùng giờ UTC
+function localISODate(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
-const SEVERITY_LEVELS = [
-  'Nhẹ - Có thể tự theo dõi & chăm sóc tại nhà',
-  'Trung bình - Cần đến viện soi vi nấm & cạo biểu bì',
-  'Nguy hiểm - Cần đưa bé đến viện cấp cứu ngay'
-];
-
-const COMMON_TESTS = [
-  'Soi tươi vi nấm dưới kính hiển vi 40x - 100x',
-  'Cạo biểu bì sâu tìm ve bao lông Demodex',
-  'Soi đèn Wood (UV Wood’s lamp) phát hiện nấm sợi',
-  'Nhuộm Gram kiểm tra vi khuẩn tụ cầu (Staphylococcus)',
-  'Test nhanh dị nguyên & kháng sinh đồ'
-];
-
-export default function DoctorAppointmentQueue({ currentUser }) {
+export default function DoctorAppointmentQueue({ onOpenExam }) {
   const [appointments, setAppointments] = useState([]);
   const [queueSummary, setQueueSummary] = useState(null);
   const [loading, setLoading] = useState(false);
 
   // Bộ lọc
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const now = new Date();
-    return now.toISOString().slice(0, 10);
-  });
+  const [selectedDate, setSelectedDate] = useState(() => localISODate(0));
   const [dateFilterMode, setDateFilterMode] = useState('today'); // 'all' | 'today' | 'tomorrow' | 'custom'
   const [selectedSlot, setSelectedSlot] = useState(() => {
     const now = new Date();
@@ -51,18 +34,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
     if (mins >= 15 * 60 + 30 && mins < 17 * 60) return '15:30 - 17:00';
     return 'all';
   }); // 'all' | '08:00 - 09:30' ...
-  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'in_progress' | 'paid' | 'confirmed' | 'completed'
-
-  // Modal Khám sơ bộ & Hội chẩn
-  const [selectedAppointment, setSelectedAppointment] = useState(null);
-  const [showExamModal, setShowExamModal] = useState(false);
-  const [examTab, setExamTab] = useState('agree'); // 'agree' | 'custom'
-  const [clinicalDiagnosis, setClinicalDiagnosis] = useState('');
-  const [severityLevel, setSeverityLevel] = useState(SEVERITY_LEVELS[1]);
-  const [selectedTests, setSelectedTests] = useState([COMMON_TESTS[0]]);
-  const [doctorAdvice, setDoctorAdvice] = useState('');
-  const [doctorPrescription, setDoctorPrescription] = useState('');
-  const [savingExam, setSavingExam] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'in_progress' | 'no_show' | 'completed'
 
   // Modal Phóng to ảnh tổn thương
   const [zoomedImage, setZoomedImage] = useState(null);
@@ -86,16 +58,19 @@ export default function DoctorAppointmentQueue({ currentUser }) {
   }, []);
 
   // Tính ngày hôm nay & ngày mai
-  const todayStr = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const tomorrowStr = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
-  }, []);
+  const todayStr = useMemo(() => localISODate(0), []);
+  const tomorrowStr = useMemo(() => localISODate(1), []);
 
   useEffect(() => {
     loadAppointments();
-  }, [selectedDate, dateFilterMode, selectedSlot, statusFilter]);
+  }, [selectedDate, dateFilterMode, selectedSlot]);
+
+  // Lọc trạng thái ngay trên giao diện để các bộ đếm (Tất cả / Đang chờ / ...) luôn tính trên toàn ca trực
+  const visibleAppointments = statusFilter === 'all'
+    ? appointments
+    : appointments.filter(a => (statusFilter === 'completed'
+      ? a.status === 'completed' || a.status === 'confirmed'
+      : a.status === statusFilter));
 
   const loadAppointments = async () => {
     setLoading(true);
@@ -112,9 +87,6 @@ export default function DoctorAppointmentQueue({ currentUser }) {
       }
       if (selectedSlot !== 'all') {
         filters.time_slot = selectedSlot;
-      }
-      if (statusFilter !== 'all') {
-        filters.status = statusFilter;
       }
 
       const res = await appointmentService.getDoctorAppointments(filters);
@@ -136,93 +108,50 @@ export default function DoctorAppointmentQueue({ currentUser }) {
     }
   };
 
-  // Bác sĩ bấm gọi ca tiếp theo vào phòng khám
+  // Bác sĩ bấm gọi ca tiếp theo vào phòng khám (STT nhỏ nhất đang chờ)
   const handleCallNextPatient = async () => {
-    // Tìm ca đang chờ (pending) có STT nhỏ nhất
     const pendingList = appointments.filter(a => a.status === 'pending');
     if (pendingList.length === 0) {
-      alert('Hiện không còn bệnh nhân nào đang chờ trong danh sách ca trực này!');
+      alert('Hiện không còn bệnh nhân nào đang chờ trong danh sách này!');
       return;
     }
-    const nextPatient = pendingList[0];
-    await handleCallPatient(nextPatient.id, nextPatient.pet_name, nextPatient.queue_code);
+    await handleCallPatient(pendingList[0]);
   };
 
-  // Bác sĩ bấm gọi một ca cụ thể vào phòng khám
-  const handleCallPatient = async (aptId, petName, queueCode) => {
+  // Gọi một bệnh nhân vào phòng khám rồi mở ngay hồ sơ khám
+  const handleCallPatient = async (apt) => {
+    const inRoom = appointments.find(a => a.status === 'in_progress' && a.id !== apt.id);
+    if (inRoom && !window.confirm(
+      `Bé "${inRoom.pet_name}" (${inRoom.queue_code}) vẫn đang trong phòng khám và chưa hoàn tất.\n\nVẫn gọi ${apt.queue_code} - bé "${apt.pet_name}" vào khám?`
+    )) return;
     try {
-      await appointmentService.callPatient(aptId);
-      alert(`📢 ĐÃ GỌI VÀO PHÒNG KHÁM: [${queueCode || 'STT'}] Bé "${petName}". Trạng thái chuyển sang: Đang khám!`);
+      await appointmentService.callPatient(apt.id);
+      if (onOpenExam) onOpenExam(apt.id);
+      else loadAppointments();
+    } catch (e) {
+      alert('Lỗi: ' + e.message);
+    }
+  };
+
+  // Bệnh nhân không có mặt khi gọi số -> đánh dấu vắng mặt, gọi số kế tiếp
+  const handleNoShow = async (apt) => {
+    if (!window.confirm(`Đánh dấu ${apt.queue_code} - bé "${apt.pet_name}" vắng mặt? Có thể gọi lại sau.`)) return;
+    try {
+      await appointmentService.updateStatus(apt.id, 'no_show');
       loadAppointments();
     } catch (e) {
       alert('Lỗi: ' + e.message);
     }
   };
 
-  // Bác sĩ mở Modal Khám sơ bộ & Hội chẩn
-  const handleOpenExamModal = (apt) => {
-    setSelectedAppointment(apt);
-    // Nếu có kết quả AI chẩn đoán đính kèm
-    if (apt.ai_disease_name) {
-      setClinicalDiagnosis(apt.doctor_pre_diagnosis || apt.ai_disease_name);
-      setExamTab(apt.doctor_pre_diagnosis && apt.doctor_pre_diagnosis !== apt.ai_disease_name ? 'custom' : 'agree');
-    } else {
-      setClinicalDiagnosis(apt.doctor_pre_diagnosis || CLINICAL_DISEASE_OPTIONS[0]);
-      setExamTab('custom');
-    }
-    setSeverityLevel(apt.severity_level || SEVERITY_LEVELS[1]);
-    setSelectedTests(apt.clinical_tests && apt.clinical_tests.length > 0 ? apt.clinical_tests : [COMMON_TESTS[0]]);
-    setDoctorAdvice(apt.doctor_advice || 'Không tắm xà phòng hoặc bôi thuốc lạ trong 24h trước khi đến viện để soi vi nấm chuẩn xác. Đeo loa chống liếm liên tục tránh làm loét sâu hơn.');
-    setDoctorPrescription(apt.doctor_prescription_notes || '');
-    setShowExamModal(true);
-  };
-
-  // Bác sĩ lưu kết quả khám & hội chẩn
-  const handleSaveExam = async (e) => {
-    e.preventDefault();
-    if (!selectedAppointment) return;
-
-    setSavingExam(true);
+  // Chủ nuôi quay lại -> đưa về hàng chờ, giữ nguyên số thứ tự
+  const handleRequeue = async (apt) => {
     try {
-      const reviewStatus = examTab === 'agree' ? 'agreed' : 'corrected';
-      await appointmentService.submitPreDiagnosis(selectedAppointment.id, {
-        doctor_id: currentUser?.id || 'doc-001',
-        doctor_name: currentUser?.full_name || 'BS. CKII Nguyễn Thị Mai Hương',
-        doctor_pre_diagnosis: clinicalDiagnosis,
-        severity_level: severityLevel,
-        clinical_tests: selectedTests,
-        doctor_advice: doctorAdvice,
-        doctor_prescription_notes: doctorPrescription,
-        review_status: reviewStatus,
-        status: 'confirmed'
-      });
-
-      alert(`✅ Đã lưu kết quả khám sơ bộ & gửi hướng dẫn cho chủ nuôi bé "${selectedAppointment.pet_name}" thành công!`);
-      setShowExamModal(false);
+      await appointmentService.updateStatus(apt.id, 'pending');
       loadAppointments();
-    } catch (err) {
-      alert('Lỗi: ' + (err.message || 'Không thể lưu kết quả'));
-    } finally {
-      setSavingExam(false);
+    } catch (e) {
+      alert('Lỗi: ' + e.message);
     }
-  };
-
-  // Bác sĩ hoàn tất ca khám
-  const handleCompleteAppointment = async (aptId, petName) => {
-    if (!window.confirm(`Xác nhận bé "${petName}" đã hoàn tất ca khám và điều trị tại bệnh viện?`)) return;
-    try {
-      await appointmentService.updateStatus(aptId, 'completed');
-      alert(`✅ Đã hoàn tất ca khám cho bé "${petName}"!`);
-      loadAppointments();
-    } catch (err) {
-      alert('Lỗi: ' + err.message);
-    }
-  };
-
-  const toggleTest = (test) => {
-    setSelectedTests(prev =>
-      prev.includes(test) ? prev.filter(t => t !== test) : [...prev, test]
-    );
   };
 
   return (
@@ -234,7 +163,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
             <span>🏥</span> Hàng đợi khám bệnh viện theo số thứ tự (STT)
           </h2>
           <p className="doc-q-text-1">
-            Hệ thống bốc số tự động: Sắp xếp theo <strong>thứ tự ai tới trước - ai tới sau</strong>, tích hợp <strong>ảnh & kết quả chẩn đoán AI</strong> để bác sĩ hội chẩn nhanh.
+            Gọi bệnh nhân theo <strong>số thứ tự</strong> → khám tại <strong>Phòng khám</strong> (hỏi bệnh, khám, xét nghiệm, chẩn đoán, kê đơn) → <strong>hoàn tất & in phiếu</strong>.
           </p>
         </div>
 
@@ -365,14 +294,14 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                 className={`btn-filter-pill ${dateFilterMode === 'today' ? 'active' : ''}`}
                 onClick={() => handleDateModeChange('today')}
               >
-                Hôm nay ({todayStr})
+                Hôm nay ({formatDateVN(todayStr)})
               </button>
               <button
                 type="button"
                 className={`btn-filter-pill ${dateFilterMode === 'tomorrow' ? 'active' : ''}`}
                 onClick={() => handleDateModeChange('tomorrow')}
               >
-                Ngày mai ({tomorrowStr})
+                Ngày mai ({formatDateVN(tomorrowStr)})
               </button>
               <button
                 type="button"
@@ -457,17 +386,17 @@ export default function DoctorAppointmentQueue({ currentUser }) {
               </button>
               <button
                 type="button"
-                className={`btn-filter-pill ${statusFilter === 'confirmed' ? 'active' : ''}`}
-                onClick={() => setStatusFilter('confirmed')}
+                className={`btn-filter-pill ${statusFilter === 'no_show' ? 'active' : ''}`}
+                onClick={() => setStatusFilter('no_show')}
               >
-                ✓ Đã có chẩn đoán ({appointments.filter(a => a.status === 'confirmed').length})
+                Vắng mặt ({appointments.filter(a => a.status === 'no_show').length})
               </button>
               <button
                 type="button"
                 className={`btn-filter-pill ${statusFilter === 'completed' ? 'active' : ''}`}
                 onClick={() => setStatusFilter('completed')}
               >
-                ✅ Hoàn tất ({appointments.filter(a => a.status === 'completed').length})
+                ✅ Hoàn tất ({appointments.filter(a => a.status === 'completed' || a.status === 'confirmed').length})
               </button>
             </div>
           </div>
@@ -480,7 +409,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
           <div className="donut-spinner mx-auto mb-3" />
           <p className="doc-q-text-15">Đang tải hàng đợi bệnh nhân...</p>
         </div>
-      ) : appointments.length === 0 ? (
+      ) : visibleAppointments.length === 0 ? (
         <div className="card text-center p-5 doc-q-card-box-4">
           <div className="doc-q-text-16">🐾🗓️</div>
           <h4 className="doc-q-text-17">
@@ -492,7 +421,7 @@ export default function DoctorAppointmentQueue({ currentUser }) {
         </div>
       ) : (
         <div className="doc-q-flex-row-11">
-          {appointments.map((apt, index) => {
+          {visibleAppointments.map((apt, index) => {
             const isCurrentCalling = apt.status === 'in_progress';
             const isPaid = apt.payment_status === 'paid';
             const hasAI = Boolean(apt.ai_disease_name || apt.ai_image_url);
@@ -585,6 +514,8 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                         ? '✓ Đã có chẩn đoán'
                         : apt.status === 'completed'
                         ? '✅ Đã hoàn tất'
+                        : apt.status === 'no_show'
+                        ? '✕ Vắng mặt'
                         : '⏳ Chờ đến lượt'}
                     </span>
                   </div>
@@ -725,291 +656,104 @@ export default function DoctorAppointmentQueue({ currentUser }) {
                             🔬 {apt.clinical_tests.length} xét nghiệm chỉ định
                           </div>
                         )}
-                        <div className="doc-q-text-32">
-                          "{apt.doctor_advice}"
-                        </div>
+                        {apt.doctor_advice && (
+                          <div className="doc-q-text-32">
+                            "{apt.doctor_advice}"
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="doc-q-text-33">
-                        Bác sĩ chưa tiếp nhận khám. Vui lòng bấm "Khám & Hội chẩn sau AI" để đưa ra kết luận.
+                        {isCurrentCalling ? 'Đang khám — mở Phòng khám để tiếp tục ghi hồ sơ.' : 'Chưa khám. Bấm "Gọi vào khám" khi đến lượt.'}
                       </div>
                     )}
                   </div>
                 </div>
 
-                {/* DÒNG 3: CÁC NÚT THAO TÁC CỦA BÁC SĨ */}
+                {/* DÒNG 3: CÁC NÚT THAO TÁC CỦA BÁC SĨ (theo trạng thái ca khám) */}
                 <div className="doc-q-flex-between-6">
-                  {/* NÚT GỌI VÀO PHÒNG KHÁM */}
-                  {apt.status === 'pending' && (
+                  {(apt.status === 'pending' || apt.status === 'no_show') && (
                     <button
                       type="button"
-                      className="btn-filter-pill doc-q-flex-row-21"
-                      onClick={() => handleCallPatient(apt.id, apt.pet_name, apt.queue_code)}
+                      className="btn-primary-gradient doc-q-flex-row-22"
+                      onClick={() => handleCallPatient(apt)}
                     >
-                      <Play size={14} />
-                      <span>Mời vào phòng khám</span>
+                      <Play size={15} />
+                      <span>{apt.status === 'no_show' ? 'Gọi lại vào khám' : 'Gọi vào khám'}</span>
                     </button>
                   )}
 
-                  {/* NÚT KHÁM SƠ BỘ & HỘI CHẨN AI */}
-                  <button
-                    type="button"
-                    className="btn-primary-gradient doc-q-flex-row-22"
-                    onClick={() => handleOpenExamModal(apt)}
-                  >
-                    <Stethoscope size={15} />
-                    <span>{apt.doctor_pre_diagnosis ? 'Sửa chẩn đoán & Hội chẩn AI' : 'Khám & Hội chẩn sau AI'}</span>
-                  </button>
-
-                  {/* NÚT IN PHIẾU KẾT QUẢ KHÁM LÂM SÀNG */}
-                  {apt.doctor_pre_diagnosis && (
+                  {isCurrentCalling && (
                     <button
                       type="button"
-                      className="btn-export-pdf compact"
-                      onClick={() => printHospitalMedicalSlip(apt)}
-                      title="In hoặc xuất PDF Phiếu kết quả khám lâm sàng & chỉ định"
+                      className="btn-primary-gradient doc-q-flex-row-22"
+                      onClick={() => onOpenExam && onOpenExam(apt.id)}
                     >
-                      <Printer size={14} />
-                      <span>In phiếu khám</span>
+                      <DoorOpen size={15} />
+                      <span>Tiếp tục khám</span>
                     </button>
                   )}
 
-                  {/* NÚT HOÀN TẤT CA KHÁM */}
-                  {apt.status !== 'completed' && (
+                  {(apt.status === 'completed' || apt.status === 'confirmed') && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-filter-pill"
+                        onClick={() => onOpenExam && onOpenExam(apt.id)}
+                      >
+                        <Eye size={14} />
+                        <span>Xem bệnh án</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-export-pdf compact"
+                        onClick={() => printHospitalMedicalSlip(apt)}
+                        title="In phiếu kết quả khám"
+                      >
+                        <Printer size={14} />
+                        <span>In phiếu khám</span>
+                      </button>
+                      {((apt.exam?.prescriptions || []).length > 0 || apt.doctor_prescription_notes) && (
+                        <button
+                          type="button"
+                          className="btn-export-pdf compact"
+                          onClick={() => printPrescription(apt)}
+                          title="In đơn thuốc"
+                        >
+                          <FileText size={14} />
+                          <span>In đơn thuốc</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+
+                  {(apt.status === 'pending' || isCurrentCalling) && (
                     <button
                       type="button"
-                      className="btn-filter-pill doc-q-flex-row-23"
-                      onClick={() => handleCompleteAppointment(apt.id, apt.pet_name)}
-                      title="Xác nhận hoàn tất ca khám cho bệnh nhân"
+                      className="btn-filter-pill dq-btn-noshow"
+                      onClick={() => handleNoShow(apt)}
+                      title="Chủ nuôi không có mặt khi gọi số"
                     >
-                      <CheckCircle2 size={15} />
-                      <span>Hoàn tất ca khám</span>
+                      <UserX size={14} />
+                      <span>Vắng mặt</span>
+                    </button>
+                  )}
+
+                  {apt.status === 'no_show' && (
+                    <button
+                      type="button"
+                      className="btn-filter-pill"
+                      onClick={() => handleRequeue(apt)}
+                      title="Đưa về hàng chờ, giữ nguyên số thứ tự"
+                    >
+                      <RotateCcw size={14} />
+                      <span>Đưa về hàng chờ</span>
                     </button>
                   )}
                 </div>
               </div>
             );
           })}
-        </div>
-      )}
-
-      {/* 5. MODAL KHÁM SƠ BỘ & HỘI CHẨN ĐỐI CHIẾU KẾT QUẢ AI */}
-      {showExamModal && selectedAppointment && (
-        <div
-          className="pf-overlay doc-q-flex-between-7"
-          onClick={() => setShowExamModal(false)}
-        >
-          <div
-            className="pf-modal-clean doc-q-card-box-17"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* MODAL HEADER */}
-            <div className="flex-between pb-3 mb-3 doc-q-block-3">
-              <div className="doc-q-flex-row-2">
-                <div className="doc-q-flex-between-8">
-                  <Stethoscope size={20} className="doc-q-text-34" />
-                </div>
-                <div>
-                  <h3 className="doc-q-text-35">
-                    Khám & hội chẩn lâm sàng ({selectedAppointment.queue_code || 'STT'})
-                  </h3>
-                  <div className="doc-q-text-19">
-                    Bệnh nhân: <strong>{selectedAppointment.pet_name}</strong> ({selectedAppointment.pet_species}) · Chủ nuôi: <strong>{selectedAppointment.owner_name}</strong> ({selectedAppointment.phone})
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="pf-close doc-q-card-box-18"
-                onClick={() => setShowExamModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* BỐ CỤC 2 CỘT: CỘT TRÁI DỮ LIỆU AI - CỘT PHẢI KẾT LUẬN BÁC SĨ */}
-            <form onSubmit={handleSaveExam}>
-              <div className="doc-q-grid-3">
-                {/* CỘT TRÁI: DỮ LIỆU & ẢNH QUÉT CỦA MÔ HÌNH AI */}
-                <div className="doc-q-card-box-19">
-                  <div className="doc-q-flex-row-24">
-                    <Sparkles size={15} />
-                    <span>DỮ LIỆU AI QUÉT BAN ĐẦU</span>
-                  </div>
-
-                  {/* ẢNH TỔN THƯƠNG DA */}
-                  {selectedAppointment.ai_image_url ? (
-                    <div className="doc-q-block-6">
-                      <img
-                        src={selectedAppointment.ai_image_url}
-                        alt="Ảnh tổn thương da"
-                        className="doc-q-card-box-20"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setZoomedImage(selectedAppointment.ai_image_url)}
-                        className="doc-q-flex-row-25"
-                      >
-                        <Maximize2 size={12} />
-                        <span>Phóng to xem</span>
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="doc-q-flex-between-9">
-                      Chưa có ảnh quét từ AI
-                    </div>
-                  )}
-
-                  {/* THÔNG TIN AI DỰ ĐOÁN */}
-                  <div className="doc-q-card-box-21">
-                    <div className="doc-q-text-36">Mô hình AI dự đoán:</div>
-                    <div className="doc-q-text-37">
-                      {selectedAppointment.ai_disease_name || 'Chưa qua quét AI'}
-                    </div>
-                    {selectedAppointment.ai_confidence > 0 && (
-                      <div className="doc-q-text-38">
-                        Độ tin cậy: {selectedAppointment.ai_confidence}%
-                      </div>
-                    )}
-
-                    {selectedAppointment.notes && (
-                      <div className="doc-q-text-39">
-                        <strong>Mô tả lâm sàng của chủ:</strong> "{selectedAppointment.notes}"
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* CỘT PHẢI: QUYẾT ĐỊNH CHUYÊN MÔN CỦA BÁC SĨ */}
-                <div>
-                  {/* TAB CHỌN NHANH: ĐỒNG Ý AI HAY CHỈNH SỬA */}
-                  {selectedAppointment.ai_disease_name && (
-                    <div className="sub-nav-tabs mb-3 doc-q-card-box-22">
-                      <button
-                        type="button"
-                        className={`sub-tab-btn ${examTab === 'agree' ? 'active' : ''} doc-q-text-40`}
-                        onClick={() => {
-                          setExamTab('agree');
-                          setClinicalDiagnosis(selectedAppointment.ai_disease_name);
-                        }}
-                      >
-                        <Check size={14} />
-                        <span>Đồng thuận với kết quả AI</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={`sub-tab-btn ${examTab === 'custom' ? 'active' : ''} doc-q-text-40`}
-                        onClick={() => setExamTab('custom')}
-                      >
-                        <span>✏️ Chẩn đoán y khoa khác</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {/* CHỌN BỆNH CHẨN ĐOÁN LÂM SÀNG */}
-                  <div className="mb-3">
-                    <label className="doc-q-text-41">
-                      Bác sĩ kết luận chẩn đoán lâm sàng *
-                    </label>
-                    <select
-                      className="clean-input-pill mb-2 doc-q-card-box-23"
-                      value={clinicalDiagnosis}
-                      onChange={(e) => setClinicalDiagnosis(e.target.value)}
-                    >
-                      {CLINICAL_DISEASE_OPTIONS.map((opt, i) => (
-                        <option key={i} value={opt}>{opt}</option>
-                      ))}
-                      <option value="custom_other">+ Nhập bệnh lý khác...</option>
-                    </select>
-
-                    {clinicalDiagnosis === 'custom_other' && (
-                      <input
-                        type="text"
-                        className="clean-input-pill doc-q-card-box-23"
-                        placeholder="Nhập tên bệnh chẩn đoán..."
-                        onChange={(e) => setClinicalDiagnosis(e.target.value)}
-                       
-                        required
-                      />
-                    )}
-                  </div>
-
-                  {/* MỨC ĐỘ ƯU TIÊN / NGUY HIỂM */}
-                  <div className="mb-3">
-                    <label className="doc-q-text-41">
-                      Đánh giá mức độ ưu tiên lâm sàng *
-                    </label>
-                    <select
-                      className="clean-input-pill doc-q-card-box-23"
-                      value={severityLevel}
-                      onChange={(e) => setSeverityLevel(e.target.value)}
-                    >
-                      {SEVERITY_LEVELS.map((sev, i) => (
-                        <option key={i} value={sev}>{sev}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* CHỈ ĐỊNH XÉT NGHIỆM TẠI VIỆN */}
-                  <div className="mb-3">
-                    <label className="doc-q-text-41">
-                      Chỉ định xét nghiệm cận lâm sàng tại phòng khám:
-                    </label>
-                    <div className="doc-q-flex-row-26">
-                      {COMMON_TESTS.map((t, idx) => (
-                        <label
-                          key={idx}
-                          className="doc-q-flex-row-27" 
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedTests.includes(t)}
-                            onChange={() => toggleTest(t)}
-                          />
-                          <span>{t}</span>
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* LỜI DẶN DÒ Y TẾ CHO CHỦ NUÔI */}
-                  <div className="mb-4">
-                    <label className="doc-q-text-41">
-                      Lời dặn dò y tế & Hướng dẫn chuẩn bị trước khi đến viện *
-                    </label>
-                    <textarea
-                      rows={3}
-                      className="clean-input-pill doc-q-card-box-24"
-                      placeholder="Dặn dò chủ nuôi về cách ly, kiêng cữ xà phòng tắm, đeo loa bảo vệ..."
-                      value={doctorAdvice}
-                      onChange={(e) => setDoctorAdvice(e.target.value)}
-                     
-                      required
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* FOOTER NÚT BẤM */}
-              <div className="doc-q-flex-between-10">
-                <button
-                  type="button"
-                  className="btn-filter-pill doc-q-block-7"
-                  onClick={() => setShowExamModal(false)}
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="submit"
-                  className="btn-primary-gradient doc-q-flex-row-28"
-                  disabled={savingExam}
-                >
-                  <Send size={15} />
-                  <span>{savingExam ? 'Đang lưu...' : 'Lưu kết luận khám'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
         </div>
       )}
 

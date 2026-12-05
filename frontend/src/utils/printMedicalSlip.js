@@ -1,290 +1,278 @@
 import { formatDateVN } from './formatDate';
 
 /**
- * Xuất / In Phiếu Kết Quả Khám Lâm Sàng & Chỉ Định Y Khoa (Bệnh viện Thú Y PawDerm Đà Nẵng)
- * Dùng chung cho cả Chủ nuôi (HistoryTab) và Bác sĩ thú y (DoctorAppointmentQueue)
+ * In Phiếu Kết Quả Khám Bệnh & Đơn Thuốc (Bệnh viện Thú Y PawDerm Đà Nẵng) — khổ A4.
+ * Dùng chung cho Chủ nuôi (HistoryTab) và Bác sĩ thú y (Phòng khám, Hồ sơ đã khám).
+ *
+ *  - printHospitalMedicalSlip(apt): phiếu kết quả khám đầy đủ
+ *      (hành chính, hỏi bệnh, khám lâm sàng, hình ảnh AI, xét nghiệm, chẩn đoán, điều trị, tái khám)
+ *  - printPrescription(apt): đơn thuốc riêng để giao cho chủ nuôi / quầy thuốc
  */
-export function printHospitalMedicalSlip(apt) {
-  if (!apt) return;
 
-  const printWin = window.open('', '_blank', 'width=860,height=920');
-  if (!printWin) {
-    alert('Vui lòng cho phép trình duyệt mở cửa sổ Pop-up để in Phiếu kết quả khám!');
+const HOSPITAL_NAME = 'BỆNH VIỆN THÚ Y PAWDERM ĐÀ NẴNG';
+const DEFAULT_ADDRESS = '1A Lê Thị Xuyến, quận Thanh Khê, Đà Nẵng';
+const DEFAULT_PHONE = '0795477302';
+
+function esc(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+const nl2br = (value) => esc(value).replace(/\n/g, '<br/>');
+
+function fmtDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return formatDateVN(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+
+function signDate(apt) {
+  const src = apt.completed_at || apt.confirmed_at;
+  const d = src ? new Date(src) : new Date();
+  const ok = !Number.isNaN(d.getTime());
+  const day = ok ? d : new Date();
+  return `Đà Nẵng, ngày ${day.getDate()} tháng ${day.getMonth() + 1} năm ${day.getFullYear()}`;
+}
+
+const BASE_CSS = `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Times New Roman", Times, serif; color: #111827; background: #f1f5f9; padding: 24px; line-height: 1.5; font-size: 14px; }
+  .page { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 14mm 15mm; box-shadow: 0 10px 25px rgba(0,0,0,0.08); }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px double #0f766e; padding-bottom: 10px; margin-bottom: 12px; gap: 16px; }
+  .brand h2 { font-size: 15px; color: #0f766e; text-transform: uppercase; }
+  .brand p { font-size: 12px; color: #374151; }
+  .motto { text-align: center; }
+  .motto h3 { font-size: 13px; text-transform: uppercase; }
+  .motto p { font-size: 12.5px; font-weight: 700; text-decoration: underline; }
+  .title { text-align: center; margin: 6px 0 12px; }
+  .title h1 { font-size: 20px; color: #0f766e; text-transform: uppercase; letter-spacing: .3px; }
+  .meta { display: flex; justify-content: center; gap: 10px; margin-top: 6px; font-family: Arial, sans-serif; font-size: 11.5px; font-weight: 700; flex-wrap: wrap; }
+  .meta span { padding: 3px 10px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; }
+  .meta .stt { background: #0f766e; color: #fff; border-color: #0f766e; }
+  .sec { border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 13px; margin-bottom: 10px; page-break-inside: avoid; }
+  .sec-t { font-family: Arial, sans-serif; font-size: 12.5px; font-weight: 700; color: #0f766e; text-transform: uppercase; border-bottom: 1px dashed #cbd5e1; padding-bottom: 3px; margin-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 18px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 14px; }
+  .muted { color: #6b7280; }
+  .warn { color: #b91c1c; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f0fdfa; font-family: Arial, sans-serif; font-size: 12px; }
+  .dx { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 6px; padding: 8px 12px; margin: 4px 0 6px; }
+  .dx .main { font-size: 17px; font-weight: 700; color: #166534; }
+  .advice { background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; padding: 7px 11px; margin-top: 6px; }
+  .ai-row { display: flex; gap: 12px; align-items: flex-start; }
+  .ai-row img { width: 120px; height: 90px; object-fit: cover; border: 1px solid #cbd5e1; border-radius: 4px; }
+  .sign { display: flex; justify-content: space-between; margin-top: 18px; text-align: center; page-break-inside: avoid; }
+  .sign > div { width: 45%; }
+  .sign .space { height: 62px; display: flex; align-items: center; justify-content: center; color: #0f766e; font-style: italic; font-size: 12.5px; }
+  .toolbar { width: 210mm; margin: 0 auto 12px; display: flex; justify-content: flex-end; gap: 8px; font-family: Arial, sans-serif; }
+  .toolbar button { background: #0f766e; color: #fff; border: 0; padding: 8px 18px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
+  .toolbar button.ghost { background: #fff; color: #0f766e; border: 1px solid #0f766e; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    body { background: #fff; padding: 0; }
+    .toolbar { display: none; }
+    .page { box-shadow: none; width: auto; min-height: auto; }
+  }
+`;
+
+function header(apt) {
+  return `
+  <div class="head">
+    <div class="brand">
+      <h2>${HOSPITAL_NAME}</h2>
+      <p>Đ/c: ${esc(apt.hospital_address || DEFAULT_ADDRESS)}</p>
+      <p>Hotline: ${esc(apt.hospital_phone || DEFAULT_PHONE)} — Chuyên khoa Da liễu &amp; Ký sinh trùng</p>
+    </div>
+    <div class="motto">
+      <h3>Cộng hòa xã hội chủ nghĩa Việt Nam</h3>
+      <p>Độc lập - Tự do - Hạnh phúc</p>
+    </div>
+  </div>`;
+}
+
+function patientBlock(apt, exam) {
+  const v = exam.vitals || {};
+  return `
+  <div class="sec">
+    <div class="sec-t">I. Thông tin hành chính</div>
+    <div class="grid">
+      <div><strong>Chủ nuôi:</strong> ${esc(apt.owner_name || 'Khách hàng')}</div>
+      <div><strong>Số điện thoại:</strong> ${esc(apt.phone || '—')}</div>
+      <div><strong>Tên thú cưng:</strong> ${esc(apt.pet_name || 'Bé cưng')} (${esc(apt.pet_species || 'Chó / Mèo')})</div>
+      <div><strong>Cân nặng:</strong> ${v.weight ? `${esc(v.weight)} kg` : '—'}</div>
+      <div><strong>Dịch vụ:</strong> ${esc(apt.service_title || 'Khám chuyên khoa Da liễu')}</div>
+      <div><strong>Ngày khám:</strong> ${esc(formatDateVN(apt.appointment_date))} (${esc(apt.appointment_time || '')})</div>
+    </div>
+  </div>`;
+}
+
+function signature(apt, leftTitle = 'Chủ nuôi / Người đưa khám') {
+  return `
+  <div class="sign">
+    <div>
+      <strong>${leftTitle.toUpperCase()}</strong>
+      <div class="space">(Ký, ghi rõ họ tên)</div>
+      <div><strong>${esc(apt.owner_name || '')}</strong></div>
+    </div>
+    <div>
+      <em>${signDate(apt)}</em><br/>
+      <strong>BÁC SĨ KHÁM BỆNH</strong>
+      <div class="space">(Ký, ghi rõ họ tên)</div>
+      <div><strong>${esc(apt.doctor_name || 'Bác sĩ thú y')}</strong></div>
+    </div>
+  </div>`;
+}
+
+function prescriptionTable(exam, apt) {
+  const rows = (exam.prescriptions || []).filter(p => p && String(p.drug || '').trim());
+  if (rows.length === 0) {
+    return apt.doctor_prescription_notes
+      ? `<div>${nl2br(apt.doctor_prescription_notes)}</div>`
+      : '<div class="muted">Không kê đơn thuốc.</div>';
+  }
+  return `
+  <table>
+    <thead><tr><th style="width:28px">STT</th><th>Tên thuốc</th><th>Liều dùng</th><th>Cách dùng</th><th style="width:60px">Số ngày</th><th style="width:70px">Số lượng</th></tr></thead>
+    <tbody>
+      ${rows.map((p, i) => `<tr>
+        <td>${i + 1}</td><td><strong>${esc(p.drug)}</strong></td><td>${esc(p.dosage)}</td>
+        <td>${esc(p.usage)}</td><td>${esc(p.days)}</td><td>${esc(p.quantity)}</td></tr>`).join('')}
+    </tbody>
+  </table>`;
+}
+
+function followUp(exam) {
+  if (!exam.follow_up_date) return '';
+  return `<div style="margin-top:6px"><strong>Hẹn tái khám:</strong> ${esc(formatDateVN(exam.follow_up_date))}${exam.follow_up_note ? ` — ${esc(exam.follow_up_note)}` : ''}</div>`;
+}
+
+function openPrintWindow(title, body) {
+  const win = window.open('', '_blank', 'width=900,height=960');
+  if (!win) {
+    alert('Vui lòng cho phép trình duyệt mở cửa sổ Pop-up để in phiếu!');
     return;
   }
-
-  const clinicalTests = Array.isArray(apt.clinical_tests) && apt.clinical_tests.length > 0
-    ? apt.clinical_tests
-    : ['Soi tươi vi nấm / ký sinh trùng da dưới kính hiển vi quang học'];
-
-  const testsHtml = clinicalTests.map((t, i) => `<li>${i + 1}. ${t}</li>`).join('');
-  const amountFormatted = Number(apt.payment_amount || 200000).toLocaleString('vi-VN');
-  const paidBadge = apt.payment_status === 'paid'
-    ? `ĐÃ THU VIỆN PHÍ (${amountFormatted} VNĐ - VietQR)`
-    : `CHỜ THANH TOÁN (${amountFormatted} VNĐ)`;
-
-  const html = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <title>Phiếu Kết Quả Khám #${apt.id || 'PAWDERM'}</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: "Times New Roman", Times, serif;
-      color: #111827;
-      background: #f1f5f9;
-      padding: 24px;
-      line-height: 1.55;
-    }
-    .slip-page {
-      max-width: 780px;
-      margin: 0 auto;
-      background: #ffffff;
-      border: 2px solid #0f766e;
-      border-radius: 8px;
-      padding: 28px 34px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.08);
-    }
-    .header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 2px double #0f766e;
-      padding-bottom: 14px;
-      margin-bottom: 18px;
-    }
-    .hospital-brand h2 {
-      font-size: 16px;
-      font-weight: 700;
-      color: #0f766e;
-      text-transform: uppercase;
-    }
-    .hospital-brand p {
-      font-size: 12.5px;
-      color: #374151;
-      margin-top: 2px;
-    }
-    .national-motto {
-      text-align: center;
-    }
-    .national-motto h3 {
-      font-size: 14px;
-      font-weight: 700;
-      text-transform: uppercase;
-    }
-    .national-motto p {
-      font-size: 13px;
-      font-weight: 700;
-      text-decoration: underline;
-    }
-    .title-block {
-      text-align: center;
-      margin-bottom: 18px;
-    }
-    .title-block h1 {
-      font-size: 21px;
-      font-weight: 700;
-      color: #0f766e;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    .meta-badges {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      margin-top: 8px;
-      font-family: Arial, sans-serif;
-      font-size: 12px;
-      font-weight: 700;
-    }
-    .badge {
-      padding: 4px 12px;
-      border-radius: 4px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-    }
-    .badge-stt {
-      background: #0f766e;
-      color: #ffffff;
-      border-color: #0f766e;
-    }
-    .section-box {
-      margin-bottom: 16px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 12px 16px;
-    }
-    .section-title {
-      font-family: Arial, sans-serif;
-      font-size: 13px;
-      font-weight: 700;
-      color: #0f766e;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-      border-bottom: 1px dashed #cbd5e1;
-      padding-bottom: 4px;
-    }
-    .info-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px 18px;
-      font-size: 14.5px;
-    }
-    .diag-highlight {
-      background: #f0fdf4;
-      border: 1.5px solid #86efac;
-      border-radius: 6px;
-      padding: 12px 16px;
-      margin-bottom: 16px;
-    }
-    .diag-highlight .main-disease {
-      font-size: 18px;
-      font-weight: 700;
-      color: #166534;
-      margin: 4px 0;
-    }
-    ul.test-list {
-      list-style: none;
-      padding-left: 6px;
-      font-size: 14.5px;
-    }
-    .advice-box {
-      background: #fffbeb;
-      border: 1px solid #fde68a;
-      border-radius: 6px;
-      padding: 10px 14px;
-      font-size: 14.5px;
-      margin-top: 8px;
-    }
-    .signature-row {
-      display: flex;
-      justify-content: space-between;
-      margin-top: 26px;
-      padding-top: 10px;
-      text-align: center;
-      font-size: 14px;
-    }
-    .sig-col {
-      width: 45%;
-    }
-    .sig-space {
-      height: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #0f766e;
-      font-style: italic;
-      font-size: 13px;
-    }
-    .toolbar {
-      max-width: 780px;
-      margin: 0 auto 14px auto;
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      font-family: Arial, sans-serif;
-    }
-    .btn-print {
-      background: #0f766e;
-      color: #fff;
-      border: none;
-      padding: 8px 18px;
-      border-radius: 6px;
-      font-weight: 700;
-      cursor: pointer;
-      font-size: 13.5px;
-    }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .toolbar { display: none; }
-      .slip-page { box-shadow: none; border: 1.5px solid #000; }
-    }
-  </style>
-</head>
-<body>
-  <div class="toolbar">
-    <button class="btn-print" onclick="window.print()">🖨️ In Phiếu / Lưu PDF</button>
-  </div>
-  <div class="slip-page">
-    <div class="header-row">
-      <div class="hospital-brand">
-        <h2>BỆNH VIỆN THÚ Y PAWDERM ĐÀ NẴNG</h2>
-        <p>Đ/c: ${apt.hospital_address || '1A Lê Thị Xuyến, quận Thanh Khuê, Đà Nẵng'}</p>
-        <p>Hotline Y tế: ${apt.hospital_phone || '0236.3888.999'} — Chuyên khoa Da liễu &amp; Ký sinh trùng</p>
-      </div>
-      <div class="national-motto">
-        <h3>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</h3>
-        <p>Độc lập - Tự do - Hạnh phúc</p>
-      </div>
+  win.document.open();
+  win.document.write(`<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"/><title>${esc(title)}</title><style>${BASE_CSS}</style></head>
+  <body>
+    <div class="toolbar">
+      <button class="ghost" onclick="window.close()">Đóng</button>
+      <button onclick="window.print()">🖨️ In / Lưu PDF</button>
     </div>
+    <div class="page">${body}</div>
+  </body></html>`);
+  win.document.close();
+}
 
-    <div class="title-block">
-      <h1>PHIẾU KẾT QUẢ KHÁM LÂM SÀNG &amp; CHỈ ĐỊNH ĐIỀU TRỊ</h1>
-      <div class="meta-badges">
-        <span class="badge badge-stt">SỐ THỨ TỰ: ${apt.queue_code || 'STT-01'}</span>
-        <span class="badge">MÃ HỒ SƠ: #${apt.id || 'N/A'}</span>
-        <span class="badge">${paidBadge}</span>
-      </div>
-    </div>
+/** Phiếu kết quả khám bệnh đầy đủ. */
+export function printHospitalMedicalSlip(apt) {
+  if (!apt) return;
+  const exam = apt.exam || {};
+  const v = exam.vitals || {};
+  // Dữ liệu cũ (trước khi rút gọn quy trình) có thể còn danh sách xét nghiệm đã chỉ định
+  const legacyTests = (Array.isArray(exam.test_results) && exam.test_results.length
+    ? exam.test_results.map(t => (t.result ? `${t.name}: ${t.result}` : t.name))
+    : apt.clinical_tests || []);
+  const amount = Number(apt.payment_amount || 0).toLocaleString('vi-VN');
+  const probs = Array.isArray(apt.ai_probabilities) ? apt.ai_probabilities : [];
 
-    <div class="section-box">
-      <div class="section-title">I. Thông Tin Hành Chính &amp; Bệnh Thú</div>
-      <div class="info-grid">
-        <div><strong>Chủ nuôi:</strong> ${apt.owner_name || 'Khách hàng'}</div>
-        <div><strong>Số điện thoại:</strong> ${apt.phone || 'Chưa cập nhật'}</div>
-        <div><strong>Tên thú cưng:</strong> ${apt.pet_name || 'Bé cưng'} (${apt.pet_species || 'Chó / Mèo'})</div>
-        <div><strong>Dịch vụ đăng ký:</strong> ${apt.service_title || 'Khám chuyên khoa Da liễu'}</div>
-        <div><strong>Ngày giờ khám:</strong> ${formatDateVN(apt.appointment_date)} (${apt.appointment_time || ''})</div>
-        <div><strong>Bác sĩ phụ trách:</strong> ${apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</div>
-      </div>
-      ${apt.notes ? `<div style="margin-top:8px;font-size:14px;"><strong>Triệu chứng ghi nhận từ chủ nuôi:</strong> ${apt.notes}</div>` : ''}
-    </div>
-
-    <div class="section-box">
-      <div class="section-title">II. Đối Chiếu Sàng Lọc AI &amp; Kết Luận Lâm Sàng Của Bác Sĩ</div>
-      <div style="font-size:14px;margin-bottom:8px;">
-        • <strong>Kết quả sàng lọc sơ bộ từ PawDerm AI:</strong>
-        ${apt.ai_disease_name ? `${apt.ai_disease_name} ${apt.ai_confidence ? `(Độ tin cậy: ${apt.ai_confidence}%)` : ''}` : 'Không đính kèm bản quét AI trước đó'}
-      </div>
-      <div class="diag-highlight">
-        <div style="font-size:13px;color:#166534;font-weight:700;text-transform:uppercase;">Kết luận chẩn đoán của Bác sĩ chuyên khoa:</div>
-        <div class="main-disease">🎯 ${apt.doctor_pre_diagnosis || 'Đang chờ bác sĩ hoàn tất kết luận lâm sàng'}</div>
-        <div style="font-size:14px;"><strong>Mức độ đánh giá lâm sàng:</strong> ${apt.severity_level || 'Theo dõi định kỳ'}</div>
-      </div>
-
-      <div style="font-size:14.5px;margin-top:8px;">
-        <strong>Chỉ định xét nghiệm cận lâm sàng tại viện:</strong>
-        <ul class="test-list">
-          ${testsHtml}
-        </ul>
-      </div>
-
-      ${apt.doctor_advice ? `
-      <div class="advice-box">
-        <strong>💡 Phác đồ chăm sóc &amp; Lời dặn của Bác sĩ:</strong><br/>
-        ${apt.doctor_advice}
-      </div>` : ''}
-    </div>
-
-    <div class="signature-row">
-      <div class="sig-col">
-        <strong>CHỦ NUÔI / NGƯỜI ĐƯA KHÁM</strong>
-        <div class="sig-space">(Ký và ghi rõ họ tên)</div>
-        <div><strong>${apt.owner_name || 'Khách hàng'}</strong></div>
-      </div>
-      <div class="sig-col">
-        <em>Đà Nẵng, ngày ${formatDateVN(apt.appointment_date || new Date().toISOString().slice(0, 10))}</em><br/>
-        <strong>BÁC SĨ THÚ Y KHÁM BỆNH</strong>
-        <div class="sig-space">✓ Đã xác thực chữ ký số Y khoa PawDerm</div>
-        <div><strong>${apt.doctor_name || 'BS. CKII Nguyễn Thị Mai Hương'}</strong></div>
-      </div>
+  const body = `
+  ${header(apt)}
+  <div class="title">
+    <h1>Phiếu kết quả khám bệnh</h1>
+    <div class="meta">
+      <span class="stt">SỐ THỨ TỰ: ${esc(apt.queue_code || 'STT')}</span>
+      <span>MÃ PHIẾU: #${esc(apt.id || '')}</span>
+      <span>${apt.payment_status === 'paid' ? `ĐÃ THU PHÍ ${amount}đ` : `CHƯA THANH TOÁN ${amount}đ`}</span>
     </div>
   </div>
-</body>
-</html>`;
 
-  printWin.document.open();
-  printWin.document.write(html);
-  printWin.document.close();
+  ${patientBlock(apt, exam)}
+
+  <div class="sec">
+    <div class="sec-t">II. Hỏi bệnh &amp; khám</div>
+    <div><strong>Lý do khám:</strong> ${esc(exam.reason || apt.notes || '—')}</div>
+    <div class="grid3">
+      <div><strong>Thời gian mắc:</strong> ${esc(exam.symptom_duration || '—')}</div>
+      <div><strong>Mức độ ngứa:</strong> ${esc(exam.itch_level || '—')}</div>
+      <div><strong>Nhiệt độ:</strong> ${v.temperature ? `${esc(v.temperature)} °C` : '—'}</div>
+    </div>
+    ${exam.lesion_description ? `<div><strong>Ghi nhận khám da:</strong> ${esc(exam.lesion_description)}</div>` : ''}
+    ${legacyTests.length ? `<div><strong>Xét nghiệm:</strong> ${esc(legacyTests.join('; '))}</div>` : ''}
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">III. Hình ảnh &amp; sàng lọc AI</div>
+    ${apt.ai_disease_name ? `
+      <div class="ai-row">
+        ${apt.ai_image_url ? `<img src="${esc(apt.ai_image_url)}" alt="Ảnh tổn thương"/>` : ''}
+        <div>
+          <div><strong>Kết quả sàng lọc AI:</strong> ${esc(apt.ai_disease_name)}${apt.ai_confidence ? ` (độ tin cậy ${esc(apt.ai_confidence)}%)` : ''}</div>
+          ${probs.length ? `<div class="muted">${probs.map(p => `${esc(p.label)}: ${esc(p.percent)}%`).join(' · ')}</div>` : ''}
+          ${exam.image_notes ? `<div><strong>Nhận xét hình ảnh của bác sĩ:</strong> ${esc(exam.image_notes)}</div>` : ''}
+          <div class="muted" style="font-size:12px">Kết quả AI chỉ mang tính tham khảo, chẩn đoán cuối cùng do bác sĩ quyết định.</div>
+        </div>
+      </div>` : `<div class="muted">Không có ảnh sàng lọc AI đính kèm.</div>${exam.image_notes ? `<div><strong>Nhận xét hình ảnh:</strong> ${esc(exam.image_notes)}</div>` : ''}`}
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">IV. Chẩn đoán của bác sĩ</div>
+    <div class="dx">
+      <div class="main">${esc(apt.doctor_pre_diagnosis || 'Chưa có chẩn đoán')}</div>
+      <div><strong>Mức độ:</strong> ${esc(apt.severity_level || '—')}</div>
+    </div>
+    ${apt.ai_disease_name ? `<div class="muted">Đối chiếu AI: ${apt.review_status === 'corrected' ? 'Bác sĩ hiệu chỉnh kết quả AI' : 'Bác sĩ đồng thuận với kết quả AI'}</div>` : ''}
+  </div>
+
+  <div class="sec">
+    <div class="sec-t">V. Điều trị &amp; lời dặn</div>
+    ${prescriptionTable(exam, apt)}
+    ${apt.doctor_advice ? `<div class="advice"><strong>Lời dặn của bác sĩ:</strong><br/>${nl2br(apt.doctor_advice)}</div>` : ''}
+    ${followUp(exam)}
+  </div>
+
+  ${signature(apt)}
+  <div class="muted" style="margin-top:10px;font-size:11.5px;text-align:center">
+    Thời gian tiếp nhận: ${esc(fmtDateTime(apt.called_at) || '—')} · Hoàn tất: ${esc(fmtDateTime(apt.completed_at) || '—')} · Mang theo phiếu này khi tái khám.
+  </div>`;
+
+  openPrintWindow(`Phiếu kết quả khám #${apt.id || ''}`, body);
+}
+
+/** Đơn thuốc riêng (giao chủ nuôi / quầy thuốc). */
+export function printPrescription(apt) {
+  if (!apt) return;
+  const exam = apt.exam || {};
+  const body = `
+  ${header(apt)}
+  <div class="title">
+    <h1>Đơn thuốc</h1>
+    <div class="meta">
+      <span class="stt">${esc(apt.queue_code || 'STT')}</span>
+      <span>MÃ PHIẾU: #${esc(apt.id || '')}</span>
+    </div>
+  </div>
+  ${patientBlock(apt, exam)}
+  <div class="sec">
+    <div class="sec-t">Chẩn đoán</div>
+    <div><strong>${esc(apt.doctor_pre_diagnosis || '—')}</strong>${apt.severity_level ? ` — ${esc(apt.severity_level)}` : ''}</div>
+  </div>
+  <div class="sec">
+    <div class="sec-t">Thuốc điều trị</div>
+    ${prescriptionTable(exam, apt)}
+  </div>
+  ${apt.doctor_advice ? `<div class="advice"><strong>Lời dặn:</strong><br/>${nl2br(apt.doctor_advice)}</div>` : ''}
+  ${followUp(exam)}
+  <div class="muted" style="margin-top:6px;font-size:12px">Dùng thuốc đúng liều, đủ thời gian. Ngưng thuốc và liên hệ bác sĩ nếu bé nôn, bỏ ăn, mệt lả hoặc nổi mẩn bất thường.</div>
+  ${signature(apt, 'Người nhận thuốc')}`;
+
+  openPrintWindow(`Đơn thuốc #${apt.id || ''}`, body);
 }

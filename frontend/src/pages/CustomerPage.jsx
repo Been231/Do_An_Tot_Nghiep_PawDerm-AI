@@ -72,9 +72,8 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
   const [diagnosisResult, setDiagnosisResult] = useState(null);
   const [diagError, setDiagError] = useState('');
 
-  // State Lịch sử & Tiến triển
+  // State Lịch sử chẩn đoán
   const [historyRecords, setHistoryRecords] = useState([]);
-  const [selectedProgressionPet, setSelectedProgressionPet] = useState('all');
 
   // Dữ liệu đặt lịch chuyển tiếp từ kết quả chẩn đoán AI
   const [bookingInitialData, setBookingInitialData] = useState(null);
@@ -282,11 +281,6 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
     }
   };
 
-  const progressionRecords = historyRecords.filter(r => {
-    if (selectedProgressionPet === 'all') return true;
-    return r.pet_id === selectedProgressionPet;
-  });
-
   const handleStartDiagnose = (petId = null) => {
     if (petId) {
       setSelectedPetId(petId);
@@ -444,6 +438,7 @@ export default function CustomerPage({ currentUser, onRequireAuth }) {
             loadHistory={loadHistory}
             initialView={historyInitialView}
             onGoToBooking={() => setActiveSubTab('appointments')}
+            onBookFollowUp={handleBookFromDiagnosis}
           />
         )
       )}

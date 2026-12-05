@@ -12,7 +12,7 @@ export default function DoctorReviewQueue({
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'pending' | 'reviewed' | 'agreed' | 'corrected'
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Đếm số lượng ca bệnh theo trạng thái thẩm định
+  // Đếm số lượng ca theo trạng thái chẩn đoán của bác sĩ
   const pendingCount = useMemo(() => queue.filter(item => item.review_status === 'pending').length, [queue]);
   const agreedCount = useMemo(() => queue.filter(item => item.review_status === 'agreed').length, [queue]);
   const correctedCount = useMemo(() => queue.filter(item => item.review_status === 'corrected').length, [queue]);
@@ -21,7 +21,7 @@ export default function DoctorReviewQueue({
   // Lọc danh sách theo trạng thái và từ khóa tìm kiếm
   const filteredQueue = useMemo(() => {
     return queue.filter(item => {
-      // 1. Lọc theo trạng thái thẩm định
+      // 1. Lọc theo trạng thái chẩn đoán
       if (statusFilter === 'pending' && item.review_status !== 'pending') return false;
       if (statusFilter === 'reviewed' && item.review_status === 'pending') return false;
       if (statusFilter === 'agreed' && item.review_status !== 'agreed') return false;
@@ -61,7 +61,7 @@ export default function DoctorReviewQueue({
       {/* TIÊU ĐỀ & NÚT LÀM MỚI */}
       <div className="flex-between mb-2">
         <h3 className="doc-rv-text-1">
-          📋 Hàng đợi ca bệnh ({queue.length})
+          📋 Ca ảnh AI cần chẩn đoán ({queue.length})
         </h3>
         <button 
           className="btn-icon-refresh" 
@@ -88,9 +88,9 @@ export default function DoctorReviewQueue({
           className={`btn-filter-pill ${statusFilter === 'pending' ? 'active' : ''} doc-rv-text-2`}
           onClick={() => handleFilterChange('pending')}
          
-          title="Các ca mới nhận từ khách hàng, đang chờ Bác sĩ khám và thẩm định"
+          title="Các ca mới nhận từ khách hàng, đang chờ Bác sĩ chẩn đoán"
         >
-          ⏳ Chờ khám ({pendingCount})
+          ⏳ Chờ chẩn đoán ({pendingCount})
         </button>
 
         <button
@@ -100,7 +100,7 @@ export default function DoctorReviewQueue({
          
           title="Các ca Bác sĩ đã hoàn tất khám sơ bộ hoặc dán nhãn lại"
         >
-          ✓ Đã khám ({reviewedCount})
+          ✓ Đã chẩn đoán ({reviewedCount})
         </button>
 
         <button
@@ -110,7 +110,7 @@ export default function DoctorReviewQueue({
          
           title="Các ca khó AI đoán nhầm và Bác sĩ đã đính chính phục vụ Retrain"
         >
-          ✏️ Đã sửa ({correctedCount})
+          ✏️ Bác sĩ sửa AI ({correctedCount})
         </button>
       </div>
 
@@ -134,11 +134,11 @@ export default function DoctorReviewQueue({
       ) : filteredQueue.length === 0 ? (
         <div className="text-center py-4 text-muted doc-rv-text-4">
           {statusFilter === 'pending'
-            ? '🎉 Tuyệt vời! Hiện không còn ca bệnh nào đang chờ khám.'
+            ? '🎉 Không còn ca ảnh nào chờ chẩn đoán.'
             : statusFilter === 'reviewed'
-            ? 'Chưa có ca bệnh nào được khám hoặc thẩm định.'
+            ? 'Chưa có ca ảnh nào được chẩn đoán.'
             : statusFilter === 'corrected'
-            ? 'Chưa có ca bệnh nào được đính chính nhãn.'
+            ? 'Chưa có ca nào bác sĩ sửa chẩn đoán AI.'
             : 'Không tìm thấy ca bệnh nào phù hợp với từ khóa.'}
         </div>
       ) : (
@@ -161,10 +161,10 @@ export default function DoctorReviewQueue({
                   <strong className="anon-code">{item.anonymous_code || 'CA-BENH'}</strong>
                   <span className={`badge-status small ${item.review_status === 'agreed' ? 'badge-success' : item.review_status === 'corrected' ? 'badge-warning' : 'badge-pending'}`}>
                     {item.review_status === 'agreed' 
-                      ? '✓ Đã duyệt' 
+                      ? '✓ AI đúng' 
                       : item.review_status === 'corrected' 
-                      ? '✏️ Đã sửa' 
-                      : '⏳ Chờ khám'}
+                      ? '✏️ Bác sĩ sửa AI' 
+                      : '⏳ Chờ chẩn đoán'}
                   </span>
                 </div>
                 <div className="pet-brief">

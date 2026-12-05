@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft, ChevronRight, Eye, Search, CalendarCheck, Sparkles,
-  CreditCard, QrCode, RefreshCw, Clock, Stethoscope, Plus, Printer
+  CreditCard, QrCode, RefreshCw, Clock, Stethoscope, Plus, Printer, CalendarPlus
 } from 'lucide-react';
 import CaseDetailModal, { ReviewBadge } from './CaseDetailModal';
 import PaymentQrModal from './PaymentQrModal';
 import { appointmentService } from '../../services/appointmentService';
-import { printHospitalMedicalSlip } from '../../utils/printMedicalSlip';
+import { printHospitalMedicalSlip, printPrescription } from '../../utils/printMedicalSlip';
 import '../../styles/profileHistory.css';
 import '../../styles/appointmentPortal.css';
 import { formatDateVN } from '../../utils/formatDate';
@@ -33,7 +33,8 @@ export default function HistoryTab({
   historyRecords = [],
   loadHistory,
   initialView = 'appointments',
-  onGoToBooking
+  onGoToBooking,
+  onBookFollowUp
 }) {
   // Chuyển đổi giữa 2 phân mục: 'appointments' (Lịch sử đặt khám bệnh viện) | 'ai' (Lịch sử quét AI)
   const [activeMode, setActiveMode] = useState(initialView || 'appointments');
@@ -52,18 +53,44 @@ export default function HistoryTab({
   const [activePaymentAppointment, setActivePaymentAppointment] = useState(null);
   const [showPaymentModal, setShowPaymentModal] = useState(false);
 
-  const loadMyAppointments = async () => {
+  // Lịch tái khám đã đặt cho một ca (cùng bé, gói Tái khám, tạo sau khi ca đó hoàn tất, chưa hủy)
+  const findFollowUpBooking = (apt) => {
+    const doneAt = apt.completed_at || apt.confirmed_at || apt.created_at || '';
+    return appointments.find(a => a.id !== apt.id
+      && a.status !== 'cancelled'
+      && String(a.service_title || '').startsWith('Tái khám')
+      && (apt.pet_id ? a.pet_id === apt.pet_id : a.pet_name === apt.pet_name)
+      && String(a.created_at || '') > String(doneAt));
+  };
+
+  const bookFollowUp = (apt) => {
+    if (!onBookFollowUp) return;
+    onBookFollowUp({
+      pet: { id: apt.pet_id || '', name: apt.pet_name, species: apt.pet_species },
+      service_title: 'Tái khám & điều chỉnh phác đồ da liễu',
+      appointment_date: apt.exam?.follow_up_date || '',
+      notes: `Tái khám theo hẹn của ${apt.doctor_name || 'bác sĩ'} (phiếu #${apt.id}, chẩn đoán: ${apt.doctor_pre_diagnosis || '—'}).`,
+      ai_diagnosis_id: apt.ai_diagnosis_id,
+      ai_disease_name: apt.ai_disease_name,
+      ai_confidence: apt.ai_confidence,
+      ai_image_url: apt.ai_image_url,
+      ai_probabilities: apt.ai_probabilities,
+      ai_severity: apt.ai_severity
+    });
+  };
+
+  const loadMyAppointments = async (silent = false) => {
     if (!currentUser?.id) {
       setAppointments([]);
       return;
     }
-    setLoadingApts(true);
+    if (!silent) setLoadingApts(true);
     try {
       const data = await appointmentService.getMyAppointments(currentUser.id);
       setAppointments(data || []);
     } catch (e) {
       console.warn('Lỗi tải lịch sử đặt khám:', e);
-      setAppointments([]);
+      if (!silent) setAppointments([]);
     } finally {
       setLoadingApts(false);
     }
@@ -72,6 +99,14 @@ export default function HistoryTab({
   useEffect(() => {
     loadMyAppointments();
   }, [currentUser]);
+
+  // Tự cập nhật trạng thái khi còn lịch đang chờ / đang được gọi khám (bác sĩ gọi số, trả kết quả)
+  const hasActiveVisit = appointments.some(a => ['pending', 'in_progress', 'no_show'].includes(a.status) && a.payment_status === 'paid');
+  useEffect(() => {
+    if (!hasActiveVisit || activeMode !== 'appointments') return undefined;
+    const timer = setInterval(() => loadMyAppointments(true), 10000);
+    return () => clearInterval(timer);
+  }, [hasActiveVisit, activeMode, currentUser]);
 
   const handleCancelAppointment = async (apt) => {
     if (!window.confirm(`Bạn có chắc chắn muốn hủy lịch hẹn khám #${apt.id} (${apt.queue_code || 'STT'}) cho bé "${apt.pet_name}" không?`)) {
@@ -85,6 +120,12 @@ export default function HistoryTab({
     }
   };
 
+  // Ngày hôm nay theo giờ máy (YYYY-MM-DD) để chỉ nhắc "đến lượt khám" cho lịch trong ngày
+  const todayISO = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
   const filteredAppointments = useMemo(() => {
     const kw = aptKeyword.trim().toLowerCase();
     return appointments.filter((apt) => {
@@ -92,8 +133,12 @@ export default function HistoryTab({
       if (!kw) return true;
       const hay = `${apt.id || ''} ${apt.queue_code || ''} ${apt.pet_name || ''} ${apt.service_title || ''} ${apt.doctor_name || ''} ${apt.appointment_date || ''} ${formatDateVN(apt.appointment_date)}`.toLowerCase();
       return hay.includes(kw);
+    }).sort((a, b) => {
+      // Ca đang được gọi vào khám / vừa lỡ lượt luôn nằm trên cùng để chủ nuôi thấy ngay
+      const rank = (x) => (x.appointment_date !== todayISO ? 2 : x.status === 'in_progress' ? 0 : x.status === 'no_show' ? 1 : 2);
+      return rank(a) - rank(b);
     });
-  }, [appointments, aptKeyword, aptStatusFilter]);
+  }, [appointments, aptKeyword, aptStatusFilter, todayISO]);
 
   // ================= STATE LỊCH SỬ CHẨN ĐOÁN AI =================
   const [page, setPage] = useState(1);
@@ -183,6 +228,7 @@ export default function HistoryTab({
                 <option value="all">Tất cả trạng thái ({appointments.length})</option>
                 <option value="pending">⏳ Chờ Bác sĩ tiếp nhận</option>
                 <option value="in_progress">🔊 Đang gọi vào phòng khám</option>
+                <option value="no_show">⚠️ Vắng mặt khi gọi số</option>
                 <option value="confirmed">🩺 Đã khám sơ bộ &amp; Có kết quả</option>
                 <option value="completed">✅ Đã hoàn thành ca khám</option>
                 <option value="cancelled">✕ Đã hủy lịch</option>
@@ -304,7 +350,9 @@ export default function HistoryTab({
                               ? '✕ Đã hủy lịch'
                               : apt.status === 'in_progress'
                                 ? '🔊 Đang gọi khám'
-                                : '⏳ Chờ Bác sĩ'}
+                                : apt.status === 'no_show'
+                                  ? '⚠️ Vắng mặt'
+                                  : '⏳ Chờ Bác sĩ'}
                       </span>
 
                       {apt.status === 'pending' && (
@@ -352,13 +400,33 @@ export default function HistoryTab({
                   )}
 
                   {/* KẾT QUẢ KHÁM SƠ BỘ CỦA BÁC SĨ */}
-                  {apt.doctor_pre_diagnosis ? (
+                  {apt.status === 'in_progress' && apt.appointment_date === todayISO && (
+                    <div className="hst-called-banner" role="status">
+                      <span className="hst-called-icon">📢</span>
+                      <div>
+                        <strong>Đến lượt khám {apt.queue_code}!</strong>
+                        <span>Mời chủ nuôi đưa bé {apt.pet_name} vào phòng khám. Kết quả sẽ hiện tại đây ngay khi bác sĩ hoàn tất.</span>
+                      </div>
+                    </div>
+                  )}
+                  {apt.status === 'no_show' && apt.appointment_date === todayISO && (
+                    <div className="hst-called-banner missed" role="status">
+                      <span className="hst-called-icon">⚠️</span>
+                      <div>
+                        <strong>Bạn đã lỡ lượt gọi {apt.queue_code}</strong>
+                        <span>Vui lòng báo quầy tiếp đón khi đến nơi để bác sĩ gọi lại, số thứ tự của bạn vẫn được giữ.</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Kết quả chỉ gửi về khi bác sĩ đã HOÀN TẤT ca khám (bản nháp không hiển thị cho khách) */}
+                  {(apt.status === 'completed' || apt.status === 'confirmed') && apt.doctor_pre_diagnosis ? (
                     <div
                       className="doctor-pre-diagnosis-box animate-fadeIn hst-tb-card-box-6"
                     >
                       <div className="hst-tb-flex-row-12">
                         <Stethoscope size={16} />
-                        <span>KẾT QUẢ KHÁM SƠ BỘ &amp; DỰ ĐOÁN TỪ BÁC SĨ</span>
+                        <span>KẾT QUẢ KHÁM &amp; CHẨN ĐOÁN CỦA BÁC SĨ</span>
                         <button
                           type="button"
                           onClick={() => printHospitalMedicalSlip(apt)}
@@ -395,8 +463,53 @@ export default function HistoryTab({
                           {apt.doctor_advice}
                         </div>
                       )}
+
+                      {(apt.exam?.prescriptions || []).length > 0 && (
+                        <div className="hst-tb-card-box-8">
+                          <strong className="hst-tb-text-18">💊 Đơn thuốc:</strong>
+                          <ol style={{ margin: '4px 0 0 18px', padding: 0 }}>
+                            {apt.exam.prescriptions.map((rx, i) => (
+                              <li key={i}>
+                                <strong>{rx.drug}</strong>
+                                {[rx.dosage, rx.usage, rx.days ? `${rx.days} ngày` : ''].filter(Boolean).length > 0 && ` — ${[rx.dosage, rx.usage, rx.days ? `${rx.days} ngày` : ''].filter(Boolean).join(', ')}`}
+                              </li>
+                            ))}
+                          </ol>
+                          <button
+                            type="button"
+                            onClick={() => printPrescription(apt)}
+                            className="btn-export-pdf compact"
+                            style={{ marginTop: 6 }}
+                          >
+                            <Printer size={13} />
+                            <span>In đơn thuốc</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {apt.exam?.follow_up_date && (() => {
+                        const booked = findFollowUpBooking(apt);
+                        return (
+                          <div className="hst-followup">
+                            <div>
+                              <span className="hst-tb-text-15">📅 Hẹn tái khám:</span>{' '}
+                              <strong>{formatDateVN(apt.exam.follow_up_date)}</strong>
+                              {apt.exam.follow_up_note ? ` — ${apt.exam.follow_up_note}` : ''}
+                            </div>
+                            {booked ? (
+                              <span className="hst-followup-booked">
+                                ✓ Đã đặt lịch tái khám {booked.queue_code} · {formatDateVN(booked.appointment_date)} ({booked.appointment_time})
+                              </span>
+                            ) : onBookFollowUp ? (
+                              <button type="button" className="hst-followup-btn" onClick={() => bookFollowUp(apt)}>
+                                <CalendarPlus size={14} /> Đặt lịch tái khám
+                              </button>
+                            ) : null}
+                          </div>
+                        );
+                      })()}
                     </div>
-                  ) : apt.status !== 'cancelled' ? (
+                  ) : apt.status !== 'cancelled' && (apt.status === 'pending' || apt.appointment_date !== todayISO) ? (
                     <div className="hst-tb-flex-row-13">
                       <Clock size={14} />
                       <span>Bác sĩ đang tiếp nhận phiếu hẹn và sẽ gửi kết quả khám sơ bộ cho bạn tại đây...</span>

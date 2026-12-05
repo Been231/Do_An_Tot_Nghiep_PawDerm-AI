@@ -1,8 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CheckCircle2, AlertTriangle, Info, CheckCheck } from 'lucide-react';
+import { Bell, CheckCircle2, AlertTriangle, Info, CheckCheck, X } from 'lucide-react';
 import { notificationService } from '../../services/notificationService';
 
 const POLL_INTERVAL_MS = 30000;
+// Khách hàng đang chờ gọi số cần nhận thông báo nhanh hơn
+const CUSTOMER_POLL_INTERVAL_MS = 10000;
+// Thông báo "đến lượt khám" còn hiện nổi nếu được gọi trong vòng 15 phút
+const POPUP_FRESH_MS = 15 * 60 * 1000;
 
 const TYPE_ICON = {
   success: <CheckCircle2 size={16} />,
@@ -35,17 +39,42 @@ export default function NotificationBell({ userId, role }) {
     }
   });
   const wrapperRef = useRef(null);
+  const seenIdsRef = useRef(null); // id đã thấy ở lần tải trước (null = chưa tải lần nào)
+  const [popup, setPopup] = useState(null);
 
   const load = useCallback(async () => {
     const list = await notificationService.getNotifications(userId, role);
     setItems(list);
-  }, [userId, role]);
+
+    // Hiện thẻ nổi cho thông báo MỚI chưa đọc (VD: bác sĩ vừa gọi số vào khám)
+    const firstLoad = seenIdsRef.current === null;
+    const seen = seenIdsRef.current || new Set();
+    const fresh = list.find((n) => {
+      if (seen.has(n.id) || readIds.has(n.id)) return false;
+      if (!firstLoad) return true;
+      // Lần tải đầu: chỉ nhắc lại lượt gọi vào khám còn mới
+      return n.kind === 'called' && Date.now() - new Date(n.created_at).getTime() < POPUP_FRESH_MS;
+    });
+    if (fresh) setPopup(fresh);
+    seenIdsRef.current = new Set(list.map((n) => n.id));
+  }, [userId, role, readIds]);
+
+  const loadRef = useRef(load);
+  useEffect(() => { loadRef.current = load; }, [load]);
 
   useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_INTERVAL_MS);
+    seenIdsRef.current = null;
+    loadRef.current();
+    const timer = setInterval(() => loadRef.current(), role === 'customer' ? CUSTOMER_POLL_INTERVAL_MS : POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [userId, role]);
+
+  // Thẻ nổi tự ẩn sau 15 giây; lượt gọi vào khám và kết quả khám giữ đến khi bấm đóng
+  useEffect(() => {
+    if (!popup || popup.kind === 'called' || popup.kind === 'completed') return undefined;
+    const t = setTimeout(() => setPopup(null), 15000);
+    return () => clearTimeout(t);
+  }, [popup]);
 
   // Đóng khi click ra ngoài
   useEffect(() => {
@@ -77,6 +106,11 @@ export default function NotificationBell({ userId, role }) {
 
   const unreadCount = items.filter((n) => !readIds.has(n.id)).length;
 
+  const closePopup = () => {
+    if (popup) markRead(popup.id);
+    setPopup(null);
+  };
+
   return (
     <div className="notif-wrapper" ref={wrapperRef}>
       <button
@@ -92,6 +126,19 @@ export default function NotificationBell({ userId, role }) {
           <span className="notification-count-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
         )}
       </button>
+
+      {popup && (
+        <div className={`notif-popup ${popup.kind === 'called' ? 'called' : popup.type}`} role="alert">
+          <span className={`notif-icon ${popup.type}`}>{TYPE_ICON[popup.type] || TYPE_ICON.info}</span>
+          <div className="notif-popup-body">
+            <strong>{popup.title}</strong>
+            <span>{popup.message}</span>
+          </div>
+          <button type="button" className="notif-popup-close" onClick={closePopup} aria-label="Đóng thông báo">
+            <X size={16} />
+          </button>
+        </div>
+      )}
 
       {open && (
         <div className="notif-panel animate-fadeIn" role="dialog" aria-label="Danh sách thông báo">

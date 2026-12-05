@@ -1,0 +1,139 @@
+/* =====================================================================
+ * THANG CỠ CHỮ THỐNG NHẤT CHO CỔNG BÁC SĨ (sinh tự động, chỉ áp dụng trong .doctor-portal)
+ * - Chữ thường 14px, chữ phụ 13px, nhỏ nhất 12px; tiêu đề 16-19px; tiêu đề trang 23px.
+ * ===================================================================== */
+.doctor-portal { font-size: 14px; }
+
+:root body .doctor-portal .card-subtitle { font-size: 14.5px; }
+:root body .doctor-portal .doctor-title-group h2 { font-size: 21px; }
+:root body .doctor-portal .badge-expert { font-size: 12px; }
+:root body .doctor-portal .doctor-sub { font-size: 14px; }
+:root body .doctor-portal .doc-stat-num { font-size: 23px; }
+:root body .doctor-portal .doc-stat-lbl { font-size: 12.5px; }
+:root body .doctor-portal .privacy-banner-strip { font-size: 13.5px; }
+:root body .doctor-portal .anon-code { font-size: 13.5px; }
+:root body .doctor-portal .pet-brief { font-size: 13px; }
+:root body .doctor-portal .ai-brief { font-size: 12.5px; }
+:root body .doctor-portal .btn-agree-ai { font-size: 14.5px; }
+:root body .doctor-portal .btn-correct-ai { font-size: 14.5px; }
+:root body .doctor-portal .badge-status { font-size: 12px; }
+:root body .doctor-portal .btn-primary-gradient { font-size: 14.5px; }
+:root body .doctor-portal .btn-outline-action { font-size: 13.5px; }
+:root body .doctor-portal .btn-text-action { font-size: 13.5px; }
+:root body .doctor-portal .custom-input, :root body .doctor-portal .custom-select, :root body .doctor-portal .custom-textarea { font-size: 14.5px; }
+:root body .doctor-portal .input-label { font-size: 13.5px; }
+:root body .doctor-portal .btn-close { font-size: 15px; }
+:root body .doctor-portal .small { font-size: 12.5px; }
+:root body .doctor-portal .badge-anon-patient { font-size: 12px; }
+:root body .doctor-portal .badge-confidence-large { font-size: 13px; }
+:root body .doctor-portal .prob-micro-tag { font-size: 12.5px; }
+:root body .doctor-portal .thumb-dummy { font-size: 21px; }
+:root body .doctor-portal .case-image-badge { font-size: 12px; }
+:root body .doctor-portal .case-no-img { font-size: 14px; }
+:root body .doctor-portal .text-date { font-size: 12.5px; }
+:root body .doctor-portal .btn-filter-pill { font-size: 13.5px; }
+:root body .doctor-portal .admin-sidebar-title { font-size: 15.5px; }
+:root body .doctor-portal .admin-sidebar-sub { font-size: 13px; }
+:root body .doctor-portal .admin-nav-item { font-size: 14.5px; }
+:root body .doctor-portal .admin-sidebar-role { font-size: 12px; }
+:root body .doctor-portal .doc-q-flex-row-1 { font-size: 21px; }
+:root body .doctor-portal .doc-q-text-1 { font-size: 14px; }
+:root body .doctor-portal .doc-q-card-box-1 { font-size: 14px; }
+:root body .doctor-portal .doc-q-flex-row-3 { font-size: 14.5px; }
+:root body .doctor-portal .doc-q-flex-between-1 { font-size: 24px; }
+:root body .doctor-portal .doc-q-flex-row-5 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-2 { font-size: 21px; }
+:root body .doctor-portal .doc-q-text-3 { font-size: 15.5px; }
+:root body .doctor-portal .doc-q-text-4 { font-size: 13px; }
+:root body .doctor-portal .doc-q-text-5 { font-size: 14.5px; }
+:root body .doctor-portal .doc-q-flex-between-2 { font-size: 24px; }
+:root body .doctor-portal .doc-q-text-6 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-7 { font-size: 15.5px; }
+:root body .doctor-portal .doc-q-text-8 { font-size: 21px; }
+:root body .doctor-portal .doc-q-text-9 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-11 { font-size: 21px; }
+:root body .doctor-portal .doc-q-text-12 { font-size: 21px; }
+:root body .doctor-portal .doc-q-text-13 { font-size: 14px; }
+:root body .doctor-portal .doc-q-card-box-5 { font-size: 14px; }
+:root body .doctor-portal .doc-q-text-15 { font-size: 15px; }
+:root body .doctor-portal .doc-q-text-16 { font-size: 42px; }
+:root body .doctor-portal .doc-q-text-17 { font-size: 17px; }
+:root body .doctor-portal .doc-q-text-18 { font-size: 14px; }
+:root body .doctor-portal .doc-q-flex-row-12 { font-size: 16px; }
+:root body .doctor-portal .doc-q-text-19 { font-size: 14px; }
+:root body .doctor-portal .doc-q-card-box-7 { font-size: 13.5px; }
+:root body .doctor-portal .doc-q-card-box-8 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-flex-row-14 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-card-box-9 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-card-box-10 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-card-box-11 { font-size: 13px; }
+:root body .doctor-portal .doc-q-flex-between-4 { font-size: 23px; }
+:root body .doctor-portal .doc-q-text-20 { font-size: 17px; }
+:root body .doctor-portal .doc-q-text-21 { font-size: 13.5px; }
+:root body .doctor-portal .doc-q-text-22 { font-size: 13.5px; }
+:root body .doctor-portal .doc-q-card-box-12 { font-size: 13px; }
+:root body .doctor-portal .doc-q-flex-row-16 { font-size: 13px; }
+:root body .doctor-portal .doc-q-card-box-14 { font-size: 12px; }
+:root body .doctor-portal .doc-q-flex-row-18 { font-size: 12px; }
+:root body .doctor-portal .doc-q-flex-between-5 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-25 { font-size: 15px; }
+:root body .doctor-portal .doc-q-text-26 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-card-box-16 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-27 { font-size: 13.5px; }
+:root body .doctor-portal .doc-q-flex-row-20 { font-size: 13px; }
+:root body .doctor-portal .doc-q-text-28 { font-size: 13.5px; }
+:root body .doctor-portal .doc-q-text-30 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-text-31 { font-size: 12px; }
+:root body .doctor-portal .doc-q-text-32 { font-size: 12.5px; }
+:root body .doctor-portal .doc-q-text-33 { font-size: 13px; }
+:root body .doctor-portal .doc-q-flex-row-22 { font-size: 14px; }
+:root body .doctor-portal .doc-q-flex-between-12 { font-size: 17px; }
+:root body .doctor-portal .doc-rv-text-1 { font-size: 16px; }
+:root body .doctor-portal .doc-rv-text-2 { font-size: 12.5px; }
+:root body .doctor-portal .doc-rv-card-box-1 { font-size: 13px; }
+:root body .doctor-portal .doc-rv-text-3 { font-size: 14px; }
+:root body .doctor-portal .doc-rv-text-4 { font-size: 14px; }
+:root body .doctor-portal .doc-rv-text-5 { font-size: 12.5px; }
+:root body .doctor-portal .btn-filter-pill { font-size: 13.5px !important; }
+:root body .doctor-portal .dx-room { font-size: 14.5px; }
+:root body .doctor-portal .dx-muted.sm, :root body .doctor-portal .dx-muted .sm, :root body .doctor-portal .sm.dx-muted { font-size: 13px; }
+:root body .doctor-portal .dx-btn { font-size: 14px; }
+:root body .doctor-portal .dx-btn.sm { font-size: 13px; }
+:root body .doctor-portal .dx-btn.lg { font-size: 15px; }
+:root body .doctor-portal .dx-link { font-size: 13.5px; }
+:root body .doctor-portal .dx-badge { font-size: 12.5px; }
+:root body .doctor-portal .dx-card-t { font-size: 14px; }
+:root body .doctor-portal .dx-top-title h2 { font-size: 18px; }
+:root body .doctor-portal .dx-top-title h2 small { font-size: 14px; }
+:root body .doctor-portal .dx-stt { font-size: 15px; }
+:root body .doctor-portal .dx-unsaved { font-size: 13px; }
+:root body .doctor-portal .dx-pet-ava { font-size: 23px; }
+:root body .doctor-portal .dx-dl { font-size: 13.5px; }
+:root body .doctor-portal .dx-note { font-size: 13px; }
+:root body .doctor-portal .dx-visits li { font-size: 13.5px; }
+:root body .doctor-portal .dx-step { font-size: 13.5px; }
+:root body .doctor-portal .dx-step-n { font-size: 12px; }
+:root body .doctor-portal .dx-step-title { font-size: 17px; }
+:root body .doctor-portal .dx-section-t { font-size: 13px; }
+:root body .doctor-portal .dx-label { font-size: 13.5px; }
+:root body .doctor-portal .dx-warn { font-size: 12.5px; }
+:root body .doctor-portal .dx-room input, :root body .doctor-portal .dx-room select, :root body .doctor-portal .dx-room textarea { font-size: 14.5px; }
+:root body .doctor-portal .dx-chip { font-size: 13.5px; }
+:root body .doctor-portal .dx-chips.sm .dx-chip { font-size: 12.5px; }
+:root body .doctor-portal .dx-segment button { font-size: 13px; }
+:root body .doctor-portal .dx-viewer-zoom { font-size: 13px; }
+:root body .doctor-portal .dx-viewer-cap { font-size: 13px; }
+:root body .doctor-portal .dx-ai-head { font-size: 13px; }
+:root body .doctor-portal .dx-ai-name { font-size: 19px; }
+:root body .doctor-portal .dx-prob { font-size: 13px; }
+:root body .doctor-portal .dx-thumb span { font-size: 12px; }
+:root body .doctor-portal .dx-thumb em { font-size: 12px; }
+:root body .doctor-portal .dx-table { font-size: 14px; }
+:root body .doctor-portal .dx-table th { font-size: 13px; }
+:root body .doctor-portal .dx-table td input, :root body .doctor-portal .dx-table td select { font-size: 14px; }
+:root body .doctor-portal .dx-dx-opt { font-size: 14.5px; }
+:root body .doctor-portal .dx-ai-tag { font-size: 12px; }
+:root body .doctor-portal .dx-compare-tag { font-size: 13.5px; }
+:root body .doctor-portal .dx-sev span { font-size: 13px; }
+:root body .doctor-portal .dx-checklist li { font-size: 14px; }
+:root body .doctor-portal .dx-empty h3 { font-size: 18px; }

@@ -211,7 +211,7 @@ CREATE TABLE public.appointments (
     appointment_date        TEXT NOT NULL,
     appointment_time        TEXT NOT NULL,
     notes                   TEXT DEFAULT '',
-    status                  TEXT NOT NULL DEFAULT 'pending',         -- 'pending' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled'
+    status                  TEXT NOT NULL DEFAULT 'pending',         -- 'pending' | 'in_progress' | 'completed' | 'no_show' | 'cancelled'
     payment_status          TEXT NOT NULL DEFAULT 'pending_payment', -- 'pending_payment' | 'paid' | 'expired'
     payment_amount          NUMERIC DEFAULT 200000,
     payment_memo            TEXT DEFAULT '',
@@ -220,6 +220,7 @@ CREATE TABLE public.appointments (
     doctor_pre_diagnosis    TEXT DEFAULT '',
     doctor_advice           TEXT DEFAULT '',
     ai_diagnosis_id         TEXT DEFAULT '',
+    exam_record             JSONB NOT NULL DEFAULT '{}'::JSONB,       -- Hồ sơ khám bác sĩ + bản sao kết quả AI
     created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

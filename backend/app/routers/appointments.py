@@ -11,7 +11,7 @@ import os
 import re
 from typing import Dict, Any, Optional
 from fastapi import APIRouter, HTTPException, Query, Body, Depends, Header
-from app.services.appointment_service import AppointmentService
+from app.services.appointment_service import AppointmentService, VALID_STATUSES
 from app.core.security import require_roles, get_current_user, resolve_user_id
 
 router = APIRouter(prefix="/api/appointments", tags=["Appointments"])
@@ -41,6 +41,38 @@ def get_doctor_appointments(
     appointments = AppointmentService.get_doctor_appointments(date=date, time_slot=time_slot, status=status)
     summary = AppointmentService.get_doctor_queue_summary(date=date)
     return {"success": True, "appointments": appointments, "summary": summary}
+
+
+@router.get("/doctor/{appointment_id}/detail", dependencies=[Depends(require_roles("doctor", "admin"))])
+def get_doctor_appointment_detail(appointment_id: str):
+    """
+    Hồ sơ phòng khám của một ca: phiếu hẹn, ảnh + kết quả AI, hồ sơ thú cưng,
+    các lần chụp ảnh AI trước đây và tiền sử khám tại viện.
+    """
+    detail = AppointmentService.get_appointment_detail(appointment_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")
+    return {"success": True, **detail}
+
+
+@router.put("/{appointment_id}/exam", dependencies=[Depends(require_roles("doctor", "admin"))])
+def save_exam_record(appointment_id: str, payload: Dict[str, Any] = Body(...)):
+    """
+    Bác sĩ lưu hồ sơ khám: hỏi bệnh, khám lâm sàng, xét nghiệm, chẩn đoán, đơn thuốc, hẹn tái khám.
+    finalize=true -> chốt chẩn đoán và hoàn tất ca khám.
+    """
+    try:
+        updated = AppointmentService.save_exam(appointment_id, payload)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    if not updated:
+        raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")
+    finalize = bool(payload.get("finalize"))
+    return {
+        "success": True,
+        "appointment": updated,
+        "message": "Đã hoàn tất ca khám và gửi kết quả cho chủ nuôi!" if finalize else "Đã lưu nháp hồ sơ khám."
+    }
 
 
 @router.post("/{appointment_id}/call-patient", dependencies=[Depends(require_roles("doctor", "admin"))])
@@ -249,7 +281,10 @@ def submit_pre_diagnosis(appointment_id: str, payload: Dict[str, Any] = Body(...
     """
     Bác sĩ thực hiện khám sơ bộ, đưa ra dự đoán bệnh và hướng dẫn cho khách hàng.
     """
-    updated = AppointmentService.submit_pre_diagnosis(appointment_id, payload)
+    try:
+        updated = AppointmentService.submit_pre_diagnosis(appointment_id, payload)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
     if not updated:
         raise HTTPException(status_code=404, detail="Không tìm thấy lịch hẹn!")
     return {
@@ -265,8 +300,10 @@ def update_appointment_status(
     payload: Dict[str, Any] = Body(...),
     caller: Dict[str, Any] = Depends(require_roles("customer", "doctor", "admin"))
 ):
-    """Cập nhật trạng thái lịch hẹn (confirmed | completed | cancelled)."""
+    """Cập nhật trạng thái lịch hẹn (pending | in_progress | completed | no_show | cancelled)."""
     new_status = payload.get("status", "completed")
+    if new_status not in VALID_STATUSES:
+        raise HTTPException(status_code=400, detail=f"Trạng thái không hợp lệ: {new_status}")
     if caller.get("role") == "customer":
         if new_status != "cancelled":
             raise HTTPException(
