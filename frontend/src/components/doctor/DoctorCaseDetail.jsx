@@ -26,7 +26,7 @@ export default function DoctorCaseDetail({
     return (
       <div className="card case-detail-card text-center py-5">
         <Stethoscope size={42} className="text-muted mb-2" />
-        <h3>Chọn một ca bệnh ở danh sách bên trái để thẩm định y khoa</h3>
+        <h3>Chọn một ca ảnh ở danh sách bên trái để bác sĩ chẩn đoán</h3>
       </div>
     );
   }
@@ -39,10 +39,10 @@ export default function DoctorCaseDetail({
             <span className="badge-anon-patient">Mã ca ẩn danh: {selectedCase.anonymous_code}</span>
             <span className={`badge-status small ${selectedCase.review_status === 'agreed' ? 'badge-success' : selectedCase.review_status === 'corrected' ? 'badge-warning' : 'badge-pending'}`}>
               {selectedCase.review_status === 'agreed' 
-                ? '✓ Đã khám (Đồng thuận AI)' 
+                ? '✓ Đã chẩn đoán (AI đúng)' 
                 : selectedCase.review_status === 'corrected' 
-                ? '✏️ Đã khám (Đính chính nhãn)' 
-                : '⏳ Đang chờ khám / Thẩm định'}
+                ? '✏️ Đã chẩn đoán (Bác sĩ sửa AI)' 
+                : '⏳ Chờ bác sĩ chẩn đoán'}
             </span>
           </div>
           <h3 className="mt-1">
@@ -108,7 +108,7 @@ export default function DoctorCaseDetail({
                   : `✏️ Bác sĩ đã SỬA LẠI KẾT QUẢ thành: "${selectedCase.doctor_corrected_disease}"`}
               </strong>
               <p className="small mb-0 mt-1">
-                Thẩm định bởi: {selectedCase.doctor_name || currentUser?.full_name} &bull; Ghi chú: {selectedCase.doctor_notes || 'Không có ghi chú thêm.'}
+                Chẩn đoán bởi: {selectedCase.doctor_name || currentUser?.full_name} &bull; Ghi chú: {selectedCase.doctor_notes || 'Không có ghi chú thêm.'}
               </p>
             </div>
             <button className="btn-text-action" onClick={() => setIsEditing(true)}>
@@ -127,7 +127,7 @@ export default function DoctorCaseDetail({
             disabled={submittingReview}
           >
             <CheckCircle size={18} />
-            <span>Xác nhận kết quả AI đúng</span>
+            <span>Đồng ý chẩn đoán của AI</span>
           </button>
 
           <button 
@@ -139,21 +139,21 @@ export default function DoctorCaseDetail({
             disabled={submittingReview}
           >
             <Edit3 size={18} />
-            <span>Đính chính nhãn bệnh</span>
+            <span>Bác sĩ chẩn đoán khác</span>
           </button>
         </div>
       ) : (
         /* FORM DÁN NHÃN LẠI (RE-LABELING FORM CHO ACTIVE LEARNING) */
         <form onSubmit={handleSaveCorrection} className="relabel-form card animate-fadeIn">
           <div className="relabel-header">
-            <h4>✏️ Đính chính nhãn bệnh chuẩn</h4>
+            <h4>✏️ Chẩn đoán của bác sĩ</h4>
             <p className="card-subtitle">
               Mô hình AI dự đoán chưa chính xác. Vui lòng chọn bệnh đúng theo chuyên môn y khoa để đưa vào tập dữ liệu Huấn luyện lại (Retrain).
             </p>
           </div>
 
           <div className="form-group mb-3">
-            <label className="input-label">Nhãn bệnh chính xác theo bác sĩ (*):</label>
+            <label className="input-label">Chẩn đoán đúng theo bác sĩ (*):</label>
             <select 
               className="custom-select"
               value={correctedDisease}
@@ -183,7 +183,7 @@ export default function DoctorCaseDetail({
               Hủy thao tác
             </button>
             <button type="submit" className="btn-primary-gradient" disabled={submittingReview}>
-              {submittingReview ? 'Đang lưu nhãn...' : 'Lưu nhãn chuẩn'}
+              {submittingReview ? 'Đang lưu...' : 'Lưu chẩn đoán'}
             </button>
           </div>
         </form>
