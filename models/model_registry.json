@@ -1,0 +1,76 @@
+[
+  {
+    "base_model": "yolov8s.pt",
+    "trained_on": "Google Colab (Tesla T4)",
+    "trained_at": "2026-12-06T09:36:36",
+    "epochs": 150,
+    "batch": 32,
+    "imgsz": 640,
+    "dataset": {
+      "name": "pawderm_dataset.zip",
+      "train_images": 634,
+      "valid_images": 70,
+      "test_images": 35
+    },
+    "hard_samples": 0,
+    "metrics": {
+      "split": "valid",
+      "mAP50": 99.5,
+      "mAP50_95": 82.1,
+      "precision": 97.7,
+      "recall": 98.9,
+      "per_class_mAP50_95": {
+        "Ghe_da": 85.4,
+        "Khoe_manh": 86.9,
+        "Nam_da": 82.4,
+        "Ve_ran": 73.7
+      }
+    },
+    "test_metrics": {
+      "mAP50": 35.9,
+      "mAP50_95": 19.4,
+      "precision": 51.9,
+      "recall": 41.2
+    },
+    "notes": "yolov8s train trên Colab. Ảnh thú khỏe báo bệnh nhầm 3/35 (bản cũ 12/35). Tập valid trùng ảnh gốc với train nên mAP valid cao hơn thực tế.",
+    "version": "v2.0",
+    "deployed": true
+  },
+  {
+    "version": "v1.0",
+    "deployed": false,
+    "base_model": "yolov8n.pt",
+    "trained_on": "Máy local (GTX 1650 4GB)",
+    "trained_at": "2026-09-22T22:46:00",
+    "epochs": 50,
+    "batch": 8,
+    "imgsz": 640,
+    "dataset": {
+      "name": "Pet_Skin_Disease_Detection.v1i.yolov8",
+      "train_images": 634,
+      "valid_images": 70,
+      "test_images": 35
+    },
+    "hard_samples": 0,
+    "metrics": {
+      "split": "valid",
+      "mAP50": 93.2,
+      "mAP50_95": 66.8,
+      "precision": 86.2,
+      "recall": 92.2,
+      "per_class_mAP50_95": {
+        "Ghe_da": 44.8,
+        "Khoe_manh": 84.3,
+        "Nam_da": 72.9,
+        "Ve_ran": 65.3
+      }
+    },
+    "test_metrics": {
+      "mAP50": 50.6,
+      "mAP50_95": 29.9,
+      "precision": 94.3,
+      "recall": 41.2
+    },
+    "notes": "Mô hình gốc. Số liệu đo lại bằng ultralytics val() trên best.pt. Tập test chỉ chứa ảnh Khoe_manh nên chỉ số test không đại diện cho 4 lớp."
+  }
+]
