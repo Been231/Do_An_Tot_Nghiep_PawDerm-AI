@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Filter, Download, Zap, RefreshCw, Terminal, CheckCircle2, AlertCircle, History, Sparkles } from 'lucide-react';
+import { Filter, Download, Terminal, History } from 'lucide-react';
 import { adminService } from '../../services/adminService';
 import '../../styles/adminPortal.css';
 
@@ -7,6 +7,24 @@ function strId(id) {
   if (!id) return 'ITEM';
   return String(id).slice(0, 6).toUpperCase();
 }
+
+function fmtPct(v) {
+  return typeof v === 'number' ? `${v.toFixed(1)}%` : '—';
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('vi-VN');
+}
+
+const RETRAIN_STEPS = [
+  'Bấm "Xuất dữ liệu (JSON)" bên dưới để lấy các ca Bác sĩ đã đính chính.',
+  'Khoanh vùng tổn thương cho các ảnh đó (ví dụ trên Roboflow) rồi gộp vào dataset YOLOv8.',
+  'Nén dataset, tải lên Google Drive và chạy notebook colab/train_pawderm_colab.ipynb (GPU T4).',
+  'Tải thư mục export về máy, chạy: python scripts/register_model.py <thư mục export>',
+  'Kiểm tra thử ở máy rồi commit và push. Railway tự build lại với mô hình mới.'
+];
 
 export default function DatasetRetrainTab({
   dataset,
@@ -17,77 +35,46 @@ export default function DatasetRetrainTab({
 }) {
   const [retrainStatus, setRetrainStatus] = useState(null);
   const [retrainHistory, setRetrainHistory] = useState([]);
-  const [loadingStatus, setLoadingStatus] = useState(false);
-  const [isTriggering, setIsTriggering] = useState(false);
-  const [showConsole, setShowConsole] = useState(true);
+  const [showGuide, setShowGuide] = useState(true);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
 
-  // Tải trạng thái và lịch sử retrain
-  const fetchStatusAndHistory = async () => {
-    try {
-      const [st, hist] = await Promise.all([
-        adminService.getRetrainStatus(),
-        adminService.getRetrainHistory()
-      ]);
-      setRetrainStatus(st);
-      setRetrainHistory(hist);
-    } catch (e) {
-      console.error('Lỗi tải trạng thái Retrain:', e);
-    }
-  };
-
   useEffect(() => {
-    fetchStatusAndHistory();
-    // Polling nhẹ mỗi 2.5 giây khi đang huấn luyện
-    const interval = setInterval(() => {
-      adminService.getRetrainStatus().then((st) => {
+    Promise.all([adminService.getRetrainStatus(), adminService.getRetrainHistory()])
+      .then(([st, hist]) => {
         setRetrainStatus(st);
-        if (st && !st.is_training) {
-          adminService.getRetrainHistory().then((h) => setRetrainHistory(h));
-        }
-      }).catch(() => {});
-    }, 2500);
-
-    return () => clearInterval(interval);
+        setRetrainHistory(hist);
+      })
+      .catch((e) => console.error('Lỗi tải thông tin mô hình:', e));
   }, []);
 
-  const handleTriggerRetrain = async () => {
-    if (retrainStatus?.is_training || isTriggering) return;
-    setIsTriggering(true);
-    try {
-      await adminService.triggerRetrain('Quản trị viên (Admin UI)');
-      setShowConsole(true);
-      await fetchStatusAndHistory();
-    } catch (e) {
-      alert('Không thể kích hoạt Retrain: ' + e.message);
-    } finally {
-      setIsTriggering(false);
-    }
-  };
-
-  const isTraining = retrainStatus?.is_training;
+  const current = retrainStatus?.current_model;
+  const metrics = current?.metrics || {};
   const hardCount = retrainStatus?.hard_samples_count ?? dataset.filter(d => d.review_status === 'corrected').length;
+  const newHard = retrainStatus?.new_hard_samples ?? hardCount;
   const threshold = retrainStatus?.threshold ?? 5;
-  const progressPercent = retrainStatus?.progress_percent || 0;
-  const isReady = hardCount >= threshold;
+  const isReady = newHard >= threshold;
+  const baseMap = retrainStatus?.baseline_mAP50;
+  const isBaseline = !current || current.version === retrainStatus?.baseline_version;
 
   return (
     <div className="dataset-mgmt-section">
-      {/* 1. KHỐI ACTIVE LEARNING PIPELINE HUB */}
+      {/* 1. KHỐI THÔNG TIN MÔ HÌNH VÀ ACTIVE LEARNING */}
       <div className="card active-learning-hub-card mb-4 adm-rt-card-box-1">
         <div className="flex-between flex-wrap gap-3 mb-3">
           <div>
             <div className="adm-rt-flex-row-1">
               <span className="adm-rt-text-1">⚡</span>
               <h2 className="adm-rt-text-2">
-                Huấn luyện lại mô hình AI (Active Learning)
+                Mô hình AI và huấn luyện lại (Active Learning)
               </h2>
               <span className="badge-pill adm-rt-card-box-2">
-                Phiên bản hiện tại: {retrainStatus?.current_version || 'v2.1-AL'}
+                Phiên bản đang chạy: {current?.version || 'Chưa ghi nhận'}
               </span>
             </div>
             <p className="adm-rt-text-3">
-              Chu trình khép kín tự động gom mẫu Bác sĩ đính chính (Hard Samples), tính toán loss và fine-tune mô hình AI.
+              {current
+                ? `${current.base_model || 'YOLOv8'} · ${current.epochs ?? '?'} epoch · huấn luyện trên ${current.trained_on || '—'} · ngày ${fmtDate(current.trained_at)}`
+                : 'Chưa có models/model_registry.json, chưa có số liệu mô hình.'}
             </p>
           </div>
 
@@ -100,133 +87,102 @@ export default function DatasetRetrainTab({
               <History size={14} />
               <span>Lịch sử phiên bản ({retrainHistory.length})</span>
             </button>
-
-            <button
-              type="button"
-              id="btn-trigger-retrain"
-              className="btn-primary-gradient adm-rt-text-5"
-              onClick={handleTriggerRetrain}
-              disabled={isTraining || isTriggering}
-              
-            >
-              {isTraining ? (
-                <>
-                  <RefreshCw size={15} className="spin" />
-                  <span>Đang Retrain ({retrainStatus?.current_epoch || 1}/20 Epochs)...</span>
-                </>
-              ) : (
-                <>
-                  <Zap size={15} />
-                  <span>Kích hoạt Retrain</span>
-                </>
-              )}
-            </button>
           </div>
         </div>
 
-        {/* CÁC THẺ CHỈ SỐ METRICS */}
+        {/* CÁC THẺ CHỈ SỐ (đo thật bằng ultralytics val trên tập valid) */}
         <div className="adm-rt-grid-1">
-          {/* Mẫu khó Bác sĩ sửa */}
           <div className="adm-rt-card-box-3">
             <div className="adm-rt-flex-between-1">
-              <span>Mẫu khó cần học (Hard Samples)</span>
+              <span>Mẫu khó mới (Bác sĩ đính chính)</span>
               <span>🎯</span>
             </div>
-            <div className="adm-rt-text-6" >
-              {hardCount} <span className="adm-rt-text-7">/ {threshold} mẫu</span>
+            <div className="adm-rt-text-6">
+              {retrainStatus && retrainStatus.hard_samples_count === null ? '—' : newHard}{' '}
+              <span className="adm-rt-text-7">/ {threshold} mẫu</span>
             </div>
-            <div className="adm-rt-text-8" >
-              {isReady ? '✓ Đã đủ ngưỡng đề xuất Retrain' : `Cần thêm ${Math.max(threshold - hardCount, 0)} ca để đạt ngưỡng`}
+            <div className="adm-rt-text-8">
+              {isReady ? '✓ Đã đủ ngưỡng, nên huấn luyện lại' : `Cần thêm ${Math.max(threshold - newHard, 0)} ca để đạt ngưỡng`}
             </div>
           </div>
 
-          {/* Độ chính xác mAP50 */}
           <div className="adm-rt-card-box-3">
             <div className="adm-rt-flex-between-1">
-              <span>Hiệu suất mAP@0.5</span>
+              <span>mAP@0.5 / mAP@0.5:0.95</span>
               <span>📈</span>
             </div>
             <div className="adm-rt-text-9">
-              {retrainStatus?.metrics?.current_mAP50 || 89.6}%
+              {fmtPct(metrics.mAP50)} <span className="adm-rt-text-7">/ {fmtPct(metrics.mAP50_95)}</span>
             </div>
             <div className="adm-rt-text-10">
-              +{((retrainStatus?.metrics?.current_mAP50 || 89.6) - (retrainStatus?.metrics?.base_mAP50 || 84.2)).toFixed(1)}% so với mô hình gốc v1.0
+              {isBaseline || typeof baseMap !== 'number' || typeof metrics.mAP50 !== 'number'
+                ? `Đo trên tập ${metrics.split || 'valid'}`
+                : `${metrics.mAP50 - baseMap >= 0 ? '+' : ''}${(metrics.mAP50 - baseMap).toFixed(1)}% so với ${retrainStatus.baseline_version}`}
             </div>
           </div>
 
-          {/* Precision & Recall */}
           <div className="adm-rt-card-box-3">
             <div className="adm-rt-flex-between-1">
               <span>Precision / Recall</span>
               <span>🔬</span>
             </div>
             <div className="adm-rt-text-11">
-              {retrainStatus?.metrics?.precision || 91.4}% / {retrainStatus?.metrics?.recall || 88.2}%
+              {fmtPct(metrics.precision)} / {fmtPct(metrics.recall)}
             </div>
             <div className="adm-rt-text-12">
-              Loss hiện tại: {retrainStatus?.metrics?.loss || 0.042}
+              Đo trên tập {metrics.split || 'valid'}
             </div>
           </div>
 
-          {/* Trạng thái đường ống */}
           <div className="adm-rt-card-box-3">
             <div className="adm-rt-flex-between-1">
-              <span>Trạng thái Pipeline</span>
-              <span>⚙️</span>
+              <span>Dữ liệu huấn luyện</span>
+              <span>🗂️</span>
             </div>
-            <div className="adm-rt-text-13" >
-              {isTraining ? 'Đang huấn luyện...' : 'Sẵn sàng tiếp nhận'}
+            <div className="adm-rt-text-13">
+              {current?.dataset?.train_images ?? '—'} ảnh train
             </div>
             <div className="adm-rt-text-14">
-              {retrainStatus?.last_run_time ? `Lần chạy gần nhất: ${new Date(retrainStatus.last_run_time).toLocaleDateString('vi-VN')}` : 'Chưa ghi nhận'}
+              {current?.dataset
+                ? `${current.dataset.valid_images ?? '?'} valid · ${current.dataset.test_images ?? '?'} test · ${current.hard_samples ?? 0} ca khó đã học`
+                : 'Chưa ghi nhận'}
             </div>
           </div>
         </div>
 
-        {/* THANH TIẾN ĐỘ TRAINING NẾU ĐANG CHẠY */}
-        {isTraining && (
-          <div className="adm-rt-block-1">
-            <div className="flex-between mb-1 adm-rt-text-15">
-              <span className="adm-rt-text-16">
-                🚀 Tiến trình Fine-Tuning YOLOv8: Epoch {retrainStatus?.current_epoch || 1}/20
-              </span>
-              <strong>{progressPercent}%</strong>
-            </div>
-            <div className="adm-rt-card-box-4">
-              <div className="adm-rt-card-box-5" style={{ width: `${progressPercent}%` }} />
-            </div>
+        {current?.metrics?.per_class_mAP50_95 && (
+          <div className="adm-rt-class-row">
+            <span className="adm-rt-text-17">mAP@0.5:0.95 theo lớp:</span>
+            {Object.entries(current.metrics.per_class_mAP50_95).map(([name, v]) => (
+              <span key={name} className="adm-rt-class-chip">{name}: {fmtPct(v)}</span>
+            ))}
           </div>
         )}
 
-        {/* TERMINAL CONSOLE LOGS */}
+        {/* HƯỚNG DẪN QUY TRÌNH HUẤN LUYỆN LẠI */}
         <div className="adm-rt-block-2">
           <div className="flex-between mb-2">
             <button
               type="button"
-              onClick={() => setShowConsole(!showConsole)}
+              onClick={() => setShowGuide(!showGuide)}
               className="adm-rt-flex-row-3"
             >
               <Terminal size={14} />
-              <span>{showConsole ? 'Ẩn nhật ký huấn luyện' : 'Xem nhật ký huấn luyện'}</span>
+              <span>{showGuide ? 'Ẩn quy trình huấn luyện lại' : 'Xem quy trình huấn luyện lại'}</span>
             </button>
             <span className="adm-rt-text-17">
-              Auto-sync Roboflow & YOLOv8 Logs
+              Huấn luyện trên Google Colab (GPU), server chỉ chạy suy luận
             </span>
           </div>
 
-          {showConsole && (
-            <div className="adm-rt-card-box-6">
-              {(retrainStatus?.logs && retrainStatus.logs.length > 0) ? (
-                retrainStatus.logs.map((log, i) => (
-                  <div key={i} >
-                    {log}
-                  </div>
-                ))
-              ) : (
-                <div className="adm-rt-text-18">[System Ready] Pipeline Active Learning sẵn sàng. Nhấn 'Kích hoạt Retrain' để bắt đầu.</div>
-              )}
-            </div>
+          {showGuide && (
+            <ol className="adm-rt-steps">
+              {RETRAIN_STEPS.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
           )}
+          {current?.notes && <p className="adm-rt-note">ℹ️ {current.notes}</p>}
         </div>
       </div>
 
@@ -304,11 +260,10 @@ export default function DatasetRetrainTab({
         </div>
       </div>
 
-      {/* 3. MODAL LỊCH SỬ CÁC PHIÊN BẢN RETRAIN */}
+      {/* 3. MODAL LỊCH SỬ CÁC PHIÊN BẢN MÔ HÌNH */}
       {showHistoryModal && (
         <div
           className="pf-overlay adm-rt-flex-between-2"
-         
           onClick={() => setShowHistoryModal(false)}
         >
           <div
@@ -318,7 +273,7 @@ export default function DatasetRetrainTab({
             <div className="flex-between mb-3">
               <div className="adm-rt-flex-row-4">
                 <History size={18} className="adm-rt-text-20" />
-                <h3 className="adm-rt-text-21">Lịch sử huấn luyện lại mô hình</h3>
+                <h3 className="adm-rt-text-21">Lịch sử các phiên bản mô hình</h3>
               </div>
               <button
                 type="button"
@@ -330,36 +285,40 @@ export default function DatasetRetrainTab({
             </div>
 
             <p className="adm-rt-text-22">
-              Theo dõi sự tiến hóa của trọng số YOLOv8 qua các chu kỳ Active Learning tự động.
+              Mỗi dòng là một lần huấn luyện thật, chỉ số đo bằng ultralytics val() trên tập valid.
             </p>
 
             <div className="history-table-wrapper adm-rt-block-3">
               <table className="admin-table adm-rt-text-23">
                 <thead>
                   <tr>
-                    <th>Mã đợt</th>
                     <th>Phiên bản</th>
-                    <th>Kích hoạt bởi</th>
+                    <th>Mô hình gốc</th>
+                    <th>Nơi huấn luyện</th>
+                    <th>Epoch</th>
                     <th>Mẫu khó</th>
                     <th>mAP@0.5</th>
                     <th>Precision / Recall</th>
-                    <th>Thời gian</th>
+                    <th>Ngày</th>
                   </tr>
                 </thead>
                 <tbody>
+                  {retrainHistory.length === 0 && (
+                    <tr><td colSpan={8}>Chưa có phiên bản nào được ghi nhận.</td></tr>
+                  )}
                   {retrainHistory.map((run, i) => (
-                    <tr key={run.run_id || i}>
-                      <td><strong>#{run.run_id}</strong></td>
+                    <tr key={run.version || i}>
                       <td>
-                        <span className="adm-rt-card-box-8">
-                          {run.version}
-                        </span>
+                        <span className="adm-rt-card-box-8">{run.version}</span>
+                        {run.deployed && <span className="adm-rt-deployed"> ● đang chạy</span>}
                       </td>
-                      <td>{run.triggered_by}</td>
-                      <td><strong className="adm-rt-text-16">{run.hard_samples} ca</strong></td>
-                      <td><strong className="adm-rt-text-24">{run.mAP50}%</strong></td>
-                      <td>{run.precision}% / {run.recall}%</td>
-                      <td>{new Date(run.created_at).toLocaleDateString('vi-VN')}</td>
+                      <td>{run.base_model || '—'}</td>
+                      <td>{run.trained_on || '—'}</td>
+                      <td>{run.epochs ?? '—'}</td>
+                      <td><strong className="adm-rt-text-16">{run.hard_samples ?? 0} ca</strong></td>
+                      <td><strong className="adm-rt-text-24">{fmtPct(run.metrics?.mAP50)}</strong></td>
+                      <td>{fmtPct(run.metrics?.precision)} / {fmtPct(run.metrics?.recall)}</td>
+                      <td>{fmtDate(run.trained_at)}</td>
                     </tr>
                   ))}
                 </tbody>

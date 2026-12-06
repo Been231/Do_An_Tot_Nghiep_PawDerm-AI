@@ -160,18 +160,6 @@ export const adminService = {
   },
 
   /**
-   * Kích hoạt tiến trình Active Learning Huấn luyện lại mô hình
-   */
-  async triggerRetrain(triggeredBy = 'Admin Quản trị viên') {
-    const res = await fetch(`${API_BASE_URL}/admin/retrain/trigger`, {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ triggered_by: triggeredBy })
-    });
-    return await res.json();
-  },
-
-  /**
    * Lấy lịch sử các phiên bản mô hình đã Retrain
    */
   async getRetrainHistory() {
