@@ -110,12 +110,18 @@ app.add_middleware(GZipMiddleware, minimum_size=1024)
 @app.get("/api/health", tags=["Health"])
 def health_check():
     """Kiểm tra tình trạng sẵn sàng của hệ thống."""
+    from app.services.active_learning_service import ActiveLearningService
+    registry = ActiveLearningService.get_history()
+    deployed = next((m for m in registry if m.get("deployed")), None)
     return {
         "status": "healthy",
         "app_name": config.APP_NAME,
         "version": "2.0.2-onnx-coco",
         "roles_supported": ["customer", "doctor", "admin"],
         "ai_engine": "AIInferenceService (YOLOv8/Roboflow Simulation & Hook)",
+        # Phiên bản mô hình đang chạy (models/model_registry.json) để kiểm tra deploy đã cập nhật chưa
+        "model_version": deployed.get("version") if deployed else None,
+        "model_base": deployed.get("base_model") if deployed else None,
         # Chỉ cho biết biến bảo mật ĐÃ được đặt hay chưa (không bao giờ trả về giá trị)
         "security_config": {
             "jwt_secret_configured": bool(os.getenv("JWT_SECRET_KEY", "").strip()),
