@@ -16,6 +16,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY backend ./backend
 COPY models/best.onnx ./models/best.onnx
 COPY models/yolov8n.onnx ./models/yolov8n.onnx
+COPY models/yolov8n-cls.onnx ./models/yolov8n-cls.onnx
+COPY models/model_registry.json ./models/model_registry.json
 RUN mkdir -p uploads
 
 EXPOSE 8000

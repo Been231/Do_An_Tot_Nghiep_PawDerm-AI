@@ -299,6 +299,65 @@ def get_cls_model():
     return _cls_model
 
 
+IMAGENET_CLS_ONNX_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "models", "yolov8n-cls.onnx"))
+_cls_onnx_session = None
+_cls_onnx_names: Dict[int, str] = {}
+
+
+def get_cls_onnx_session():
+    """Tải bộ phân loại ImageNet bản ONNX (models/yolov8n-cls.onnx) cho Railway (không có PyTorch)."""
+    global _cls_onnx_session, _cls_onnx_names
+    if not os.path.exists(IMAGENET_CLS_ONNX_PATH):
+        return None
+    if _cls_onnx_session is None:
+        try:
+            import ast
+            import onnxruntime as ort  # type: ignore
+            opts = ort.SessionOptions()
+            opts.intra_op_num_threads = 2
+            opts.inter_op_num_threads = 1
+            sess = ort.InferenceSession(IMAGENET_CLS_ONNX_PATH, sess_options=opts, providers=["CPUExecutionProvider"])
+            # Tên 1000 lớp ImageNet được ultralytics ghi sẵn trong metadata của file ONNX
+            _cls_onnx_names = ast.literal_eval(sess.get_modelmeta().custom_metadata_map["names"])
+            _cls_onnx_session = sess
+            print(f"✅ Đã nạp bộ phân loại ImageNet ONNX từ: {IMAGENET_CLS_ONNX_PATH}")
+        except Exception as e:
+            print(f"⚠️ Lỗi khởi tạo bộ phân loại ImageNet ONNX: {e}")
+    return _cls_onnx_session
+
+
+def run_imagenet_cls(img: Image.Image) -> Optional[Tuple[int, float, str, float]]:
+    """
+    Phân loại ảnh theo 1000 lớp ImageNet.
+    Trả về (top_idx, top_conf, top_name, animal_mass) hoặc None nếu không có bộ phân loại.
+    animal_mass = tổng xác suất các lớp động vật (chỉ số 0-397).
+    Dùng PyTorch khi chạy local, ONNX Runtime trên Railway.
+    """
+    import numpy as np
+    cls_model = get_cls_model()
+    if cls_model is not None:
+        cres = cls_model.predict(img, verbose=False)[0]
+        probs = cres.probs.data.cpu().numpy()
+        names = cres.names
+    else:
+        sess = get_cls_onnx_session()
+        if sess is None:
+            return None
+        # Tiền xử lý giống ultralytics classify: co cạnh ngắn về 224, cắt giữa 224x224, chia 255
+        w, h = img.size
+        scale = 224 / min(w, h)
+        resized = img.resize((max(224, round(w * scale)), max(224, round(h * scale))), Image.BILINEAR)
+        rw, rh = resized.size
+        left, top = (rw - 224) // 2, (rh - 224) // 2
+        crop = resized.crop((left, top, left + 224, top + 224))
+        arr = np.transpose(np.asarray(crop, dtype=np.float32) / 255.0, (2, 0, 1))[None, ...]
+        probs = sess.run(None, {sess.get_inputs()[0].name: arr})[0][0]
+        names = _cls_onnx_names
+    top_idx = int(np.argmax(probs))
+    animal_mass = float(probs[:IMAGENET_ANIMAL_MAX_IDX + 1].sum())
+    return top_idx, float(probs[top_idx]), names[top_idx], animal_mass
+
+
 # Bản đồ nhãn tiếng Việt cho các đối tượng phi thú cưng thường gặp trong tập COCO
 COCO_VI_MAP = {
     'banana': 'Trái chuối / Hoa quả',
@@ -432,16 +491,12 @@ class AIInferenceService:
                     print(f"⚠️ Lỗi quét COCO ONNX Gatekeeper: {e}")
 
             # 2. Bộ phân loại ImageNet 1000 lớp - kiểm tra đặc trưng sinh học và bắt vật thể lạ
-            cls_model = get_cls_model()
             animal_evidence = False
             animal_mass = 0.0
-            if cls_model is not None and not cats_and_dogs:
+            if not cats_and_dogs:
                 try:
-                    cres = cls_model.predict(img, verbose=False)[0]
-                    top_idx = int(cres.probs.top1)
-                    top_conf = float(cres.probs.top1conf)
-                    top_name = cres.names[top_idx]
-                    animal_mass = float(cres.probs.data[:IMAGENET_ANIMAL_MAX_IDX + 1].sum())
+                    cls_result = run_imagenet_cls(img)
+                    top_idx, top_conf, top_name, animal_mass = cls_result if cls_result else (-1, 0.0, "", 0.0)
                     # Chỉ xác nhận có bằng chứng động vật khi tổng xác suất các lớp thú cưng đạt >= 25%
                     animal_evidence = animal_mass >= 0.25
                     if (top_idx > IMAGENET_ANIMAL_MAX_IDX
