@@ -212,21 +212,13 @@ def get_dashboard_metrics():
 
 @router.get("/retrain/status")
 def get_retrain_status():
-    """Lấy thông tin tiến độ, số mẫu hard samples và trạng thái huấn luyện hiện tại."""
+    """Mô hình đang chạy (chỉ số thật từ models/model_registry.json) và số mẫu khó Bác sĩ đính chính."""
     status = ActiveLearningService.get_status()
     return {"success": True, "status": status}
 
 
-@router.post("/retrain/trigger")
-def trigger_retrain(payload: Dict[str, Any] = Body(default={})):
-    """Kích hoạt tiến trình Active Learning Huấn luyện lại mô hình YOLOv8."""
-    triggered_by = payload.get("triggered_by", "Admin Quản trị viên")
-    result = ActiveLearningService.trigger_retrain(triggered_by=triggered_by)
-    return result
-
-
 @router.get("/retrain/history")
 def get_retrain_history():
-    """Lấy lịch sử các phiên bản mô hình đã Retrain (mAP50, Precision, Recall)."""
+    """Lịch sử các phiên bản mô hình đã huấn luyện thật (mAP50, Precision, Recall)."""
     history = ActiveLearningService.get_history()
     return {"success": True, "history": history}

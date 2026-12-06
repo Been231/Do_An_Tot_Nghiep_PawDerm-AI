@@ -1296,3 +1296,40 @@
 .admin-saas-main .user-table .table-actions.user-actions { justify-content: flex-start !important; }
 .admin-saas-main .user-table .user-actions .btn-lock,
 .admin-saas-main .user-table .user-actions .btn-unlock { min-width: 86px; }
+
+:root body .adm-rt-class-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+:root body .adm-rt-class-chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg-subtle, rgba(100, 116, 139, 0.12));
+  color: var(--text-main, inherit);
+}
+
+:root body .adm-rt-steps {
+  margin: 0;
+  padding: 12px 16px 12px 34px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color, rgba(100, 116, 139, 0.25));
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+:root body .adm-rt-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+:root body .adm-rt-deployed {
+  font-size: 11px;
+  color: #10b981;
+  font-weight: 600;
+}
