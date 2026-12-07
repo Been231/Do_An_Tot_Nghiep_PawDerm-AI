@@ -29,6 +29,8 @@ from app.core.config import (
     PAYMENT_TEST_AMOUNT
 )
 
+VN_TZ = timezone(timedelta(hours=7))
+
 APPOINTMENTS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "appointments_store.json")
 # Bản sao dự phòng các khoản chuyển khoản SePay chưa ghép được vào lịch hẹn nào
 UNMATCHED_PAYMENTS_FILE = os.path.join(os.path.dirname(__file__), "..", "data", "unmatched_payments.json")
@@ -678,8 +680,8 @@ class AppointmentService:
         payment_amount = cls.SERVICE_PRICING[service_title]
         payment_memo = f"PAWDERM {new_id}"
         
-        # Thời hạn thanh toán QR mặc định là 10 phút (lưu kèm múi giờ để tránh lệch UTC / UTC+7)
-        created_at = datetime.now(timezone.utc)
+        # Thời hạn thanh toán QR mặc định là 10 phút (lưu kèm múi giờ Việt Nam UTC+7)
+        created_at = datetime.now(VN_TZ)
         expires_at = created_at + timedelta(minutes=PAYMENT_TIMEOUT_MINUTES)
         vietqr_url = cls.generate_vietqr_url(payment_amount, payment_memo)
 
@@ -933,7 +935,7 @@ class AppointmentService:
             target["cancel_reason"] = ""
 
         target["payment_status"] = "paid"
-        target["paid_at"] = datetime.now().isoformat()
+        target["paid_at"] = datetime.now(VN_TZ).isoformat()
         target["payment_method"] = method
         cls._save_data(data)
         cls._sync_appointment_to_supabase(target)
@@ -977,7 +979,7 @@ class AppointmentService:
             "status": "unmatched",
             "resolved_appointment_id": "",
             "resolved_at": None,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(VN_TZ).isoformat(),
         }
         items = cls._read_unmatched_file()
         if not any(x.get("id") == item["id"] for x in items):
@@ -1041,14 +1043,14 @@ class AppointmentService:
         cls._update_unmatched(payment_id, {
             "status": "resolved",
             "resolved_appointment_id": appointment_id,
-            "resolved_at": datetime.now(timezone.utc).isoformat(),
+            "resolved_at": datetime.now(VN_TZ).isoformat(),
         })
         return updated
 
     @classmethod
     def ignore_unmatched_payment(cls, payment_id: str) -> bool:
         """Đánh dấu khoản chuyển không liên quan đến lịch khám (vd: tiền vào khác)."""
-        return cls._update_unmatched(payment_id, {"status": "ignored", "resolved_at": datetime.now(timezone.utc).isoformat()})
+        return cls._update_unmatched(payment_id, {"status": "ignored", "resolved_at": datetime.now(VN_TZ).isoformat()})
 
     @classmethod
     def call_patient(cls, appointment_id: str) -> Optional[Dict[str, Any]]:
@@ -1065,7 +1067,7 @@ class AppointmentService:
         if target.get("status") in ("completed", "cancelled"):
             return target
         target["status"] = "in_progress"
-        target["called_at"] = datetime.now(timezone.utc).isoformat()
+        target["called_at"] = datetime.now(VN_TZ).isoformat()
         cls._save_data(data)
         cls._sync_appointment_to_supabase(target)
         return target
@@ -1233,7 +1235,7 @@ class AppointmentService:
             raise ValueError("Lịch hẹn đã bị hủy, không thể lưu hồ sơ khám!")
 
         finalize = bool(payload.get("finalize"))
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(VN_TZ).isoformat()
         exam = payload.get("exam") if isinstance(payload.get("exam"), dict) else {}
 
         target["doctor_id"] = payload.get("doctor_id") or target.get("doctor_id") or ""
@@ -1304,7 +1306,7 @@ class AppointmentService:
         for item in data:
             if item.get("id") == appointment_id:
                 item["status"] = new_status
-                now_iso = datetime.now(timezone.utc).isoformat()  # lưu kèm múi giờ, đồng bộ với call_patient / save_exam
+                now_iso = datetime.now(VN_TZ).isoformat()  # lưu kèm múi giờ Việt Nam UTC+7, đồng bộ với call_patient / save_exam
                 if new_status == "cancelled" and item.get("payment_status") != "paid":
                     # Hủy lịch chưa thanh toán -> vô hiệu mã QR, không còn nhận chuyển khoản
                     item["payment_status"] = "expired"
