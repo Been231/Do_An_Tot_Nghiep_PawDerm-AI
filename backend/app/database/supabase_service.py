@@ -76,26 +76,53 @@ class SupabaseService:
             return cls._fallback_auth(username, password)
 
         try:
-            column = "email" if "@" in username else "username"
-            lookup = username.lower() if column == "email" else username
-            res = client.table("users").select("*").eq(column, lookup).limit(1).execute()
-            if not res.data:
+            raw_input = (username or "").strip()
+            if not raw_input:
+                return None
+
+            if "@" in raw_input:
+                lookup = raw_input.lower()
+                res = client.table("users").select("*").ilike("email", f"%{lookup}%").execute()
+                candidates = [
+                    u for u in (res.data or [])
+                    if (u.get("email") or "").strip().lower() == lookup
+                ]
+            else:
+                res = client.table("users").select("*").ilike("username", raw_input).execute()
+                candidates = [
+                    u for u in (res.data or [])
+                    if (u.get("username") or "").strip().lower() == raw_input.lower()
+                ]
+
+            if not candidates:
                 # Đã kết nối được DB mà không có tài khoản -> từ chối
                 # (không cho đăng nhập bằng tài khoản mẫu mật khẩu "123" trên hệ thống thật)
                 return None
 
-            user = res.data[0]
-            stored = user.get("password")
-            if not verify_password(password, stored):
+            # Kiểm tra mật khẩu trên tất cả bản ghi khớp (tránh trường hợp bảng có bản ghi cũ trùng email)
+            user = None
+            for cand in candidates:
+                if verify_password(password, cand.get("password")):
+                    user = cand
+                    break
+            if not user:
                 # Tài khoản có trong DB mà sai mật khẩu -> từ chối (để đổi mật khẩu có hiệu lực thật)
                 return None
 
-            # Nâng cấp mật khẩu plaintext cũ lên bcrypt
+            stored = user.get("password")
+            # Nâng cấp mật khẩu plaintext cũ lên bcrypt & chuẩn hóa email (bỏ chữ hoa/khoảng trắng thừa)
+            auto_fix = {}
             if not is_hashed(stored):
+                auto_fix["password"] = hash_password(password)
+            raw_db_email = user.get("email") or ""
+            if raw_db_email and raw_db_email != raw_db_email.strip().lower():
+                auto_fix["email"] = raw_db_email.strip().lower()
+                user["email"] = auto_fix["email"]
+            if auto_fix:
                 try:
-                    client.table("users").update({"password": hash_password(password)}).eq("id", user["id"]).execute()
+                    client.table("users").update(auto_fix).eq("id", user["id"]).execute()
                 except Exception as e_up:
-                    print(f"⚠️ Không nâng cấp được hash mật khẩu: {e_up}")
+                    print(f"⚠️ Không cập nhật chuẩn hóa tài khoản: {e_up}")
 
             # Bổ sung vai trò mặc định nếu DB chưa có cột role
             if "role" not in user or not user["role"]:
@@ -160,8 +187,9 @@ class SupabaseService:
         if not client or not email:
             return False
         try:
-            res = client.table("users").select("id").eq("email", email.strip().lower()).limit(1).execute()
-            return bool(res.data)
+            norm = email.strip().lower()
+            res = client.table("users").select("id, email").ilike("email", f"%{norm}%").execute()
+            return any((r.get("email") or "").strip().lower() == norm for r in (res.data or []))
         except Exception as e:
             print(f"⚠️ Lỗi kiểm tra email: {e}")
             return False
@@ -308,9 +336,10 @@ class SupabaseService:
             return None
         if client:
             try:
-                res = client.table("users").select("id, username, full_name, email, role, status").eq("email", norm_email).limit(1).execute()
-                if res.data:
-                    return res.data[0]
+                res = client.table("users").select("id, username, full_name, email, role, status").ilike("email", f"%{norm_email}%").execute()
+                for row in (res.data or []):
+                    if (row.get("email") or "").strip().lower() == norm_email:
+                        return row
             except Exception as e:
                 print(f"[WARN] Loi tim user theo email: {e}")
         # Mock users check
@@ -946,6 +975,8 @@ class SupabaseService:
         client = get_supabase_client()
         allowed_fields = ("full_name", "phone", "email", "role", "status", "specialty", "clinic_name")
         clean_updates = {k: v for k, v in (updates or {}).items() if k in allowed_fields and v is not None}
+        if "email" in clean_updates:
+            clean_updates["email"] = str(clean_updates["email"]).strip().lower()
 
         if updates and updates.get("password"):
             clean_updates["password"] = hash_password(str(updates["password"]).strip())
