@@ -79,3 +79,5 @@ backend/app/data/unmatched_payments.json
 # Dataset zip để tải lên Google Drive (Colab)
 colab/*.zip
 models/backup/
+
+Ho_So_Nop_Do_An_NguyenNguyenTai_2251220174/

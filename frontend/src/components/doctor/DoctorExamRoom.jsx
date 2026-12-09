@@ -10,7 +10,7 @@ import { formatDateVN } from '../../utils/formatDate';
 import {
   DIAGNOSIS_OPTIONS, SEVERITY_LEVELS, ITCH_LEVELS, PRESCRIPTION_TEMPLATES, ADVICE_TEMPLATES,
   FOLLOW_UP_DAYS, STATUS_META, emptyExam, temperatureWarning, addDaysISO
-} from './examConstants';
+} from '../../utils/examConstants';
 import '../../styles/doctorExam.css';
 
 /*
